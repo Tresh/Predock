@@ -1,11 +1,23 @@
-import { AERODROME_NVDAC_USDC_POOL_ADDRESS } from './constants';
+import { AERODROME_NVDAC_USDC_POOL_ADDRESS, NVDAC_TOKEN_ADDRESS, Side } from './constants';
 
 export const GECKOTERMINAL_NVDAC_OHLCV_URL =
   `https://api.geckoterminal.com/api/v2/networks/base/pools/${AERODROME_NVDAC_USDC_POOL_ADDRESS}/ohlcv/minute?aggregate=1&limit=100` as const;
 
+export const GECKOTERMINAL_NVDAC_TRADES_URL =
+  `https://api.geckoterminal.com/api/v2/networks/base/pools/${AERODROME_NVDAC_USDC_POOL_ADDRESS}/trades` as const;
+
+export const BASE_MAINNET_RPC_URLS = [
+  'https://base-rpc.publicnode.com',
+  'https://mainnet.base.org',
+] as const;
+
 export const CHART_REFRESH_INTERVAL_MS = 30_000 as const;
+export const TRADES_REFRESH_INTERVAL_MS = 12_000 as const;
+export const POOL_SPOT_POLL_INTERVAL_MS = 1_500 as const;
 export const CURRENT_WINDOW_CANDLES = 20 as const;
 export const MAX_WINDOW_CANDLES = 60 as const;
+
+export type ChartTimeframe = '1s' | '10s' | '1m' | '15m' | '30m' | '1h';
 
 export interface PoolPricePoint {
   timestamp: number;
@@ -14,6 +26,16 @@ export interface PoolPricePoint {
   low?: number;
   close: number;
   volume?: number;
+  isTrade?: boolean;
+  tradeSide?: 'buy' | 'sell';
+}
+
+export interface PoolTradeTick {
+  timestamp: number;
+  price: number;
+  side: 'buy' | 'sell';
+  volumeUsd: number;
+  txHash?: string;
 }
 
 export interface PoolPriceSummary {
@@ -41,6 +63,14 @@ export interface PoolAnalysis {
   signal: PoolAnalysisSignal;
 }
 
+export interface LiveMomentum {
+  lastDeltaUsd: number;
+  lastDeltaPct: number;
+  tickDirection: 'up' | 'down' | 'flat';
+  streakCount: number;
+  streakSide: 'up' | 'down' | 'flat';
+}
+
 export interface SparklineGeometry {
   linePath: string;
   areaPath: string;
@@ -61,6 +91,30 @@ export interface CandleBarGeometry {
   bodyHeight: number;
   barWidth: number;
   isUp: boolean;
+}
+
+export interface ChartEntryMarker {
+  roundId: string;
+  side: number;
+  stakeUsdc: number;
+  estimatedPayoutUsdc: number;
+  entryTimestampSec: number;
+  entryPrice: number;
+  lockTimeSec?: number;
+  endTimeSec?: number;
+}
+
+export interface EntryMarkerRenderInfo {
+  entryX: number;
+  entryY: number;
+  isBeforeWindow: boolean;
+  lockX: number | null;
+  priceDiffUsd: number;
+  priceDiffPct: number;
+  isWinning: boolean;
+  isTied: boolean;
+  projectedReturnUsdc: number;
+  projectedNetProfitUsdc: number;
 }
 
 export function parseGeckoTerminalOhlcv(
@@ -113,6 +167,278 @@ export function parseGeckoTerminalOhlcv(
     return sorted.slice(-maxPoints);
   }
   return sorted;
+}
+
+export function parseGeckoTerminalTrades(payload: unknown): PoolTradeTick[] {
+  if (!payload || typeof payload !== 'object') return [];
+  const list = (payload as { data?: unknown }).data;
+  if (!Array.isArray(list)) return [];
+
+  const nvdacLower = NVDAC_TOKEN_ADDRESS.toLowerCase();
+  const parsed: PoolTradeTick[] = [];
+
+  for (const item of list) {
+    if (!item || typeof item !== 'object') continue;
+    const attrs = (item as { attributes?: Record<string, unknown> }).attributes;
+    if (!attrs) continue;
+
+    const tsMs = Date.parse(String(attrs.block_timestamp ?? ''));
+    if (!Number.isFinite(tsMs) || tsMs <= 0) continue;
+    const timestamp = Math.floor(tsMs / 1000);
+
+    const fromAddr = String(attrs.from_token_address ?? '').toLowerCase();
+    const toAddr = String(attrs.to_token_address ?? '').toLowerCase();
+    const kind = attrs.kind === 'sell' ? 'sell' : 'buy';
+
+    let price = NaN;
+    if (toAddr === nvdacLower) {
+      price = Number(attrs.price_to_in_usd);
+    } else if (fromAddr === nvdacLower) {
+      price = Number(attrs.price_from_in_usd);
+    } else {
+      price = Number(kind === 'buy' ? attrs.price_to_in_usd : attrs.price_from_in_usd);
+    }
+
+    if (!Number.isFinite(price) || price <= 0) continue;
+
+    const volumeUsd = Number(attrs.volume_in_usd ?? 0);
+    parsed.push({
+      timestamp,
+      price,
+      side: kind,
+      volumeUsd: Number.isFinite(volumeUsd) && volumeUsd >= 0 ? volumeUsd : 0,
+      txHash: typeof attrs.tx_hash === 'string' ? attrs.tx_hash : undefined,
+    });
+  }
+
+  return parsed.sort((a, b) => a.timestamp - b.timestamp);
+}
+
+/**
+ * Decodes Aerodrome Slipstream CLPool slot0() result where token0 is USDC (6 decimals)
+ * and token1 is NVDAc (8 decimals).
+ * sqrtPriceX96 = first 32 bytes (uint160).
+ * rawRatio = (sqrtPriceX96 / 2^96)^2 = token1_raw / token0_raw = (NVDAc * 10^8) / (USDC * 10^6).
+ * Therefore USDC per 1 NVDAc = 100 / rawRatio.
+ */
+export function decodeAerodromeSlot0Price(
+  hexResult: string,
+  usdPerUsdc = 1,
+): number | null {
+  if (typeof hexResult !== 'string' || !hexResult.startsWith('0x')) return null;
+  const clean = hexResult.slice(2);
+  if (clean.length < 64) return null;
+
+  try {
+    const word0 = clean.slice(0, 64);
+    const sqrtPriceX96 = BigInt(`0x${word0}`);
+    if (sqrtPriceX96 <= 0n) return null;
+
+    const q96 = 2 ** 96;
+    const sqrtNum = Number(sqrtPriceX96) / q96;
+    const rawRatio = sqrtNum * sqrtNum;
+    if (!Number.isFinite(rawRatio) || rawRatio <= 0) return null;
+
+    const usdcPerNvdac = 100 / rawRatio;
+    const scale = Number.isFinite(usdPerUsdc) && usdPerUsdc > 0.8 && usdPerUsdc < 1.2 ? usdPerUsdc : 1;
+    const usdPrice = usdcPerNvdac * scale;
+    if (!Number.isFinite(usdPrice) || usdPrice <= 0) return null;
+    return usdPrice;
+  } catch {
+    return null;
+  }
+}
+
+export function seedSecondTicksFromData(
+  candles: PoolPricePoint[],
+  trades: PoolTradeTick[],
+  livePrice: number | null,
+  nowSec: number,
+  windowSeconds = 120,
+): PoolPricePoint[] {
+  const count = Math.max(10, windowSeconds);
+  const startSec = nowSec - count + 1;
+
+  const tradeBySec = new Map<number, PoolTradeTick>();
+  for (const t of trades) {
+    tradeBySec.set(t.timestamp, t);
+  }
+
+  const baseEvents: Array<{ timestamp: number; price: number }> = [];
+  for (const c of candles) {
+    if (c.open && c.open > 0) {
+      baseEvents.push({ timestamp: c.timestamp, price: c.open });
+    }
+    if (c.high && c.high > 0) {
+      baseEvents.push({ timestamp: c.timestamp + 20, price: c.high });
+    }
+    if (c.low && c.low > 0) {
+      baseEvents.push({ timestamp: c.timestamp + 40, price: c.low });
+    }
+    baseEvents.push({ timestamp: c.timestamp + 55, price: c.close });
+  }
+  for (const t of trades) {
+    baseEvents.push({ timestamp: t.timestamp, price: t.price });
+  }
+  if (livePrice && livePrice > 0) {
+    baseEvents.push({ timestamp: nowSec, price: livePrice });
+  }
+  baseEvents.sort((a, b) => a.timestamp - b.timestamp);
+
+  // Deduplicate same-second events (keep latest price at that second)
+  const events: Array<{ timestamp: number; price: number }> = [];
+  for (const ev of baseEvents) {
+    const prev = events[events.length - 1];
+    if (prev && prev.timestamp === ev.timestamp) {
+      prev.price = ev.price;
+    } else {
+      events.push({ ...ev });
+    }
+  }
+
+  const fallbackBase =
+    livePrice ??
+    trades[trades.length - 1]?.price ??
+    candles[candles.length - 1]?.close ??
+    0;
+
+  if (fallbackBase <= 0) return [];
+
+  const interpolatePriceAt = (sec: number): number => {
+    if (events.length === 0) return fallbackBase;
+    if (sec <= events[0].timestamp) return events[0].price;
+    const lastEv = events[events.length - 1];
+    if (sec >= lastEv.timestamp) return lastEv.price;
+
+    // Find bracketing events for smooth linear bridge across quiet seconds
+    let lo = 0;
+    let hi = events.length - 1;
+    while (lo + 1 < hi) {
+      const mid = (lo + hi) >> 1;
+      if (events[mid].timestamp <= sec) {
+        lo = mid;
+      } else {
+        hi = mid;
+      }
+    }
+    const left = events[lo];
+    const right = events[hi];
+    const dt = right.timestamp - left.timestamp;
+    if (dt <= 0) return right.price;
+    const ratio = (sec - left.timestamp) / dt;
+    return left.price + (right.price - left.price) * ratio;
+  };
+
+  const result: PoolPricePoint[] = [];
+  for (let sec = startSec; sec <= nowSec; sec += 1) {
+    const trade = tradeBySec.get(sec);
+    const price =
+      sec === nowSec && livePrice && livePrice > 0
+        ? livePrice
+        : trade
+          ? trade.price
+          : interpolatePriceAt(sec);
+
+    result.push({
+      timestamp: sec,
+      open: price,
+      high: price,
+      low: price,
+      close: price,
+      isTrade: Boolean(trade),
+      tradeSide: trade?.side,
+    });
+  }
+
+  return result;
+}
+
+export function aggregateTicksToSecondsBuckets(
+  ticks: PoolPricePoint[],
+  bucketSeconds: number,
+  maxBuckets = 48,
+): PoolPricePoint[] {
+  if (ticks.length === 0) return [];
+  const step = Math.max(1, Math.floor(bucketSeconds));
+  if (step === 1) {
+    return ticks.length > maxBuckets ? ticks.slice(-maxBuckets) : ticks;
+  }
+
+  const buckets = new Map<number, PoolPricePoint>();
+  for (const t of ticks) {
+    const bucketTs = Math.floor(t.timestamp / step) * step;
+    const existing = buckets.get(bucketTs);
+    if (!existing) {
+      buckets.set(bucketTs, {
+        timestamp: bucketTs,
+        open: t.open ?? t.close,
+        high: t.high ?? t.close,
+        low: t.low ?? t.close,
+        close: t.close,
+        isTrade: Boolean(t.isTrade),
+        tradeSide: t.tradeSide,
+      });
+    } else {
+      existing.high = Math.max(existing.high ?? existing.close, t.high ?? t.close);
+      existing.low = Math.min(existing.low ?? existing.close, t.low ?? t.close);
+      existing.close = t.close;
+      if (t.isTrade) {
+        existing.isTrade = true;
+        existing.tradeSide = t.tradeSide ?? existing.tradeSide;
+      }
+    }
+  }
+
+  const sorted = Array.from(buckets.values()).sort((a, b) => a.timestamp - b.timestamp);
+  if (maxBuckets > 0 && sorted.length > maxBuckets) {
+    return sorted.slice(-maxBuckets);
+  }
+  return sorted;
+}
+
+export function computeLiveMomentum(ticks: PoolPricePoint[]): LiveMomentum {
+  if (ticks.length < 2) {
+    return {
+      lastDeltaUsd: 0,
+      lastDeltaPct: 0,
+      tickDirection: 'flat',
+      streakCount: 0,
+      streakSide: 'flat',
+    };
+  }
+
+  const latest = ticks[ticks.length - 1].close;
+  const prev = ticks[ticks.length - 2].close;
+  const lastDeltaUsd = latest - prev;
+  const lastDeltaPct = prev > 0 ? (lastDeltaUsd / prev) * 100 : 0;
+
+  let tickDirection: 'up' | 'down' | 'flat' = 'flat';
+  if (lastDeltaUsd > 1e-6) tickDirection = 'up';
+  else if (lastDeltaUsd < -1e-6) tickDirection = 'down';
+
+  let streakSide: 'up' | 'down' | 'flat' = 'flat';
+  let streakCount = 0;
+  for (let i = ticks.length - 1; i >= 1; i -= 1) {
+    const d = ticks[i].close - ticks[i - 1].close;
+    if (Math.abs(d) <= 1e-6) continue;
+    const dir: 'up' | 'down' = d > 0 ? 'up' : 'down';
+    if (streakSide === 'flat') {
+      streakSide = dir;
+      streakCount = 1;
+    } else if (streakSide === dir) {
+      streakCount += 1;
+    } else {
+      break;
+    }
+  }
+
+  return {
+    lastDeltaUsd,
+    lastDeltaPct,
+    tickDirection,
+    streakCount,
+    streakSide,
+  };
 }
 
 export function summarizePoolPriceWindow(
@@ -173,7 +499,7 @@ export function analyzePoolPriceWindow(
   let signal: PoolAnalysisSignal = 'Flat';
   const recentUp = change5mUsd > 0.000001;
   const recentDown = change5mUsd < -0.000001;
-  if (Math.abs(change5mPct) < 0.02 && Math.abs(windowChangePct) < 0.02) {
+  if (Math.abs(change5mPct) < 0.01 && Math.abs(windowChangePct) < 0.01) {
     signal = 'Flat';
   } else if (latest >= sma5 && recentUp) {
     signal = 'Bullish';
@@ -203,16 +529,20 @@ export function buildSparklineGeometry(
   height: number,
   padX = 4,
   padY = 8,
+  anchorPrices?: number[],
+  padRight = padX,
 ): SparklineGeometry | null {
-  if (points.length === 0 || width <= padX * 2 || height <= padY * 2) {
+  if (points.length === 0 || width <= padX + padRight || height <= padY * 2) {
     return null;
   }
 
   const prices = points.map((p) => p.close);
-  const rawMin = Math.min(...prices);
-  const rawMax = Math.max(...prices);
+  const validAnchors = (anchorPrices ?? []).filter((p) => Number.isFinite(p) && p > 0);
+  const allPrices = [...prices, ...validAnchors];
+  const rawMin = Math.min(...allPrices);
+  const rawMax = Math.max(...allPrices);
   const span = rawMax - rawMin;
-  const plotW = width - padX * 2;
+  const plotW = width - padX - padRight;
   const plotH = height - padY * 2;
 
   const mapY = (price: number): number => {
@@ -234,15 +564,15 @@ export function buildSparklineGeometry(
 
   if (coords.length === 1) {
     const only = coords[0];
-    const linePath = `M ${padX} ${only.y} L ${width - padX} ${only.y}`;
-    const areaPath = `${linePath} L ${width - padX} ${height} L ${padX} ${height} Z`;
+    const linePath = `M ${padX} ${only.y} L ${width - padRight} ${only.y}`;
+    const areaPath = `${linePath} L ${width - padRight} ${height} L ${padX} ${height} Z`;
     return {
       linePath,
       areaPath,
       smaPath: linePath,
       minPrice: rawMin,
       maxPrice: rawMax,
-      lastX: width - padX,
+      lastX: width - padRight,
       lastY: only.y,
       baselineY: only.y,
       coords,
@@ -256,7 +586,6 @@ export function buildSparklineGeometry(
   const last = coords[coords.length - 1];
   const areaPath = `${linePath} L ${last.x} ${height} L ${first.x} ${height} Z`;
 
-  // 5-candle simple moving average curve using same scale
   const smaCoords = points.map((_, idx) => {
     const start = Math.max(0, idx - 4);
     const slice = points.slice(start, idx + 1);
@@ -289,8 +618,10 @@ export function buildCandlesGeometry(
   height: number,
   padX = 6,
   padY = 8,
+  anchorPrices?: number[],
+  padRight = padX,
 ): { bars: CandleBarGeometry[]; minPrice: number; maxPrice: number } | null {
-  if (points.length === 0 || width <= padX * 2 || height <= padY * 2) {
+  if (points.length === 0 || width <= padX + padRight || height <= padY * 2) {
     return null;
   }
 
@@ -300,10 +631,11 @@ export function buildCandlesGeometry(
   const highs = points.map((p) =>
     p.high !== undefined && p.high > 0 ? Math.max(p.high, p.open ?? p.close, p.close) : p.close,
   );
-  const minPrice = Math.min(...lows);
-  const maxPrice = Math.max(...highs);
+  const validAnchors = (anchorPrices ?? []).filter((p) => Number.isFinite(p) && p > 0);
+  const minPrice = Math.min(...lows, ...validAnchors);
+  const maxPrice = Math.max(...highs, ...validAnchors);
   const span = maxPrice - minPrice;
-  const plotW = width - padX * 2;
+  const plotW = width - padX - padRight;
   const plotH = height - padY * 2;
 
   const mapY = (price: number): number => {
@@ -346,6 +678,97 @@ export function buildCandlesGeometry(
   return { bars, minPrice, maxPrice };
 }
 
+export function computeEntryMarkerRenderInfo(
+  marker: ChartEntryMarker,
+  currentPrice: number,
+  points: PoolPricePoint[],
+  width: number,
+  height: number,
+  minPrice: number,
+  maxPrice: number,
+  padX = 6,
+  padY = 12,
+  padRight = padX,
+): EntryMarkerRenderInfo | null {
+  if (
+    points.length === 0 ||
+    !Number.isFinite(marker.entryPrice) ||
+    marker.entryPrice <= 0 ||
+    !Number.isFinite(currentPrice) ||
+    currentPrice <= 0
+  ) {
+    return null;
+  }
+
+  const plotW = width - padX - padRight;
+  const plotH = height - padY * 2;
+  const span = maxPrice - minPrice;
+
+  const mapY = (price: number): number => {
+    if (span <= 1e-9) return padY + plotH / 2;
+    const norm = Math.max(0, Math.min(1, (price - minPrice) / span));
+    return padY + (1 - norm) * plotH;
+  };
+
+  const firstTs = points[0].timestamp;
+  const lastTs = points[points.length - 1].timestamp;
+  const tsSpan = Math.max(1, lastTs - firstTs);
+
+  const isBeforeWindow = marker.entryTimestampSec < firstTs;
+  const entryX = isBeforeWindow
+    ? padX
+    : Number(
+        (
+          padX +
+          Math.max(0, Math.min(1, (marker.entryTimestampSec - firstTs) / tsSpan)) *
+            plotW
+        ).toFixed(2),
+      );
+  const entryY = Number(mapY(marker.entryPrice).toFixed(2));
+
+  let lockX: number | null = null;
+  const targetTs = marker.endTimeSec ?? marker.lockTimeSec;
+  if (targetTs && targetTs >= firstTs && targetTs <= lastTs) {
+    lockX = Number(
+      (padX + ((targetTs - firstTs) / tsSpan) * plotW).toFixed(2),
+    );
+  }
+
+  const priceDiffUsd = currentPrice - marker.entryPrice;
+  const priceDiffPct = (priceDiffUsd / marker.entryPrice) * 100;
+  const isTied = Math.abs(priceDiffUsd) < 1e-6;
+  const isWinning =
+    marker.side === Side.Up
+      ? priceDiffUsd > 1e-6
+      : marker.side === Side.Down
+        ? priceDiffUsd < -1e-6
+        : false;
+
+  const projectedReturnUsdc = isWinning
+    ? marker.estimatedPayoutUsdc
+    : isTied
+      ? marker.stakeUsdc
+      : 0;
+  const projectedNetProfitUsdc = isWinning
+    ? Math.max(0, marker.estimatedPayoutUsdc - marker.stakeUsdc)
+    : isTied
+      ? 0
+      : -marker.stakeUsdc;
+
+  return {
+    entryX,
+    entryY,
+    isBeforeWindow,
+    lockX,
+    priceDiffUsd,
+    priceDiffPct,
+    isWinning,
+    isTied,
+    projectedReturnUsdc,
+    projectedNetProfitUsdc,
+  };
+}
+
 export function formatUsdPrice(price: number): string {
   if (!Number.isFinite(price) || price <= 0) return '—';
   return `$${price.toLocaleString('en-US', {
@@ -368,10 +791,14 @@ export function formatShortSignedUsd(deltaUsd: number): string {
   return `${sign}$${Math.abs(deltaUsd).toFixed(2)}`;
 }
 
-export function formatCandleTime(timestampSec: number): string {
+export function formatCandleTime(timestampSec: number, includeSeconds = false): string {
   if (!Number.isFinite(timestampSec) || timestampSec <= 0) return '';
   const d = new Date(timestampSec * 1000);
   const hh = d.getHours().toString().padStart(2, '0');
   const mm = d.getMinutes().toString().padStart(2, '0');
-  return `${hh}:${mm}`;
+  if (!includeSeconds) {
+    return `${hh}:${mm}`;
+  }
+  const ss = d.getSeconds().toString().padStart(2, '0');
+  return `${hh}:${mm}:${ss}`;
 }

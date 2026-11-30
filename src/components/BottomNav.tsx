@@ -33,7 +33,7 @@ export function BottomNav({
     <nav
       aria-label="Main navigation"
       data-tour="nav"
-      className="shrink-0 w-full bg-white dark:bg-[#111822] border-t border-slate-200 dark:border-slate-800 pb-[env(safe-area-inset-bottom)]"
+      className="lg:hidden shrink-0 w-full bg-white dark:bg-[#111822] border-t border-slate-200 dark:border-slate-800 pb-[env(safe-area-inset-bottom)]"
     >
       <div className="max-w-2xl mx-auto grid grid-cols-4 h-[56px]">
         {tabs.map((tab) => {

@@ -31,8 +31,8 @@ export function TopBar({
   onAdminClick,
 }: TopBarProps) {
   return (
-    <header className="shrink-0 w-full bg-white dark:bg-[#111822] border-b border-slate-200 dark:border-slate-800 px-3 py-2">
-      <div className="max-w-2xl mx-auto flex items-center justify-between gap-2">
+    <header className="shrink-0 w-full bg-white dark:bg-[#111822] border-b border-slate-200 dark:border-slate-800 px-3 lg:px-5 py-2">
+      <div className="max-w-[1440px] mx-auto flex items-center justify-between gap-2">
         <PredockLogo size={28} />
 
         <div className="flex items-center gap-1.5 shrink-0">
@@ -90,10 +90,10 @@ export function TopBar({
             <button
               type="button"
               onClick={onConnectClick}
-              className="min-h-[36px] px-3 rounded-xl bg-slate-900 hover:bg-slate-800 dark:bg-emerald-500 dark:hover:bg-emerald-400 active:scale-[0.98] text-white dark:text-slate-950 text-xs font-bold tracking-tight flex items-center gap-1.5 transition-all whitespace-nowrap cursor-pointer"
+              className="min-h-[36px] px-3.5 rounded-xl bg-slate-900 hover:bg-slate-800 dark:bg-emerald-500 dark:hover:bg-emerald-400 active:scale-[0.98] text-white dark:text-slate-950 text-xs font-bold tracking-tight flex items-center gap-1.5 transition-all whitespace-nowrap cursor-pointer"
             >
               <Wallet className="w-3.5 h-3.5 shrink-0 text-emerald-400 dark:text-slate-950" />
-              <span>Connect wallet</span>
+              <span>Sign in</span>
             </button>
           )}
         </div>

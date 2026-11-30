@@ -11,19 +11,19 @@ interface TourStep {
 
 const TOUR_STEPS: TourStep[] = [
   {
-    selector: '[data-tour="feed"]',
-    title: 'Live Bets Feed',
-    body: 'Watch players pick UP or DOWN in real time. Every confirmed bet appears right here.',
-  },
-  {
     selector: '[data-tour="directions"]',
     title: 'Pick UP or DOWN',
-    body: 'Switch between 30s and 60s NVDAc rounds, then tap UP or DOWN before the lock timer hits zero.',
+    body: 'Predict whether NVDAc closes higher or lower in fast 60s rounds before the lock timer hits zero.',
   },
   {
     selector: '[data-tour="stake-cta"]',
     title: 'Stake & Claim Winnings',
-    body: 'Choose $1 to $100 test USDC, review your estimated payout, and tap here to bet or claim.',
+    body: 'Choose $1 to $100 test USDC, check live UP and DOWN payouts, and tap here to bet or claim.',
+  },
+  {
+    selector: '[data-tour="feed"]',
+    title: 'Live Volume & Bets',
+    body: 'Track your active position and watch other players enter UP or DOWN in real time right below.',
   },
   {
     selector: '[data-tour="nav"]',
@@ -57,7 +57,12 @@ export function GuidedTour({ open, onFinish }: GuidedTourProps) {
       setViewport({ width: vw, height: vh });
 
       const step = TOUR_STEPS[stepIndex];
-      const el = document.querySelector(step.selector);
+      const candidates = Array.from(document.querySelectorAll(step.selector));
+      const el =
+        candidates.find((node) => {
+          const r = node.getBoundingClientRect();
+          return r.width > 0 && r.height > 0;
+        }) ?? candidates[0];
       if (el) {
         const b = el.getBoundingClientRect();
         setRect({

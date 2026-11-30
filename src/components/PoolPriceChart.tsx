@@ -1,90 +1,179 @@
-import { useId, useState } from 'react';
-import { ArrowDownRight, ArrowUpRight, Loader2, Minus } from 'lucide-react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
-  analyzePoolPriceWindow,
-  buildCandlesGeometry,
+  ArrowDownRight,
+  ArrowUpRight,
+  Loader2,
+  Minus,
+  TrendingDown,
+  TrendingUp,
+} from 'lucide-react';
+import { Side } from '../lib/constants';
+import {
   buildSparklineGeometry,
+  computeEntryMarkerRenderInfo,
   formatCandleTime,
   formatShortSignedUsd,
   formatUsdChange,
   formatUsdPrice,
   summarizePoolPriceWindow,
-  type PoolAnalysisSignal,
+  type ChartEntryMarker,
+  type LiveMomentum,
   type PoolPricePoint,
   type PoolPriceSummary,
 } from '../lib/poolChart';
-import { playTapSound } from '../lib/soundEffects';
+import { playPriceTickSound } from '../lib/soundEffects';
 
 interface PoolPriceChartProps {
   points: PoolPricePoint[];
+  secondTicks: PoolPricePoint[];
   summary: PoolPriceSummary | null;
+  livePrice: number | null;
+  lastTickDeltaUsd: number;
+  lastTickAtMs: number;
+  momentum: LiveMomentum;
   loading: boolean;
   error: string | null;
+  entryMarker?: ChartEntryMarker | null;
+  soundEnabled?: boolean;
 }
-
-type TimeframeMinutes = 15 | 30 | 60;
-type ChartMode = 'line' | 'candles';
 
 const CHART_VIEW_W = 360;
-const CHART_VIEW_H = 136;
-
-function signalBadgeClass(signal: PoolAnalysisSignal): string {
-  switch (signal) {
-    case 'Bullish':
-    case 'Rebound':
-      return 'text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-500/15 border-emerald-200 dark:border-emerald-500/30';
-    case 'Bearish':
-    case 'Cooling':
-      return 'text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-500/15 border-rose-200 dark:border-rose-500/30';
-    default:
-      return 'text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700';
-  }
-}
+const CHART_VIEW_H = 148;
+const PLOT_PAD_X = 8;
+const PLOT_PAD_Y = 18;
+const PLOT_PAD_RIGHT = 54;
 
 export function PoolPriceChart({
   points,
+  secondTicks,
   summary: fallbackSummary,
+  livePrice,
+  lastTickDeltaUsd,
+  lastTickAtMs,
+  momentum,
   loading,
   error,
+  entryMarker = null,
+  soundEnabled = false,
 }: PoolPriceChartProps) {
-  const gradientId = useId();
-  const [timeframe, setTimeframe] = useState<TimeframeMinutes>(30);
-  const [mode, setMode] = useState<ChartMode>('line');
-  const [hoverIdx, setHoverIdx] = useState<number | null>(null);
+  const uid = useId().replace(/:/g, '');
+  const gradientId = `predock-area-${uid}`;
+  const lineGradId = `predock-stroke-${uid}`;
+  const winClipAboveId = `clip-above-${uid}`;
+  const winClipBelowId = `clip-below-${uid}`;
 
-  const activePoints = points.length > timeframe ? points.slice(-timeframe) : points;
-  const summary = summarizePoolPriceWindow(activePoints) ?? fallbackSummary;
-  const analysis = analyzePoolPriceWindow(activePoints);
-  const lineGeom = buildSparklineGeometry(activePoints, CHART_VIEW_W, CHART_VIEW_H, 6, 12);
-  const candlesGeom = buildCandlesGeometry(activePoints, CHART_VIEW_W, CHART_VIEW_H, 6, 12);
+  const [hoverIdx, setHoverIdx] = useState<number | null>(null);
+  const [tickFlash, setTickFlash] = useState<'up' | 'down' | null>(null);
+
+  const lastPlayedTickMsRef = useRef<number>(0);
+
+  useEffect(() => {
+    if (!lastTickAtMs || Math.abs(lastTickDeltaUsd) <= 1e-6) return;
+    const dir = lastTickDeltaUsd > 0 ? 'up' : 'down';
+    setTickFlash(dir);
+
+    if (
+      soundEnabled &&
+      entryMarker &&
+      lastTickAtMs - lastPlayedTickMsRef.current >= 1400
+    ) {
+      lastPlayedTickMsRef.current = lastTickAtMs;
+      const isFavorable =
+        entryMarker.side === Side.Up ? dir === 'up' : dir === 'down';
+      playPriceTickSound(isFavorable);
+    }
+
+    const timer = window.setTimeout(() => {
+      setTickFlash(null);
+    }, 520);
+    return () => window.clearTimeout(timer);
+  }, [lastTickAtMs, lastTickDeltaUsd, soundEnabled, entryMarker]);
+
+  // Fixed 1-second resolution over a 60-second rolling window
+  const activePoints = useMemo(() => {
+    if (secondTicks.length > 0) {
+      return secondTicks.length > 60 ? secondTicks.slice(-60) : secondTicks;
+    }
+    return points.length > 60 ? points.slice(-60) : points;
+  }, [secondTicks, points]);
+
+  const anchorPrices = useMemo(
+    () => (entryMarker && entryMarker.entryPrice > 0 ? [entryMarker.entryPrice] : undefined),
+    [entryMarker],
+  );
+
+  const summary = useMemo(
+    () => summarizePoolPriceWindow(activePoints) ?? fallbackSummary,
+    [activePoints, fallbackSummary],
+  );
+
+  const lineGeom = useMemo(
+    () =>
+      buildSparklineGeometry(
+        activePoints,
+        CHART_VIEW_W,
+        CHART_VIEW_H,
+        PLOT_PAD_X,
+        PLOT_PAD_Y,
+        anchorPrices,
+        PLOT_PAD_RIGHT,
+      ),
+    [activePoints, anchorPrices],
+  );
 
   const inspectedPoint =
     hoverIdx !== null && activePoints[hoverIdx] ? activePoints[hoverIdx] : null;
 
+  const currentSpotPrice =
+    livePrice ?? summary?.latestPrice ?? activePoints[activePoints.length - 1]?.close ?? 0;
+
+  const minPrice = lineGeom?.minPrice ?? 0;
+  const maxPrice = lineGeom?.maxPrice ?? 0;
+  const midPrice = minPrice > 0 && maxPrice > 0 ? (minPrice + maxPrice) / 2 : 0;
+
+  const entryInfo = useMemo(() => {
+    if (!entryMarker || minPrice <= 0 || maxPrice <= 0) return null;
+    return computeEntryMarkerRenderInfo(
+      entryMarker,
+      currentSpotPrice,
+      activePoints,
+      CHART_VIEW_W,
+      CHART_VIEW_H,
+      minPrice,
+      maxPrice,
+      PLOT_PAD_X,
+      PLOT_PAD_Y,
+      PLOT_PAD_RIGHT,
+    );
+  }, [entryMarker, currentSpotPrice, activePoints, minPrice, maxPrice]);
+
   const isUp = summary?.direction === 'up';
   const isDown = summary?.direction === 'down';
 
-  const strokeColor = isDown
-    ? '#E11D48'
-    : isUp
-      ? '#16A34A'
-      : '#64748B';
+  // PREDOCK signature green/red/brand styling
+  const strokeColor = entryInfo
+    ? entryInfo.isWinning
+      ? '#22C55E'
+      : entryInfo.isTied
+        ? '#10B981'
+        : '#EF4444'
+    : isDown
+      ? '#EF4444'
+      : '#22C55E';
+
+  const strokeTailColor = entryInfo
+    ? entryInfo.isWinning
+      ? '#0EA5E9'
+      : '#F43F5E'
+    : isDown
+      ? '#FB7185'
+      : '#34D399';
 
   const badgeTone = isDown
     ? 'text-rose-700 dark:text-rose-400 bg-rose-50 dark:bg-rose-500/15 border-rose-200 dark:border-rose-500/30'
     : isUp
       ? 'text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-500/15 border-emerald-200 dark:border-emerald-500/30'
       : 'text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700';
-
-  const minPrice =
-    mode === 'candles' && candlesGeom
-      ? candlesGeom.minPrice
-      : lineGeom?.minPrice ?? 0;
-  const maxPrice =
-    mode === 'candles' && candlesGeom
-      ? candlesGeom.maxPrice
-      : lineGeom?.maxPrice ?? 0;
-  const midPrice = minPrice > 0 && maxPrice > 0 ? (minPrice + maxPrice) / 2 : 0;
 
   const handlePointerMove = (e: React.PointerEvent<SVGSVGElement>) => {
     if (activePoints.length < 2) return;
@@ -95,43 +184,81 @@ export function PoolPriceChart({
     setHoverIdx(idx);
   };
 
-  const firstTime = activePoints[0] ? formatCandleTime(activePoints[0].timestamp) : '';
+  const firstTime = activePoints[0]
+    ? formatCandleTime(activePoints[0].timestamp, true)
+    : '';
   const midTime =
     activePoints.length > 2
-      ? formatCandleTime(activePoints[Math.floor(activePoints.length / 2)].timestamp)
+      ? formatCandleTime(
+          activePoints[Math.floor(activePoints.length / 2)].timestamp,
+          true,
+        )
       : '';
-  const lastTime = activePoints.length > 0 ? 'Now' : '';
+  const lastTime =
+    activePoints.length > 0
+      ? formatCandleTime(activePoints[activePoints.length - 1].timestamp, true)
+      : '';
+
+  const entryIsUpBet = entryMarker?.side === Side.Up;
+  const aboveColor = entryIsUpBet ? '#22C55E' : '#EF4444';
+  const belowColor = entryIsUpBet ? '#EF4444' : '#22C55E';
+  const entryLineColor = entryIsUpBet ? '#22C55E' : '#EF4444';
 
   return (
     <section
-      aria-label="NVDAc pool price chart and analysis"
+      aria-label="NVDAc 60-second live line chart"
       data-testid="pool-price-chart"
-      className="shrink-0 w-full max-w-2xl mx-auto bg-white dark:bg-[#111822] border-b md:border-x border-slate-200 dark:border-slate-800 px-3 pt-2 pb-2 flex flex-col gap-1.5"
+      className="flex-1 min-h-0 w-full bg-white dark:bg-[#111822] border-b lg:border lg:rounded-2xl border-slate-200 dark:border-slate-800 px-3 lg:px-4 pt-2 pb-2 lg:py-3 flex flex-col gap-1.5"
     >
-      {/* Top Row: Ticker + Latest/Inspected Price + Change */}
+      {/* Top Row: Ticker + 1s/60s Live Indicator + Latest Price + 60s Move */}
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-1.5 min-w-0">
-          <span className="font-mono font-bold text-xs text-slate-900 dark:text-white whitespace-nowrap">
-            NVDAc / USDC
+          <span className="font-display font-extrabold text-xs tracking-tight text-slate-900 dark:text-white whitespace-nowrap">
+            NVDAc
           </span>
           {inspectedPoint ? (
             <span className="text-[10px] font-mono text-slate-500 dark:text-slate-400 whitespace-nowrap">
-              · {formatCandleTime(inspectedPoint.timestamp)}
+              · {formatCandleTime(inspectedPoint.timestamp, true)}
             </span>
           ) : (
-            <span className="text-[10px] font-medium text-slate-500 dark:text-slate-400 whitespace-nowrap">
-              · {timeframe}m
+            <span
+              data-testid="chart-timeframe-badge"
+              className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800/90 text-[10px] font-mono font-bold text-emerald-700 dark:text-emerald-400 whitespace-nowrap"
+            >
+              <span
+                aria-hidden="true"
+                className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"
+              />
+              <span>Live · 1s</span>
             </span>
           )}
         </div>
 
         {summary && !error ? (
           <div className="flex items-center gap-1.5 shrink-0">
+            {tickFlash && Math.abs(lastTickDeltaUsd) > 1e-6 && (
+              <span
+                data-testid="chart-tick-delta"
+                className={`px-1.5 py-0.5 rounded font-mono font-bold text-[10px] tabular-nums animate-round-swap ${
+                  tickFlash === 'up'
+                    ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                    : 'bg-rose-500/15 text-rose-700 dark:text-rose-300'
+                }`}
+              >
+                {formatShortSignedUsd(lastTickDeltaUsd)} {tickFlash === 'up' ? '↑' : '↓'}
+              </span>
+            )}
             <span
               data-testid="chart-latest-price"
-              className="font-mono font-bold text-sm text-slate-900 dark:text-white tabular-nums"
+              className={`font-mono font-bold text-sm sm:text-base tabular-nums transition-colors duration-150 ${
+                tickFlash === 'up'
+                  ? 'text-emerald-600 dark:text-emerald-400'
+                  : tickFlash === 'down'
+                    ? 'text-rose-600 dark:text-rose-400'
+                    : 'text-slate-900 dark:text-white'
+              }`}
             >
-              {formatUsdPrice(inspectedPoint ? inspectedPoint.close : summary.latestPrice)}
+              {formatUsdPrice(inspectedPoint ? inspectedPoint.close : currentSpotPrice)}
             </span>
             <span
               data-testid="chart-price-change"
@@ -154,215 +281,342 @@ export function PoolPriceChart({
         )}
       </div>
 
-      {/* Controls Row: Timeframe selector + Line/Candle toggle + Trend Signal */}
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-1.5">
-          <div className="inline-flex items-center p-0.5 rounded-lg bg-slate-100 dark:bg-slate-800/90 border border-slate-200/80 dark:border-slate-700/80">
-            {([15, 30, 60] as const).map((tf) => {
-              const active = timeframe === tf;
-              return (
-                <button
-                  key={tf}
-                  type="button"
-                  onClick={() => {
-                    playTapSound();
-                    setTimeframe(tf);
-                    setHoverIdx(null);
-                  }}
-                  className={`px-2 py-0.5 rounded-md text-[10px] font-mono font-bold transition-colors cursor-pointer ${
-                    active
-                      ? 'bg-white dark:bg-[#111822] text-slate-900 dark:text-white shadow-2xs'
-                      : 'text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
-                  }`}
-                >
-                  {tf === 60 ? '1h' : `${tf}m`}
-                </button>
-              );
-            })}
+      {/* Gamified Active Position Profit & Entry HUD */}
+      {entryMarker && entryInfo && !error && (
+        <div
+          data-testid="active-position-hud"
+          className={`flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl border text-[11px] transition-colors ${
+            entryInfo.isWinning
+              ? 'bg-emerald-50/90 dark:bg-emerald-950/45 border-emerald-300 dark:border-emerald-600/50 text-emerald-950 dark:text-emerald-100'
+              : entryInfo.isTied
+                ? 'bg-slate-100 dark:bg-slate-800/80 border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-100'
+                : 'bg-rose-50/90 dark:bg-rose-950/45 border-rose-300 dark:border-rose-600/50 text-rose-950 dark:text-rose-100'
+          }`}
+        >
+          <div className="flex items-center gap-1.5 min-w-0">
+            <span
+              className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded font-display font-extrabold text-[10px] shrink-0 ${
+                entryIsUpBet
+                  ? 'bg-emerald-600 text-white'
+                  : 'bg-rose-600 text-white'
+              }`}
+            >
+              {entryIsUpBet ? (
+                <TrendingUp className="w-3 h-3" />
+              ) : (
+                <TrendingDown className="w-3 h-3" />
+              )}
+              <span>{entryIsUpBet ? 'UP' : 'DOWN'}</span>
+            </span>
+            <span className="font-mono font-bold tabular-nums shrink-0">
+              ${entryMarker.stakeUsdc.toFixed(0)}
+            </span>
+            <span className="font-mono text-[10px] opacity-80 truncate">
+              @ {formatUsdPrice(entryMarker.entryPrice)}
+            </span>
           </div>
 
-          <div className="inline-flex items-center p-0.5 rounded-lg bg-slate-100 dark:bg-slate-800/90 border border-slate-200/80 dark:border-slate-700/80">
-            {(['line', 'candles'] as const).map((m) => {
-              const active = mode === m;
-              return (
-                <button
-                  key={m}
-                  type="button"
-                  onClick={() => {
-                    playTapSound();
-                    setMode(m);
-                  }}
-                  className={`px-2 py-0.5 rounded-md text-[10px] font-semibold transition-colors cursor-pointer ${
-                    active
-                      ? 'bg-white dark:bg-[#111822] text-slate-900 dark:text-white shadow-2xs'
-                      : 'text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
-                  }`}
-                >
-                  {m === 'line' ? 'Line' : 'Candles'}
-                </button>
-              );
-            })}
+          <div className="flex items-center gap-2 shrink-0 font-mono tabular-nums">
+            <span className="text-[10px] font-semibold opacity-85 hidden sm:inline">
+              {formatShortSignedUsd(entryInfo.priceDiffUsd)}
+            </span>
+            <span
+              data-testid="active-position-pnl"
+              className={`font-extrabold text-xs ${
+                entryInfo.isWinning
+                  ? 'text-emerald-700 dark:text-emerald-300'
+                  : entryInfo.isTied
+                    ? 'text-slate-700 dark:text-slate-200'
+                    : 'text-rose-700 dark:text-rose-300'
+              }`}
+            >
+              {entryInfo.isWinning
+                ? `WINNING +$${entryInfo.projectedNetProfitUsdc.toFixed(2)}`
+                : entryInfo.isTied
+                  ? 'EVEN $0.00'
+                  : `TRAILING -$${entryMarker.stakeUsdc.toFixed(2)}`}
+            </span>
           </div>
         </div>
+      )}
 
-        {analysis && !error && (
-          <span
-            data-testid="chart-signal"
-            className={`px-2 py-0.5 rounded-md border text-[10px] font-bold tracking-tight ${signalBadgeClass(analysis.signal)}`}
-          >
-            {analysis.signal}
-          </span>
-        )}
-      </div>
-
-      {/* Plot Area (taller for visual analysis while preserving zero page scroll) */}
-      <div className="relative w-full h-[132px] sm:h-[164px] rounded-xl bg-slate-50/80 dark:bg-[#0B1117] border border-slate-200/80 dark:border-slate-800/80 overflow-hidden flex items-center justify-center">
-        {loading && points.length === 0 ? (
+      {/* Branded 1s Moving Line Plot Area */}
+      <div className="relative flex-1 min-h-[146px] sm:min-h-[170px] lg:min-h-[240px] w-full rounded-xl bg-gradient-to-b from-slate-50 to-slate-100/70 dark:from-[#0B1117] dark:to-[#0E1621] border border-slate-200/90 dark:border-slate-800 overflow-hidden flex flex-col shadow-inner">
+        {loading && activePoints.length === 0 ? (
           <div
             data-testid="chart-loading"
-            className="flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400"
+            className="flex-1 flex items-center justify-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400"
           >
             <Loader2 className="w-3.5 h-3.5 animate-spin text-emerald-600 dark:text-emerald-400" />
-            <span>Loading pool chart...</span>
+            <span>Loading live NVDAc stream...</span>
           </div>
-        ) : error || !lineGeom || !candlesGeom ? (
-          <p
-            data-testid="chart-unavailable"
-            className="text-xs font-medium text-slate-500 dark:text-slate-400 px-3 text-center"
-          >
-            Chart unavailable right now
-          </p>
+        ) : error || !lineGeom ? (
+          <div className="flex-1 flex items-center justify-center">
+            <p
+              data-testid="chart-unavailable"
+              className="text-xs font-medium text-slate-500 dark:text-slate-400 px-3 text-center"
+            >
+              Chart unavailable right now
+            </p>
+          </div>
         ) : (
           <>
-            <svg
-              viewBox={`0 0 ${CHART_VIEW_W} ${CHART_VIEW_H}`}
-              preserveAspectRatio="none"
-              onPointerMove={handlePointerMove}
-              onPointerLeave={() => setHoverIdx(null)}
-              className="w-full h-full block touch-none select-none"
-              role="img"
-              aria-label={`NVDAc pool price chart currently ${formatUsdPrice(summary!.latestPrice)}`}
-            >
-              <defs>
-                <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor={strokeColor} stopOpacity="0.22" />
-                  <stop offset="100%" stopColor={strokeColor} stopOpacity="0.01" />
-                </linearGradient>
-              </defs>
+            <div className="relative flex-1 min-h-0 w-full">
+              <svg
+                viewBox={`0 0 ${CHART_VIEW_W} ${CHART_VIEW_H}`}
+                preserveAspectRatio="none"
+                onPointerMove={handlePointerMove}
+                onPointerLeave={() => setHoverIdx(null)}
+                className="w-full h-full block touch-none select-none"
+                role="img"
+                aria-label={`NVDAc 1-second live line chart currently ${formatUsdPrice(currentSpotPrice)}`}
+              >
+                <defs>
+                  <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor={strokeColor} stopOpacity="0.26" />
+                    <stop offset="100%" stopColor={strokeColor} stopOpacity="0.01" />
+                  </linearGradient>
 
-              {/* Subtle horizontal reference grid */}
-              {[0.2, 0.5, 0.8].map((ratio) => (
-                <line
-                  key={ratio}
-                  x1="6"
-                  y1={CHART_VIEW_H * ratio}
-                  x2={CHART_VIEW_W - 6}
-                  y2={CHART_VIEW_H * ratio}
-                  stroke="currentColor"
-                  className="text-slate-200/80 dark:text-slate-800/90"
-                  strokeWidth="1"
-                />
-              ))}
+                  <linearGradient id={lineGradId} x1="0" y1="0" x2="1" y2="0">
+                    <stop offset="0%" stopColor={strokeColor} stopOpacity="0.6" />
+                    <stop offset="55%" stopColor={strokeColor} stopOpacity="0.95" />
+                    <stop offset="100%" stopColor={strokeTailColor} stopOpacity="1" />
+                  </linearGradient>
 
-              {mode === 'line' ? (
-                <>
+                  {entryInfo && (
+                    <>
+                      <clipPath id={winClipAboveId}>
+                        <rect x="0" y="0" width={CHART_VIEW_W} height={entryInfo.entryY} />
+                      </clipPath>
+                      <clipPath id={winClipBelowId}>
+                        <rect
+                          x="0"
+                          y={entryInfo.entryY}
+                          width={CHART_VIEW_W}
+                          height={Math.max(0, CHART_VIEW_H - entryInfo.entryY)}
+                        />
+                      </clipPath>
+                    </>
+                  )}
+                </defs>
+
+                {/* Subtle horizontal price grid */}
+                {[0.2, 0.5, 0.8].map((ratio) => (
                   <line
-                    x1="6"
-                    y1={lineGeom.baselineY}
-                    x2={CHART_VIEW_W - 6}
-                    y2={lineGeom.baselineY}
+                    key={ratio}
+                    x1={PLOT_PAD_X}
+                    y1={CHART_VIEW_H * ratio}
+                    x2={CHART_VIEW_W - PLOT_PAD_RIGHT}
+                    y2={CHART_VIEW_H * ratio}
                     stroke="currentColor"
-                    className="text-slate-300 dark:text-slate-700"
+                    className="text-slate-200/75 dark:text-slate-800/80"
                     strokeWidth="1"
-                    strokeDasharray="3 3"
+                    strokeDasharray="2 4"
                   />
+                ))}
 
-                  <path d={lineGeom.areaPath} fill={`url(#${gradientId})`} />
+                {/* Area gradient fill (splits cleanly around horizontal entry target when active) */}
+                {entryInfo ? (
+                  <>
+                    <path
+                      d={lineGeom.areaPath}
+                      fill={aboveColor}
+                      fillOpacity="0.18"
+                      clipPath={`url(#${winClipAboveId})`}
+                    />
+                    <path
+                      d={lineGeom.areaPath}
+                      fill={belowColor}
+                      fillOpacity="0.16"
+                      clipPath={`url(#${winClipBelowId})`}
+                    />
+                  </>
+                ) : (
+                  <>
+                    <line
+                      x1={PLOT_PAD_X}
+                      y1={lineGeom.baselineY}
+                      x2={CHART_VIEW_W - PLOT_PAD_RIGHT}
+                      y2={lineGeom.baselineY}
+                      stroke="currentColor"
+                      className="text-slate-300/80 dark:text-slate-700/80"
+                      strokeWidth="1"
+                      strokeDasharray="3 3"
+                    />
+                    <path d={lineGeom.areaPath} fill={`url(#${gradientId})`} />
+                  </>
+                )}
 
-                  {/* 5m moving average overlay */}
-                  <path
-                    d={lineGeom.smaPath}
-                    fill="none"
-                    stroke="currentColor"
-                    className="text-amber-500/80 dark:text-amber-400/75"
-                    strokeWidth="1.4"
-                    strokeDasharray="3 2"
-                    vectorEffect="non-scaling-stroke"
-                  />
-
-                  <path
-                    d={lineGeom.linePath}
-                    fill="none"
-                    stroke={strokeColor}
-                    strokeWidth="2.2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    vectorEffect="non-scaling-stroke"
-                  />
-
-                  <circle
-                    cx={lineGeom.lastX}
-                    cy={lineGeom.lastY}
-                    r="3.2"
-                    fill={strokeColor}
-                  />
-                </>
-              ) : (
-                candlesGeom.bars.map((bar, i) => {
-                  const color = bar.isUp ? '#16A34A' : '#E11D48';
-                  return (
-                    <g key={i}>
-                      <line
-                        x1={bar.x}
-                        y1={bar.wickTopY}
-                        x2={bar.x}
-                        y2={bar.wickBottomY}
-                        stroke={color}
-                        strokeWidth="1.2"
-                      />
-                      <rect
-                        x={bar.x - bar.barWidth / 2}
-                        y={bar.bodyTopY}
-                        width={bar.barWidth}
-                        height={bar.bodyHeight}
-                        rx="0.8"
-                        fill={color}
-                      />
-                    </g>
-                  );
-                })
-              )}
-
-              {/* Crosshair inspection marker */}
-              {hoverIdx !== null && lineGeom.coords[hoverIdx] && (
-                <line
-                  x1={lineGeom.coords[hoverIdx].x}
-                  y1={4}
-                  x2={lineGeom.coords[hoverIdx].x}
-                  y2={CHART_VIEW_H - 4}
-                  stroke="currentColor"
-                  className="text-slate-400 dark:text-slate-500"
-                  strokeWidth="1"
-                  strokeDasharray="2 2"
+                {/* Branded soft under-glow ribbon behind moving line */}
+                <path
+                  d={lineGeom.linePath}
+                  fill="none"
+                  stroke={strokeColor}
+                  strokeOpacity="0.22"
+                  strokeWidth="6"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  vectorEffect="non-scaling-stroke"
                 />
-              )}
-            </svg>
 
-            {/* Right price scale */}
-            <div className="pointer-events-none absolute right-1.5 top-1 bottom-4 flex flex-col justify-between items-end text-[9px] font-mono text-slate-500 dark:text-slate-400 tabular-nums">
-              <span className="bg-slate-50/85 dark:bg-[#0B1117]/85 px-1 rounded">
-                {formatUsdPrice(maxPrice)}
-              </span>
-              <span className="bg-slate-50/85 dark:bg-[#0B1117]/85 px-1 rounded opacity-80">
-                {formatUsdPrice(midPrice)}
-              </span>
-              <span className="bg-slate-50/85 dark:bg-[#0B1117]/85 px-1 rounded">
-                {formatUsdPrice(minPrice)}
-              </span>
+                {/* PREDOCK branded crisp moving line */}
+                <path
+                  d={lineGeom.linePath}
+                  fill="none"
+                  stroke={`url(#${lineGradId})`}
+                  strokeWidth="2.6"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  vectorEffect="non-scaling-stroke"
+                />
+
+                {/* Horizontal Entry Mark Line spanning the chart */}
+                {entryInfo && (
+                  <g data-testid="chart-entry-marker">
+                    {/* Soft glow along horizontal entry line */}
+                    <line
+                      x1={PLOT_PAD_X}
+                      y1={entryInfo.entryY}
+                      x2={CHART_VIEW_W - PLOT_PAD_RIGHT}
+                      y2={entryInfo.entryY}
+                      stroke={entryLineColor}
+                      strokeOpacity="0.22"
+                      strokeWidth="5"
+                    />
+                    {/* Crisp horizontal target line */}
+                    <line
+                      data-testid="chart-entry-horizontal-line"
+                      x1={PLOT_PAD_X}
+                      y1={entryInfo.entryY}
+                      x2={CHART_VIEW_W - PLOT_PAD_RIGHT}
+                      y2={entryInfo.entryY}
+                      stroke={entryLineColor}
+                      strokeWidth="1.8"
+                      strokeDasharray="6 3"
+                    />
+                    {/* Subtle bullseye on the horizontal line */}
+                    <circle
+                      cx={entryInfo.entryX}
+                      cy={entryInfo.entryY}
+                      r="6"
+                      fill={entryLineColor}
+                      fillOpacity="0.22"
+                    />
+                    <circle
+                      cx={entryInfo.entryX}
+                      cy={entryInfo.entryY}
+                      r="3.2"
+                      fill={entryLineColor}
+                      stroke="#FFFFFF"
+                      strokeWidth="1.3"
+                    />
+                  </g>
+                )}
+
+                {/* Live horizontal spot guide */}
+                <line
+                  x1={PLOT_PAD_X}
+                  y1={lineGeom.lastY}
+                  x2={CHART_VIEW_W - PLOT_PAD_RIGHT}
+                  y2={lineGeom.lastY}
+                  stroke={strokeColor}
+                  strokeOpacity="0.35"
+                  strokeWidth="1"
+                  strokeDasharray="2 3"
+                />
+
+                {/* Second-by-second moving dots ("lit by lit") */}
+                {lineGeom.coords.map((pt, idx) => {
+                  if (idx === lineGeom.coords.length - 1) return null;
+                  const src = activePoints[idx];
+                  const isTrade = Boolean(src?.isTrade);
+                  const isRecent = idx >= lineGeom.coords.length - 7;
+                  if (!isTrade && !isRecent && idx % 3 !== 0) return null;
+                  const dotColor = isTrade
+                    ? src?.tradeSide === 'sell'
+                      ? '#EF4444'
+                      : '#22C55E'
+                    : strokeColor;
+                  return (
+                    <circle
+                      key={idx}
+                      cx={pt.x}
+                      cy={pt.y}
+                      r={isTrade ? 2.6 : isRecent ? 1.8 : 1.3}
+                      fill={dotColor}
+                      fillOpacity={isTrade ? 0.95 : isRecent ? 0.78 : 0.4}
+                    />
+                  );
+                })}
+
+                {/* Pulsing radar beacon + white-rimmed live tip */}
+                <circle
+                  cx={lineGeom.lastX}
+                  cy={lineGeom.lastY}
+                  r="8"
+                  fill={strokeColor}
+                  fillOpacity="0.22"
+                  className="animate-pulse"
+                />
+                <circle
+                  cx={lineGeom.lastX}
+                  cy={lineGeom.lastY}
+                  r="3.8"
+                  fill={strokeColor}
+                  stroke="#FFFFFF"
+                  strokeWidth="1.4"
+                />
+
+                {/* Crosshair inspection marker */}
+                {hoverIdx !== null && lineGeom.coords[hoverIdx] && (
+                  <line
+                    x1={lineGeom.coords[hoverIdx].x}
+                    y1={4}
+                    x2={lineGeom.coords[hoverIdx].x}
+                    y2={CHART_VIEW_H - 4}
+                    stroke="currentColor"
+                    className="text-slate-400 dark:text-slate-500"
+                    strokeWidth="1"
+                    strokeDasharray="2 2"
+                  />
+                )}
+              </svg>
+
+              {/* Entry Horizontal Tag sitting cleanly on the horizontal entry line */}
+              {entryMarker && entryInfo && (
+                <div
+                  style={{
+                    top: `${Math.max(12, Math.min(84, (entryInfo.entryY / CHART_VIEW_H) * 100))}%`,
+                  }}
+                  className="pointer-events-none absolute left-2 -translate-y-1/2 flex items-center gap-1"
+                >
+                  <span
+                    data-testid="chart-entry-badge"
+                    className={`px-1.5 py-0.5 rounded text-[9px] font-mono font-extrabold text-white shadow-sm ${
+                      entryIsUpBet ? 'bg-emerald-600' : 'bg-rose-600'
+                    }`}
+                  >
+                    ENTRY {formatUsdPrice(entryMarker.entryPrice)}
+                  </span>
+                </div>
+              )}
+
+              {/* Right price scale */}
+              <div className="pointer-events-none absolute right-1.5 top-1 bottom-1 flex flex-col justify-between items-end text-[9px] font-mono text-slate-500 dark:text-slate-400 tabular-nums">
+                <span className="bg-slate-50/90 dark:bg-[#0B1117]/90 px-1 rounded">
+                  {formatUsdPrice(maxPrice)}
+                </span>
+                <span className="bg-slate-50/90 dark:bg-[#0B1117]/90 px-1 rounded opacity-80">
+                  {formatUsdPrice(midPrice)}
+                </span>
+                <span className="bg-slate-50/90 dark:bg-[#0B1117]/90 px-1 rounded">
+                  {formatUsdPrice(minPrice)}
+                </span>
+              </div>
             </div>
 
-            {/* Bottom time axis */}
-            <div className="pointer-events-none absolute left-2 right-14 bottom-0.5 flex items-center justify-between text-[9px] font-mono text-slate-400 dark:text-slate-500 tabular-nums">
+            {/* Dedicated Bottom Time Axis Strip */}
+            <div className="shrink-0 h-4 px-2 pr-14 border-t border-slate-200/60 dark:border-slate-800/70 bg-slate-100/70 dark:bg-[#0E151D] flex items-center justify-between text-[9px] font-mono text-slate-500 dark:text-slate-400 tabular-nums">
               <span>{firstTime}</span>
               <span>{midTime}</span>
               <span>{lastTime}</span>
@@ -370,50 +624,6 @@ export function PoolPriceChart({
           </>
         )}
       </div>
-
-      {/* Compact Analysis Strip */}
-      {analysis && !error && (
-        <div
-          data-testid="chart-analysis-strip"
-          className="grid grid-cols-4 gap-1.5 text-[10px]"
-        >
-          <div className="rounded-lg bg-slate-50 dark:bg-slate-900/80 border border-slate-200/70 dark:border-slate-800 px-2 py-1">
-            <div className="text-[9px] text-slate-500 dark:text-slate-400">5m Move</div>
-            <div
-              className={`font-mono font-bold tabular-nums truncate ${
-                analysis.change5mUsd > 0.000001
-                  ? 'text-emerald-600 dark:text-emerald-400'
-                  : analysis.change5mUsd < -0.000001
-                    ? 'text-rose-600 dark:text-rose-400'
-                    : 'text-slate-700 dark:text-slate-200'
-              }`}
-            >
-              {formatShortSignedUsd(analysis.change5mUsd)}
-            </div>
-          </div>
-
-          <div className="rounded-lg bg-slate-50 dark:bg-slate-900/80 border border-slate-200/70 dark:border-slate-800 px-2 py-1">
-            <div className="text-[9px] text-slate-500 dark:text-slate-400">5m Avg</div>
-            <div className="font-mono font-bold text-slate-800 dark:text-slate-100 tabular-nums truncate">
-              {formatUsdPrice(analysis.sma5)}
-            </div>
-          </div>
-
-          <div className="rounded-lg bg-slate-50 dark:bg-slate-900/80 border border-slate-200/70 dark:border-slate-800 px-2 py-1">
-            <div className="text-[9px] text-slate-500 dark:text-slate-400">Low</div>
-            <div className="font-mono font-bold text-slate-800 dark:text-slate-100 tabular-nums truncate">
-              {formatUsdPrice(analysis.low)}
-            </div>
-          </div>
-
-          <div className="rounded-lg bg-slate-50 dark:bg-slate-900/80 border border-slate-200/70 dark:border-slate-800 px-2 py-1">
-            <div className="text-[9px] text-slate-500 dark:text-slate-400">High</div>
-            <div className="font-mono font-bold text-slate-800 dark:text-slate-100 tabular-nums truncate">
-              {formatUsdPrice(analysis.high)}
-            </div>
-          </div>
-        </div>
-      )}
     </section>
   );
 }

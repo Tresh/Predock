@@ -117,7 +117,7 @@ export function WalletPage({
     .filter((entry) => entry.position && entry.position.amount > 0n);
 
   return (
-    <main className="flex-1 min-h-0 w-full max-w-2xl mx-auto overflow-y-auto overscroll-contain chat-scroll md:border-x md:border-slate-200 dark:md:border-slate-800 bg-[#F4F6F8] dark:bg-[#0B1117] p-3.5 flex flex-col gap-3">
+    <main className="flex-1 min-h-0 h-full w-full overflow-y-auto overscroll-contain chat-scroll lg:rounded-2xl lg:border lg:border-slate-200 dark:lg:border-slate-800 bg-[#F4F6F8] dark:bg-[#0B1117] p-3.5 lg:p-5 flex flex-col gap-3">
       <div className="flex items-center justify-between">
         <div>
           <h1 className="font-display font-black text-xl tracking-tight text-slate-900 dark:text-white">

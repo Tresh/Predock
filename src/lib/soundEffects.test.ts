@@ -5,11 +5,14 @@ import {
   playBetConfirmedSound,
   playClaimSound,
   playCountdownTickSound,
+  playGameEndMusic,
+  playGameStartMusic,
   playPhaseTransitionSound,
   playSettlementSound,
   playSideSelectSound,
   playTapSound,
   setSoundEnabled,
+  stopActiveMusic,
 } from './soundEffects';
 import { RoundPhase, Side } from './constants';
 
@@ -24,8 +27,9 @@ test('soundEffects safely handles SSR/Node without AudioContext and toggles mute
     playTapSound();
     playSideSelectSound(Side.Up);
     playSideSelectSound(Side.Down);
+    playCountdownTickSound(45);
+    playCountdownTickSound(8);
     playCountdownTickSound(3);
-    playCountdownTickSound(10);
     playPhaseTransitionSound(RoundPhase.Locked);
     playPhaseTransitionSound(RoundPhase.Betting);
     playBetConfirmedSound(Side.Up);
@@ -33,5 +37,10 @@ test('soundEffects safely handles SSR/Node without AudioContext and toggles mute
     playSettlementSound(false, true);
     playSettlementSound(false, false);
     playClaimSound();
+    playGameStartMusic();
+    playGameEndMusic('won');
+    playGameEndMusic('lost');
+    playGameEndMusic('neutral');
+    stopActiveMusic();
   });
 });

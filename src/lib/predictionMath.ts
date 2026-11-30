@@ -382,6 +382,58 @@ export function sideLabel(side: number): 'UP' | 'DOWN' | 'NONE' {
   return 'NONE';
 }
 
+export function estimateSideMultiplier(
+  upPool: bigint,
+  downPool: bigint,
+  feeBps: number,
+  side: number,
+): string | null {
+  const total = upPool + downPool;
+  const sidePool = side === Side.Up ? upPool : side === Side.Down ? downPool : 0n;
+  if (total <= 0n || sidePool <= 0n) return null;
+
+  const netTotal = (Number(total) * Math.max(0, 10_000 - feeBps)) / 10_000;
+  const mult = netTotal / Number(sidePool);
+  if (!Number.isFinite(mult) || mult <= 0) return null;
+  return `${mult.toFixed(2)}x`;
+}
+
+export function estimateSidePayoutUsdc(
+  upPool: bigint,
+  downPool: bigint,
+  feeBps: number,
+  side: number,
+  stakeAmount: bigint | null,
+): bigint | null {
+  if (!stakeAmount || stakeAmount <= 0n) return null;
+  if (side !== Side.Up && side !== Side.Down) return null;
+
+  const sidePool = (side === Side.Up ? upPool : downPool) + stakeAmount;
+  const totalPool = upPool + downPool + stakeAmount;
+  if (sidePool <= 0n || totalPool <= 0n) return null;
+
+  const netBps = BigInt(Math.max(0, 10_000 - feeBps));
+  const distributable = (totalPool * netBps) / 10_000n;
+  return (stakeAmount * distributable) / sidePool;
+}
+
+export function computePoolSplit(
+  upPool: bigint,
+  downPool: bigint,
+): { upPct: number; downPct: number; hasVolume: boolean } {
+  const total = upPool + downPool;
+  if (total <= 0n) {
+    return { upPct: 50, downPct: 50, hasVolume: false };
+  }
+  const upPct = Math.round((Number(upPool) / Number(total)) * 100);
+  const clampedUp = Math.max(0, Math.min(100, upPct));
+  return {
+    upPct: clampedUp,
+    downPct: 100 - clampedUp,
+    hasVolume: true,
+  };
+}
+
 const CONTRACT_ERROR_MAP: Array<[string, string]> = [
   ['OppositeSideBet', 'You already bet the other side in this round.'],
   ['BettingClosed', 'Betting is closed for this round.'],

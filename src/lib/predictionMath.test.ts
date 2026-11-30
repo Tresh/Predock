@@ -429,3 +429,30 @@ test('shortenAddress and formatFeePercent format cleanly', () => {
   assert.equal(formatFeePercent(300), '3%');
   assert.equal(formatFeePercent(250), '2.5%');
 });
+
+test('estimateSideMultiplier, estimateSidePayoutUsdc, and computePoolSplit compute live pool odds and payouts', async () => {
+  const { estimateSideMultiplier, estimateSidePayoutUsdc, computePoolSplit } = await import('./predictionMath');
+  assert.equal(estimateSideMultiplier(0n, 0n, 300, Side.Up), null);
+  assert.equal(estimateSideMultiplier(10_000_000n, 0n, 300, Side.Down), null);
+  assert.equal(estimateSideMultiplier(10_000_000n, 10_000_000n, 300, Side.Up), '1.94x');
+  assert.equal(estimateSideMultiplier(5_000_000n, 15_000_000n, 300, Side.Up), '3.88x');
+
+  // 10 UP / 10 DOWN, user stakes 5 on UP: newUp=15, newTotal=25, net=24.25 -> 5*24.25/15 = 8.083333 USDC
+  assert.equal(
+    estimateSidePayoutUsdc(10_000_000n, 10_000_000n, 300, Side.Up, 5_000_000n),
+    8_083_333n,
+  );
+  // 0 UP / 10 DOWN, user stakes 5 on UP: newUp=5, newTotal=15, net=14.55 -> 14.55 USDC
+  assert.equal(
+    estimateSidePayoutUsdc(0n, 10_000_000n, 300, Side.Up, 5_000_000n),
+    14_550_000n,
+  );
+  assert.equal(estimateSidePayoutUsdc(0n, 0n, 300, Side.Up, null), null);
+  assert.equal(estimateSidePayoutUsdc(0n, 0n, 300, Side.None, 5_000_000n), null);
+
+  const split = computePoolSplit(15_000_000n, 5_000_000n);
+  assert.equal(split.upPct, 75);
+  assert.equal(split.downPct, 25);
+  assert.equal(split.hasVolume, true);
+});
+

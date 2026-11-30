@@ -1,0 +1,133 @@
+export const PREDICTION_MARKET_ABI = [
+  {
+    type: 'function',
+    name: 'nextRoundId',
+    stateMutability: 'view',
+    inputs: [],
+    outputs: [{ name: '', type: 'uint256' }],
+  },
+  {
+    type: 'function',
+    name: 'getRound',
+    stateMutability: 'view',
+    inputs: [{ name: 'id', type: 'uint256' }],
+    outputs: [
+      {
+        name: '',
+        type: 'tuple',
+        components: [
+          { name: 'assetId', type: 'uint32' },
+          { name: 'duration', type: 'uint32' },
+          { name: 'lockTime', type: 'uint64' },
+          { name: 'endTime', type: 'uint64' },
+          { name: 'feeBps', type: 'uint16' },
+          { name: 'status', type: 'uint8' },
+          { name: 'outcome', type: 'uint8' },
+          { name: 'upPool', type: 'uint128' },
+          { name: 'downPool', type: 'uint128' },
+          { name: 'distributable', type: 'uint128' },
+          { name: 'unpaid', type: 'uint128' },
+          { name: 'claimedStake', type: 'uint128' },
+          { name: 'openPrice', type: 'uint256' },
+          { name: 'closePrice', type: 'uint256' },
+        ],
+      },
+    ],
+  },
+  {
+    type: 'function',
+    name: 'phase',
+    stateMutability: 'view',
+    inputs: [{ name: 'id', type: 'uint256' }],
+    outputs: [{ name: '', type: 'uint8' }],
+  },
+  {
+    type: 'function',
+    name: 'getPosition',
+    stateMutability: 'view',
+    inputs: [
+      { name: 'roundId', type: 'uint256' },
+      { name: 'user', type: 'address' },
+    ],
+    outputs: [
+      { name: 'amount', type: 'uint128' },
+      { name: 'side', type: 'uint8' },
+      { name: 'claimed', type: 'bool' },
+    ],
+  },
+  {
+    type: 'function',
+    name: 'quotePayout',
+    stateMutability: 'view',
+    inputs: [
+      { name: 'roundId', type: 'uint256' },
+      { name: 'side', type: 'uint8' },
+      { name: 'amount', type: 'uint256' },
+    ],
+    outputs: [{ name: '', type: 'uint256' }],
+  },
+  {
+    type: 'function',
+    name: 'priceAdapter',
+    stateMutability: 'view',
+    inputs: [],
+    outputs: [{ name: '', type: 'address' }],
+  },
+  {
+    type: 'function',
+    name: 'bet',
+    stateMutability: 'nonpayable',
+    inputs: [
+      { name: 'roundId', type: 'uint256' },
+      { name: 'side', type: 'uint8' },
+      { name: 'amount', type: 'uint256' },
+    ],
+    outputs: [],
+  },
+  {
+    type: 'function',
+    name: 'claim',
+    stateMutability: 'nonpayable',
+    inputs: [{ name: 'roundId', type: 'uint256' }],
+    outputs: [],
+  },
+  { type: 'error', name: 'OppositeSideBet', inputs: [] },
+  { type: 'error', name: 'BettingClosed', inputs: [] },
+  { type: 'error', name: 'StakeOutOfRange', inputs: [] },
+  { type: 'error', name: 'RoundNotOpen', inputs: [] },
+  { type: 'error', name: 'AlreadyClaimed', inputs: [] },
+  { type: 'error', name: 'NotAWinner', inputs: [] },
+  { type: 'error', name: 'NothingToClaim', inputs: [] },
+  { type: 'error', name: 'AssetDisabled', inputs: [] },
+  { type: 'error', name: 'InvalidDuration', inputs: [] },
+] as const;
+
+export const ERC20_ABI = [
+  {
+    type: 'function',
+    name: 'allowance',
+    stateMutability: 'view',
+    inputs: [
+      { name: 'owner', type: 'address' },
+      { name: 'spender', type: 'address' },
+    ],
+    outputs: [{ name: '', type: 'uint256' }],
+  },
+  {
+    type: 'function',
+    name: 'approve',
+    stateMutability: 'nonpayable',
+    inputs: [
+      { name: 'spender', type: 'address' },
+      { name: 'amount', type: 'uint256' },
+    ],
+    outputs: [{ name: '', type: 'bool' }],
+  },
+  {
+    type: 'function',
+    name: 'balanceOf',
+    stateMutability: 'view',
+    inputs: [{ name: 'account', type: 'address' }],
+    outputs: [{ name: '', type: 'uint256' }],
+  },
+] as const;

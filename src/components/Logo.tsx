@@ -1,0 +1,36 @@
+export function PredockLogo({ size = 28 }: { size?: number }) {
+  return (
+    <div className="inline-flex items-center gap-2 shrink-0 select-none">
+      <svg
+        width={size}
+        height={size}
+        viewBox="0 0 36 36"
+        fill="none"
+        xmlns="http://www.w3.org/2000/svg"
+        aria-hidden="true"
+        className="shrink-0 rounded-[9px] ring-1 ring-slate-900/10 dark:ring-white/15"
+      >
+        <rect width="36" height="36" rx="9" fill="#0F172A" />
+        {/* Upward green chevron */}
+        <path
+          d="M11 16.5L18 9.5L25 16.5"
+          stroke="#22C55E"
+          strokeWidth="3.5"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+        {/* Downward red chevron */}
+        <path
+          d="M11 19.5L18 26.5L25 19.5"
+          stroke="#EF4444"
+          strokeWidth="3.5"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </svg>
+      <span className="font-display font-black text-lg tracking-tight text-slate-900 dark:text-white whitespace-nowrap">
+        PREDOCK
+      </span>
+    </div>
+  );
+}

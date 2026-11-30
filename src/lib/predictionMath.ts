@@ -1,0 +1,455 @@
+import {
+  MAX_STAKE_USDC,
+  MIN_STAKE_USDC,
+  NVDAC_ASSET_ID,
+  RoundDuration,
+  RoundOutcome,
+  RoundPhase,
+  RoundStatus,
+  Side,
+  USDC_DECIMALS,
+  type ActivityRow,
+  type PositionData,
+  type RoundData,
+} from './constants';
+
+const USDC_SCALE = 10n ** BigInt(USDC_DECIMALS);
+
+export function parseUsdcInput(raw: string): bigint | null {
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  if (!/^\d+(\.\d*)?$/.test(trimmed)) return null;
+
+  const [wholePart, fracPart = ''] = trimmed.split('.');
+  if (fracPart.length > USDC_DECIMALS) return null;
+
+  const paddedFrac = fracPart.padEnd(USDC_DECIMALS, '0');
+  const whole = BigInt(wholePart || '0');
+  const frac = BigInt(paddedFrac || '0');
+  return whole * USDC_SCALE + frac;
+}
+
+export function formatUsdc(amount: bigint, maxDecimals = 2): string {
+  const negative = amount < 0n;
+  const abs = negative ? -amount : amount;
+  const whole = abs / USDC_SCALE;
+  const rem = abs % USDC_SCALE;
+
+  if (rem === 0n || maxDecimals <= 0) {
+    return `${negative ? '-' : ''}${whole.toString()}`;
+  }
+
+  const fracFull = rem.toString().padStart(USDC_DECIMALS, '0');
+  const sliced = fracFull.slice(0, maxDecimals).replace(/0+$/, '');
+  if (!sliced) {
+    return `${negative ? '-' : ''}${whole.toString()}`;
+  }
+  return `${negative ? '-' : ''}${whole.toString()}.${sliced}`;
+}
+
+export function formatSignedUsdc(amount: bigint, maxDecimals = 2): string {
+  const formatted = formatUsdc(amount, maxDecimals);
+  if (amount > 0n) return `+${formatted} USDC`;
+  return `${formatted} USDC`;
+}
+
+export function formatContractPrice(rawPrice: bigint): string {
+  if (rawPrice <= 0n) return '—';
+
+  // Tokenized stock / USD feeds are 8 decimals; guard for 18-decimal adapters as well
+  const decimals = rawPrice >= 10n ** 15n ? 18 : 8;
+  const scale = 10n ** BigInt(decimals);
+  const whole = rawPrice / scale;
+  const rem = rawPrice % scale;
+  const cents = rem / 10n ** BigInt(decimals - 2);
+  return `$${whole.toLocaleString('en-US')}.${cents.toString().padStart(2, '0')}`;
+}
+
+export function validateStake(
+  stake: bigint | null,
+  existingUserAmount: bigint = 0n,
+): { valid: boolean; error: string | null } {
+  if (stake === null || stake <= 0n) {
+    return { valid: false, error: 'Enter a stake between 1 and 100 USDC.' };
+  }
+  if (stake < MIN_STAKE_USDC) {
+    return { valid: false, error: 'Minimum stake is 1 USDC.' };
+  }
+  if (existingUserAmount + stake > MAX_STAKE_USDC) {
+    if (existingUserAmount === 0n) {
+      return {
+        valid: false,
+        error: 'Maximum stake is 100 USDC per round.',
+      };
+    }
+    const remaining = MAX_STAKE_USDC - existingUserAmount;
+    if (remaining <= 0n) {
+      return {
+        valid: false,
+        error: 'You reached the 100 USDC limit for this round.',
+      };
+    }
+    return {
+      valid: false,
+      error: `Maximum total is 100 USDC per round (${formatUsdc(remaining)} USDC left).`,
+    };
+  }
+  return { valid: true, error: null };
+}
+
+export function isPositionClaimable(
+  roundStatus: number,
+  roundOutcome: number,
+  position: PositionData | null | undefined,
+): boolean {
+  if (!position) return false;
+  if (roundStatus !== RoundStatus.Settled) return false;
+  if (position.amount <= 0n) return false;
+  if (position.claimed) return false;
+  return roundOutcome === RoundOutcome.Refund || roundOutcome === position.side;
+}
+
+export type MarketStatusLabel = 'Live' | 'Locked' | 'Settling';
+
+export function getTopBarStatus(
+  phase: number | null,
+  hasRound: boolean,
+): MarketStatusLabel {
+  if (!hasRound || phase === null) return 'Locked';
+  if (phase === RoundPhase.Betting) return 'Live';
+  if (phase === RoundPhase.AwaitingSettlement) return 'Settling';
+  return 'Locked';
+}
+
+export function getOverallMarketStatus(rounds: Pick<RoundData, 'phase'>[]): MarketStatusLabel {
+  if (rounds.some((r) => r.phase === RoundPhase.Betting)) return 'Live';
+  if (rounds.some((r) => r.phase === RoundPhase.AwaitingSettlement)) return 'Settling';
+  return 'Locked';
+}
+
+export function formatCountdown(seconds: number): string {
+  const clamped = Math.max(0, Math.floor(seconds));
+  const mins = Math.floor(clamped / 60);
+  const secs = clamped % 60;
+  return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+}
+
+export function getCountdownInfo(
+  round: Pick<RoundData, 'lockTime' | 'endTime' | 'phase' | 'status'> | null,
+  nowSeconds: number,
+): { label: string; secondsLeft: number; formatted: string } {
+  if (!round) {
+    return { label: 'Waiting', secondsLeft: 0, formatted: '--:--' };
+  }
+
+  const lock = Number(round.lockTime);
+  const end = Number(round.endTime);
+
+  if (round.phase === RoundPhase.Betting) {
+    const left = Math.max(0, lock - nowSeconds);
+    return {
+      label: 'Locks in',
+      secondsLeft: left,
+      formatted: formatCountdown(left),
+    };
+  }
+
+  if (round.phase === RoundPhase.Locked) {
+    const left = Math.max(0, end - nowSeconds);
+    return {
+      label: 'Round ends in',
+      secondsLeft: left,
+      formatted: formatCountdown(left),
+    };
+  }
+
+  if (round.phase === RoundPhase.AwaitingSettlement) {
+    return {
+      label: 'Awaiting settlement',
+      secondsLeft: 0,
+      formatted: '00:00',
+    };
+  }
+
+  return {
+    label: 'Final',
+    secondsLeft: 0,
+    formatted: '00:00',
+  };
+}
+
+export function shortenAddress(address: string): string {
+  if (!address || address.length < 10) return address;
+  return `${address.slice(0, 6)}...${address.slice(-4)}`;
+}
+
+export function formatRelativeShortTime(
+  isoDate: string,
+  nowMs: number = Date.now(),
+): string {
+  const ts = Date.parse(isoDate);
+  if (Number.isNaN(ts)) return '';
+  const diffSec = Math.max(0, Math.floor((nowMs - ts) / 1000));
+  if (diffSec < 10) return 'now';
+  if (diffSec < 60) return `${diffSec}s`;
+  const diffMin = Math.floor(diffSec / 60);
+  if (diffMin < 60) return `${diffMin}m`;
+  const diffHr = Math.floor(diffMin / 60);
+  if (diffHr < 24) return `${diffHr}h`;
+  return `${Math.floor(diffHr / 24)}d`;
+}
+
+export function selectRoundForDuration(
+  rounds: RoundData[],
+  duration: RoundDuration,
+): RoundData | null {
+  const matching = rounds
+    .filter((r) => r.assetId === NVDAC_ASSET_ID && r.duration === duration)
+    .sort((a, b) => Number(b.id - a.id));
+
+  if (matching.length === 0) return null;
+
+  const active = matching.find(
+    (r) =>
+      r.phase === RoundPhase.Betting ||
+      r.phase === RoundPhase.Locked ||
+      r.phase === RoundPhase.AwaitingSettlement,
+  );
+  if (active) return active;
+
+  const latest = matching[0];
+  if (latest.upPool > 0n || latest.downPool > 0n) {
+    return latest;
+  }
+
+  return null;
+}
+
+export function filterActiveActivityRows(
+  rows: ActivityRow[],
+  rounds: ReadonlyArray<Pick<RoundData, 'id' | 'status' | 'phase'>>,
+): ActivityRow[] {
+  if (rows.length === 0 || rounds.length === 0) return [];
+
+  const roundMap = new Map<number, Pick<RoundData, 'id' | 'status' | 'phase'>>();
+  let maxRoundId = 0;
+  for (const r of rounds) {
+    const idNum = Number(r.id);
+    roundMap.set(idNum, r);
+    if (idNum > maxRoundId) {
+      maxRoundId = idNum;
+    }
+  }
+
+  return rows.filter((row) => {
+    if (!(Number(row.amount) > 0)) return false;
+    const roundId = Number(row.round_id);
+    if (!Number.isFinite(roundId) || roundId <= 0) return false;
+
+    const round = roundMap.get(roundId);
+    if (round) {
+      return (
+        round.status !== RoundStatus.Settled &&
+        round.phase !== RoundPhase.Final
+      );
+    }
+
+    // Any round older than or within the loaded window that wasn't active has already run
+    return roundId > maxRoundId;
+  });
+}
+
+export function filterNonZeroHistoryRounds(
+  rounds: RoundData[],
+  positions: Record<string, PositionData>,
+): RoundData[] {
+  return rounds.filter((r) => {
+    const pos = positions[r.id.toString()];
+    const hasVolume = r.upPool > 0n || r.downPool > 0n;
+    const hasUserBet = Boolean(pos && pos.amount > 0n);
+    return hasVolume || hasUserBet;
+  });
+}
+
+export function filterMyBetRounds(
+  rounds: RoundData[],
+  positions: Record<string, PositionData>,
+): RoundData[] {
+  return rounds.filter((r) => {
+    const pos = positions[r.id.toString()];
+    return Boolean(pos && pos.amount > 0n);
+  });
+}
+
+export type UserRoundResultLabel = 'Won' | 'Lost' | 'Refunded';
+
+export function getUserRoundResultLabel(
+  round: Pick<RoundData, 'status' | 'outcome'>,
+  position: PositionData,
+): UserRoundResultLabel | null {
+  if (round.status !== RoundStatus.Settled || position.amount <= 0n) {
+    return null;
+  }
+  if (round.outcome === RoundOutcome.Refund) return 'Refunded';
+  if (round.outcome === position.side) return 'Won';
+  return 'Lost';
+}
+
+export interface HistorySummary {
+  wins: number;
+  losses: number;
+  refunds: number;
+  pending: number;
+  netPnl: bigint;
+}
+
+export function calculateHistorySummary(
+  rounds: ReadonlyArray<
+    Pick<
+      RoundData,
+      'id' | 'status' | 'outcome' | 'upPool' | 'downPool' | 'distributable' | 'feeBps'
+    >
+  >,
+  positions: Record<string, PositionData>,
+): HistorySummary {
+  let wins = 0;
+  let losses = 0;
+  let refunds = 0;
+  let pending = 0;
+  let netPnl = 0n;
+
+  for (const round of rounds) {
+    const pos = positions[round.id.toString()];
+    if (!pos || pos.amount <= 0n) continue;
+
+    if (round.status !== RoundStatus.Settled) {
+      pending += 1;
+      continue;
+    }
+
+    if (round.outcome === RoundOutcome.Refund) {
+      refunds += 1;
+      continue;
+    }
+
+    if (round.outcome === pos.side) {
+      wins += 1;
+      const winningPool =
+        round.outcome === RoundOutcome.Up ? round.upPool : round.downPool;
+      const totalPool = round.upPool + round.downPool;
+      const effectiveDistributable =
+        round.distributable > 0n
+          ? round.distributable
+          : (totalPool * BigInt(Math.max(0, 10_000 - round.feeBps))) / 10_000n;
+      const payout =
+        winningPool > 0n
+          ? (pos.amount * effectiveDistributable) / winningPool
+          : pos.amount;
+      netPnl += payout - pos.amount;
+    } else if (
+      round.outcome === RoundOutcome.Up ||
+      round.outcome === RoundOutcome.Down
+    ) {
+      losses += 1;
+      netPnl -= pos.amount;
+    }
+  }
+
+  return { wins, losses, refunds, pending, netPnl };
+}
+
+export function formatFeePercent(feeBps: number): string {
+  const pct = feeBps / 100;
+  return Number.isInteger(pct) ? `${pct}%` : `${pct.toFixed(2).replace(/0+$/, '')}%`;
+}
+
+export function describeOutcome(outcome: number): string {
+  switch (outcome) {
+    case RoundOutcome.Up:
+      return 'UP won';
+    case RoundOutcome.Down:
+      return 'DOWN won';
+    case RoundOutcome.Refund:
+      return 'Refund';
+    default:
+      return 'Pending';
+  }
+}
+
+export function sideLabel(side: number): 'UP' | 'DOWN' | 'NONE' {
+  if (side === Side.Up) return 'UP';
+  if (side === Side.Down) return 'DOWN';
+  return 'NONE';
+}
+
+const CONTRACT_ERROR_MAP: Array<[string, string]> = [
+  ['OppositeSideBet', 'You already bet the other side in this round.'],
+  ['BettingClosed', 'Betting is closed for this round.'],
+  ['StakeOutOfRange', 'Your stake is outside the allowed range.'],
+  ['RoundNotOpen', 'This round is no longer open.'],
+  ['AlreadyClaimed', 'You already claimed this round.'],
+  ['NotAWinner', 'Your side did not win this round.'],
+  ['NothingToClaim', 'There is nothing to claim here.'],
+  ['AssetDisabled', 'NVDAc rounds are paused right now.'],
+  ['InvalidDuration', 'That round length is not available.'],
+];
+
+export function mapContractError(err: unknown): string {
+  if (!err) return 'Transaction failed. Please try again.';
+
+  const parts: string[] = [];
+  if (typeof err === 'string') {
+    parts.push(err);
+  } else if (typeof err === 'object') {
+    const anyErr = err as {
+      shortMessage?: string;
+      message?: string;
+      reason?: string;
+      data?: { errorName?: string };
+      cause?: unknown;
+    };
+    if (anyErr.data?.errorName) parts.push(anyErr.data.errorName);
+    if (anyErr.reason) parts.push(anyErr.reason);
+    if (anyErr.shortMessage) parts.push(anyErr.shortMessage);
+    if (anyErr.message) parts.push(anyErr.message);
+    if (anyErr.cause && typeof anyErr.cause === 'object') {
+      const c = anyErr.cause as { shortMessage?: string; message?: string; reason?: string };
+      if (c.reason) parts.push(c.reason);
+      if (c.shortMessage) parts.push(c.shortMessage);
+      if (c.message) parts.push(c.message);
+    }
+  }
+
+  const combined = parts.join(' ');
+
+  for (const [key, friendly] of CONTRACT_ERROR_MAP) {
+    if (combined.includes(key)) {
+      return friendly;
+    }
+  }
+
+  if (
+    /chain|network|84532|wrong network|switch.*chain/i.test(combined) &&
+    !/execution reverted/i.test(combined)
+  ) {
+    return 'Switch your wallet to Base Sepolia.';
+  }
+
+  if (/user rejected|user denied|rejected the request|cancelled/i.test(combined)) {
+    return 'Transaction cancelled in wallet.';
+  }
+
+  if (/insufficient funds|transfer amount exceeds balance/i.test(combined)) {
+    return 'Insufficient test USDC or Base Sepolia ETH for gas.';
+  }
+
+  const shortMsg =
+    typeof err === 'object' && err !== null && 'shortMessage' in err
+      ? String((err as { shortMessage?: string }).shortMessage || '')
+      : '';
+  if (shortMsg && shortMsg.length <= 110) {
+    return shortMsg;
+  }
+
+  return 'Transaction failed. Please try again.';
+}

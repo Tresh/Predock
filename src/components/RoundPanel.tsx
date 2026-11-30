@@ -10,7 +10,6 @@ import {
 } from 'lucide-react';
 import {
   ASSET_TICKER,
-  BASESCAN_TX_BASE_URL,
   PREDICTION_MARKET_ADDRESS,
   QUICK_STAKES,
   RoundPhase,
@@ -20,7 +19,6 @@ import {
   type RoundData,
 } from '../lib/constants';
 import {
-  computePoolSplit,
   describeOutcome,
   estimateSideMultiplier,
   estimateSidePayoutUsdc,
@@ -31,7 +29,6 @@ import {
   getTopBarStatus,
   isPositionClaimable,
   parseUsdcInput,
-  sideLabel,
   validateStake,
 } from '../lib/predictionMath';
 import {
@@ -46,7 +43,6 @@ interface RoundPanelProps {
   round: RoundData | null;
   position: PositionData | undefined;
   loading: boolean;
-  loadError: string | null;
   authenticated: boolean;
   isWrongNetwork: boolean;
   allowance: bigint;
@@ -63,7 +59,6 @@ export function RoundPanel({
   round,
   position,
   loading,
-  loadError,
   authenticated,
   isWrongNetwork,
   allowance,
@@ -293,10 +288,6 @@ export function RoundPanel({
     await onPlaceBet(round, selectedSide, parsedStake);
   };
 
-  const poolSplit = round
-    ? computePoolSplit(effectiveUpPool, effectiveDownPool)
-    : { upPct: 50, downPct: 50, hasVolume: false };
-
   const totalRoundSpan = round ? Math.max(15, round.duration) : 60;
   const timerProgressPct = round
     ? Math.max(0, Math.min(100, (countdown.secondsLeft / totalRoundSpan) * 100))
@@ -348,7 +339,15 @@ export function RoundPanel({
                         : 'bg-amber-500'
                   }`}
                 />
-                <span>{roundStatusLabel === 'Live' ? 'Pick now' : roundStatusLabel}</span>
+                <span>
+                  {!round && loading
+                    ? 'Loading...'
+                    : !round
+                      ? 'Opening soon'
+                      : roundStatusLabel === 'Live'
+                        ? 'Pick now'
+                        : roundStatusLabel}
+                </span>
               </span>
 
               <button
@@ -419,23 +418,8 @@ export function RoundPanel({
           )}
         </div>
 
-        {/* Loading or Empty state banner */}
-        {loading && !round ? (
-          <div className="flex items-center justify-center gap-2 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800/80 text-xs text-slate-600 dark:text-slate-300">
-            <Loader2 className="w-3.5 h-3.5 animate-spin text-emerald-600 dark:text-emerald-400" />
-            <span>Loading next 60s round...</span>
-          </div>
-        ) : !round ? (
-          <div
-            data-testid="waiting-round-banner"
-            className="flex items-center justify-center py-1.5 px-3 rounded-xl bg-slate-100 dark:bg-slate-800/80 text-xs font-semibold text-slate-700 dark:text-slate-300 text-center"
-          >
-            {loadError ? loadError : 'Next 60s round opening soon...'}
-          </div>
-        ) : null}
-
         {/* BIG UP & DOWN BUTTONS — pool & potential win INSIDE the buttons */}
-        <div data-tour="directions" className="grid grid-cols-2 gap-2.5">
+        <div data-tour="directions" className="grid grid-cols-2 gap-2.5 shrink-0">
           <button
             type="button"
             data-testid="bet-up-button"
@@ -517,33 +501,8 @@ export function RoundPanel({
           </button>
         </div>
 
-        {/* Pool Tug-of-War Crowd Bar */}
-        {round && poolSplit.hasVolume && (
-          <div className="flex items-center gap-2 px-0.5">
-            <span className="font-mono text-[10px] font-bold text-emerald-700 dark:text-emerald-400 tabular-nums shrink-0">
-              {poolSplit.upPct}% UP
-            </span>
-            <div className="flex-1 h-1.5 rounded-full bg-rose-500/80 overflow-hidden flex">
-              <div
-                style={{ width: `${poolSplit.upPct}%` }}
-                className="h-full bg-emerald-500 transition-all duration-300"
-              />
-            </div>
-            <span className="font-mono text-[10px] font-bold text-rose-700 dark:text-rose-400 tabular-nums shrink-0">
-              {poolSplit.downPct}% DOWN
-            </span>
-          </div>
-        )}
-
-        {/* One-side-per-round indicator */}
-        {userAlreadySide !== Side.None && (
-          <p className="text-xs font-semibold text-amber-700 dark:text-amber-400 text-center">
-            You picked {sideLabel(userAlreadySide)} in this round.
-          </p>
-        )}
-
         {/* Stake row + action */}
-        <div data-tour="stake-cta" className="flex flex-col gap-2">
+        <div data-tour="stake-cta" className="flex flex-col gap-2 shrink-0">
           <div className="flex items-center gap-1.5">
             <div className="relative flex-1 min-w-0">
               <label htmlFor="stake-amount-input" className="sr-only">
@@ -557,13 +516,19 @@ export function RoundPanel({
                 type="text"
                 inputMode="decimal"
                 value={stakeInput}
+                onFocus={(e) => {
+                  const target = e.currentTarget;
+                  window.setTimeout(() => {
+                    target.scrollIntoView({ block: 'center', behavior: 'smooth' });
+                  }, 150);
+                }}
                 onChange={(e) => {
                   onResetTxFeedback();
                   setStakeInput(e.target.value);
                 }}
                 placeholder="1 - 100"
                 disabled={isBusy}
-                className="w-full h-9 pl-7 pr-3 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 focus:border-slate-900 dark:focus:border-emerald-400 focus:bg-white dark:focus:bg-slate-950 focus:outline-none font-mono text-sm font-bold text-slate-900 dark:text-white tabular-nums"
+                className="w-full h-9 pl-7 pr-3 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 focus:border-slate-900 dark:focus:border-emerald-400 focus:bg-white dark:focus:bg-slate-950 focus:outline-none font-mono text-base sm:text-sm font-bold text-slate-900 dark:text-white tabular-nums"
               />
             </div>
 
@@ -601,44 +566,6 @@ export function RoundPanel({
             >
               {stakeValidation.error}
             </p>
-          )}
-
-          {/* Transaction status feedback */}
-          {(txFeedback.stage !== 'idle' || isWrongNetwork) && (
-            <div
-              role="status"
-              className={`px-2.5 py-1 rounded-lg border text-xs font-medium flex items-center justify-between gap-2 ${
-                isWrongNetwork || txFeedback.stage === 'failed'
-                  ? 'bg-rose-50 border-rose-200 text-rose-800 dark:bg-rose-500/15 dark:border-rose-500/35 dark:text-rose-200'
-                  : txFeedback.stage === 'confirmed'
-                    ? 'bg-emerald-50 border-emerald-200 text-emerald-800 dark:bg-emerald-500/15 dark:border-emerald-500/35 dark:text-emerald-200'
-                    : 'bg-blue-50 border-blue-200 text-blue-800 dark:bg-blue-500/15 dark:border-blue-500/35 dark:text-blue-200'
-              }`}
-            >
-              <span className="flex items-center gap-1.5 min-w-0 truncate">
-                {(txFeedback.stage === 'confirm_wallet' ||
-                  txFeedback.stage === 'pending') && (
-                  <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
-                )}
-                <span className="truncate">
-                  {isWrongNetwork
-                    ? 'Switch to Base Sepolia to continue.'
-                    : txFeedback.message}
-                </span>
-              </span>
-
-              {txFeedback.txHash && (
-                <a
-                  href={`${BASESCAN_TX_BASE_URL}${txFeedback.txHash}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 font-mono text-[11px] underline shrink-0"
-                >
-                  <span>Receipt</span>
-                  <ExternalLink className="w-3 h-3" />
-                </a>
-              )}
-            </div>
           )}
 
           {/* Main Action Button */}

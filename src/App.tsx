@@ -11,6 +11,7 @@ import { OnboardingScreen } from './components/OnboardingScreen';
 import { PoolPriceChart } from './components/PoolPriceChart';
 import { ProfilePage } from './components/ProfilePage';
 import { RoundPanel } from './components/RoundPanel';
+import { ToastBanner } from './components/ToastBanner';
 import { TopBar } from './components/TopBar';
 import { WalletModal } from './components/WalletModal';
 import { WalletPage } from './components/WalletPage';
@@ -143,12 +144,57 @@ function PredockGame({ theme, onToggleTheme }: PredockGameProps) {
     kind: SettlementResultKind;
   } | null>(null);
   const [txFeedback, setTxFeedback] = useState<TxFeedback>({ stage: 'idle' });
+  const [mobileKeyboardOpen, setMobileKeyboardOpen] = useState(false);
 
   const wasAuthenticatedRef = useRef(authenticated);
   const seenWinIdsRef = useRef<Set<string>>(loadSeenWinIds(address));
   const audioUnlockedRef = useRef(false);
   const startedMusicRoundsRef = useRef<Set<string>>(new Set());
   const endedMusicRoundsRef = useRef<Set<string>>(new Set());
+  const maxMobileViewportHRef = useRef<number>(
+    typeof window !== 'undefined' ? window.innerHeight : 844,
+  );
+
+  // Detect phone virtual keyboard opening so UP/DOWN buttons never fold or collapse
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const checkViewport = () => {
+      const vw = window.innerWidth;
+      if (vw >= 1024) {
+        setMobileKeyboardOpen(false);
+        return;
+      }
+      const vh = window.visualViewport?.height ?? window.innerHeight;
+      if (vh > maxMobileViewportHRef.current) {
+        maxMobileViewportHRef.current = vh;
+      }
+      const baseline = Math.max(maxMobileViewportHRef.current, 600);
+      const activeTag = document.activeElement?.tagName;
+      const isInputFocused = activeTag === 'INPUT' || activeTag === 'TEXTAREA';
+      setMobileKeyboardOpen(isInputFocused && vh < baseline * 0.78);
+    };
+
+    const vv = window.visualViewport;
+    vv?.addEventListener('resize', checkViewport);
+    window.addEventListener('resize', checkViewport);
+    window.addEventListener('focusin', checkViewport);
+    window.addEventListener('focusout', checkViewport);
+    return () => {
+      vv?.removeEventListener('resize', checkViewport);
+      window.removeEventListener('resize', checkViewport);
+      window.removeEventListener('focusin', checkViewport);
+      window.removeEventListener('focusout', checkViewport);
+    };
+  }, []);
+
+  // Auto-dismiss confirmed transaction toast after a brief celebration
+  useEffect(() => {
+    if (txFeedback.stage !== 'confirmed') return;
+    const timer = window.setTimeout(() => {
+      setTxFeedback((prev) => (prev.stage === 'confirmed' ? { stage: 'idle' } : prev));
+    }, 4500);
+    return () => window.clearTimeout(timer);
+  }, [txFeedback.stage]);
 
   useEffect(() => {
     seenWinIdsRef.current = loadSeenWinIds(address);
@@ -586,7 +632,7 @@ function PredockGame({ theme, onToggleTheme }: PredockGameProps) {
               {activeTab === 'play' && (
                 <main
                   data-testid="play-arena"
-                  className="flex-1 min-h-0 h-full w-full flex flex-col lg:gap-3 overflow-hidden"
+                  className="flex-1 min-h-0 h-full w-full flex flex-col lg:gap-3 overflow-y-auto overscroll-contain chat-scroll lg:overflow-hidden"
                 >
                   <PoolPriceChart
                     points={poolChart.points}
@@ -606,7 +652,6 @@ function PredockGame({ theme, onToggleTheme }: PredockGameProps) {
                     round={activeRound}
                     position={activePosition}
                     loading={roundsLoading}
-                    loadError={loadError}
                     authenticated={authenticated}
                     isWrongNetwork={isWrongNetwork}
                     allowance={allowance}
@@ -689,16 +734,26 @@ function PredockGame({ theme, onToggleTheme }: PredockGameProps) {
               recentVolumeRounds={recentVolumeRounds}
               loading={activityLoading || (roundsLoading && rounds.length === 0)}
               error={activityError}
-              showMobileAccordion={activeTab === 'play'}
+              showMobileAccordion={activeTab === 'play' && !mobileKeyboardOpen}
             />
           </div>
 
-          <BottomNav
-            activeTab={activeTab}
-            authenticated={authenticated}
-            onTabChange={handleTabChange}
-            claimableCount={claimableRounds.length}
+          <ToastBanner
+            txFeedback={txFeedback}
+            isWrongNetwork={isWrongNetwork}
+            loadError={loadError}
+            onDismiss={resetTxFeedback}
+            onSwitchNetwork={handleSwitchNetwork}
           />
+
+          {!mobileKeyboardOpen && (
+            <BottomNav
+              activeTab={activeTab}
+              authenticated={authenticated}
+              onTabChange={handleTabChange}
+              claimableCount={claimableRounds.length}
+            />
+          )}
 
           <GuidedTour open={tourOpen} onFinish={finishTour} />
 

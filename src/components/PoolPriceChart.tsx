@@ -4,8 +4,6 @@ import {
   ArrowUpRight,
   Loader2,
   Minus,
-  TrendingDown,
-  TrendingUp,
 } from 'lucide-react';
 import { Side } from '../lib/constants';
 import {
@@ -280,65 +278,6 @@ export function PoolPriceChart({
           </span>
         )}
       </div>
-
-      {/* Gamified Active Position Profit & Entry HUD */}
-      {entryMarker && entryInfo && !error && (
-        <div
-          data-testid="active-position-hud"
-          className={`flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl border text-[11px] transition-colors ${
-            entryInfo.isWinning
-              ? 'bg-emerald-50/90 dark:bg-emerald-950/45 border-emerald-300 dark:border-emerald-600/50 text-emerald-950 dark:text-emerald-100'
-              : entryInfo.isTied
-                ? 'bg-slate-100 dark:bg-slate-800/80 border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-100'
-                : 'bg-rose-50/90 dark:bg-rose-950/45 border-rose-300 dark:border-rose-600/50 text-rose-950 dark:text-rose-100'
-          }`}
-        >
-          <div className="flex items-center gap-1.5 min-w-0">
-            <span
-              className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded font-display font-extrabold text-[10px] shrink-0 ${
-                entryIsUpBet
-                  ? 'bg-emerald-600 text-white'
-                  : 'bg-rose-600 text-white'
-              }`}
-            >
-              {entryIsUpBet ? (
-                <TrendingUp className="w-3 h-3" />
-              ) : (
-                <TrendingDown className="w-3 h-3" />
-              )}
-              <span>{entryIsUpBet ? 'UP' : 'DOWN'}</span>
-            </span>
-            <span className="font-mono font-bold tabular-nums shrink-0">
-              ${entryMarker.stakeUsdc.toFixed(0)}
-            </span>
-            <span className="font-mono text-[10px] opacity-80 truncate">
-              @ {formatUsdPrice(entryMarker.entryPrice)}
-            </span>
-          </div>
-
-          <div className="flex items-center gap-2 shrink-0 font-mono tabular-nums">
-            <span className="text-[10px] font-semibold opacity-85 hidden sm:inline">
-              {formatShortSignedUsd(entryInfo.priceDiffUsd)}
-            </span>
-            <span
-              data-testid="active-position-pnl"
-              className={`font-extrabold text-xs ${
-                entryInfo.isWinning
-                  ? 'text-emerald-700 dark:text-emerald-300'
-                  : entryInfo.isTied
-                    ? 'text-slate-700 dark:text-slate-200'
-                    : 'text-rose-700 dark:text-rose-300'
-              }`}
-            >
-              {entryInfo.isWinning
-                ? `WINNING +$${entryInfo.projectedNetProfitUsdc.toFixed(2)}`
-                : entryInfo.isTied
-                  ? 'EVEN $0.00'
-                  : `TRAILING -$${entryMarker.stakeUsdc.toFixed(2)}`}
-            </span>
-          </div>
-        </div>
-      )}
 
       {/* Branded 1s Moving Line Plot Area */}
       <div className="relative flex-1 min-h-[146px] sm:min-h-[170px] lg:min-h-[240px] w-full rounded-xl bg-gradient-to-b from-slate-50 to-slate-100/70 dark:from-[#0B1117] dark:to-[#0E1621] border border-slate-200/90 dark:border-slate-800 overflow-hidden flex flex-col shadow-inner">

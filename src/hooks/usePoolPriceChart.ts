@@ -1,22 +1,24 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AERODROME_NVDAC_USDC_POOL_ADDRESS } from '../lib/constants';
+import type { MarketAsset } from '../lib/assets';
+import { BASE_MAINNET_USDC_ADDRESS } from '../lib/constants';
 import {
   BASE_MAINNET_RPC_URLS,
   CHART_REFRESH_INTERVAL_MS,
   computeLiveMomentum,
   decodeAerodromeSlot0Price,
-  GECKOTERMINAL_NVDAC_OHLCV_URL,
-  GECKOTERMINAL_NVDAC_TRADES_URL,
+  getGeckoTerminalOhlcvUrl,
+  getGeckoTerminalTradesUrl,
   MAX_WINDOW_CANDLES,
   parseGeckoTerminalOhlcv,
   parseGeckoTerminalTrades,
-  POOL_SPOT_POLL_INTERVAL_MS,
+  resolvePoolTokenMeta,
   seedSecondTicksFromData,
   summarizePoolPriceWindow,
   TRADES_REFRESH_INTERVAL_MS,
   type LiveMomentum,
   type PoolPricePoint,
   type PoolPriceSummary,
+  type PoolTokenMeta,
   type PoolTradeTick,
 } from '../lib/poolChart';
 
@@ -36,24 +38,35 @@ export interface PoolPriceChartState {
 const SLOT0_CALLDATA = '0x3850c7bd' as const;
 const MAX_SECOND_TICKS = 600;
 
-export function usePoolPriceChart(): PoolPriceChartState {
+export function usePoolPriceChart(
+  selectedAsset: MarketAsset | null,
+  externalSpotPrice: number | null = null,
+  externalTokenMeta?: PoolTokenMeta,
+): PoolPriceChartState {
+  const poolAddress = selectedAsset?.pool ?? null;
+
   const [candles, setCandles] = useState<PoolPricePoint[]>([]);
   const [secondTicks, setSecondTicks] = useState<PoolPricePoint[]>([]);
   const [trades, setTrades] = useState<PoolTradeTick[]>([]);
-  const [livePrice, setLivePrice] = useState<number | null>(null);
+  const [livePrice, setLivePrice] = useState<number | null>(externalSpotPrice);
   const [lastTickDeltaUsd, setLastTickDeltaUsd] = useState<number>(0);
   const [lastTickAtMs, setLastTickAtMs] = useState<number>(0);
-  const [loading, setLoading] = useState<boolean>(true);
+  const [loading, setLoading] = useState<boolean>(Boolean(poolAddress));
   const [error, setError] = useState<string | null>(null);
 
-  const livePriceRef = useRef<number | null>(null);
+  const livePriceRef = useRef<number | null>(externalSpotPrice);
   const prevTickPriceRef = useRef<number | null>(null);
   const usdPerUsdcRef = useRef<number>(1);
   const rpcIdxRef = useRef<number>(0);
+  const tokenMetaRef = useRef<PoolTokenMeta | undefined>(externalTokenMeta);
   const pendingTradeMarkRef = useRef<{ side: 'buy' | 'sell' } | null>(null);
   const seededRef = useRef<boolean>(false);
   const candlesRef = useRef<PoolPricePoint[]>([]);
   const tradesRef = useRef<PoolTradeTick[]>([]);
+
+  useEffect(() => {
+    tokenMetaRef.current = externalTokenMeta;
+  }, [externalTokenMeta]);
 
   const applyNewLivePrice = useCallback(
     (nextPrice: number, tradeSide?: 'buy' | 'sell') => {
@@ -74,57 +87,92 @@ export function usePoolPriceChart(): PoolPriceChartState {
     [],
   );
 
-  const pollSlot0 = useCallback(async (signal?: AbortSignal): Promise<number | null> => {
-    for (let attempt = 0; attempt < BASE_MAINNET_RPC_URLS.length; attempt += 1) {
-      const idx = (rpcIdxRef.current + attempt) % BASE_MAINNET_RPC_URLS.length;
-      const url = BASE_MAINNET_RPC_URLS[idx];
-      try {
-        const res = await fetch(url, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            jsonrpc: '2.0',
-            id: 1,
-            method: 'eth_call',
-            params: [
-              {
-                to: AERODROME_NVDAC_USDC_POOL_ADDRESS,
-                data: SLOT0_CALLDATA,
-              },
-              'latest',
-            ],
-          }),
-          signal,
-        });
-        if (!res.ok) continue;
-        const json = (await res.json()) as { result?: string };
-        if (!json.result) continue;
-        const decoded = decodeAerodromeSlot0Price(json.result, usdPerUsdcRef.current);
-        if (decoded !== null) {
-          rpcIdxRef.current = idx;
-          return decoded;
-        }
-      } catch (err) {
-        if (err instanceof DOMException && err.name === 'AbortError') {
-          return null;
-        }
+  // Sync spot updates from the shared multi-asset slot0 poller
+  useEffect(() => {
+    if (!poolAddress || externalSpotPrice === null || !(externalSpotPrice > 0)) return;
+    applyNewLivePrice(externalSpotPrice);
+    if (!seededRef.current) {
+      const nowSec = Math.floor(Date.now() / 1000);
+      const seeded = seedSecondTicksFromData(
+        candlesRef.current,
+        tradesRef.current,
+        externalSpotPrice,
+        nowSec,
+        120,
+      );
+      if (seeded.length > 0) {
+        seededRef.current = true;
+        prevTickPriceRef.current = seeded[seeded.length - 1].close;
+        setSecondTicks(seeded);
+        setError(null);
+        setLoading(false);
       }
     }
-    return null;
-  }, []);
+  }, [poolAddress, externalSpotPrice, applyNewLivePrice]);
+
+  const pollSlot0 = useCallback(
+    async (targetPool: string, signal?: AbortSignal): Promise<number | null> => {
+      const meta =
+        tokenMetaRef.current ??
+        (await resolvePoolTokenMeta(targetPool, BASE_MAINNET_RPC_URLS, signal));
+      tokenMetaRef.current = meta;
+
+      for (let attempt = 0; attempt < BASE_MAINNET_RPC_URLS.length; attempt += 1) {
+        const idx = (rpcIdxRef.current + attempt) % BASE_MAINNET_RPC_URLS.length;
+        const url = BASE_MAINNET_RPC_URLS[idx];
+        try {
+          const res = await fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              jsonrpc: '2.0',
+              id: 1,
+              method: 'eth_call',
+              params: [
+                {
+                  to: targetPool,
+                  data: SLOT0_CALLDATA,
+                },
+                'latest',
+              ],
+            }),
+            signal,
+          });
+          if (!res.ok) continue;
+          const json = (await res.json()) as { result?: string };
+          if (!json.result) continue;
+          const decoded = decodeAerodromeSlot0Price(
+            json.result,
+            usdPerUsdcRef.current,
+            meta,
+          );
+          if (decoded !== null) {
+            rpcIdxRef.current = idx;
+            return decoded;
+          }
+        } catch (err) {
+          if (err instanceof DOMException && err.name === 'AbortError') {
+            return null;
+          }
+        }
+      }
+      return null;
+    },
+    [],
+  );
 
   const loadOhlcvAndTrades = useCallback(
-    async (signal?: AbortSignal, includeOhlcv = true) => {
+    async (targetPool: string, signal?: AbortSignal, includeOhlcv = true) => {
       try {
         const reqs: Promise<Response | null>[] = [
           includeOhlcv
-            ? fetch(GECKOTERMINAL_NVDAC_OHLCV_URL, {
+            ? fetch(getGeckoTerminalOhlcvUrl(targetPool), {
                 method: 'GET',
                 headers: { Accept: 'application/json' },
                 signal,
               }).catch(() => null)
             : Promise.resolve(null),
-          fetch(GECKOTERMINAL_NVDAC_TRADES_URL, {
+          fetch(getGeckoTerminalTradesUrl(targetPool), {
             method: 'GET',
             headers: { Accept: 'application/json' },
             signal,
@@ -132,6 +180,7 @@ export function usePoolPriceChart(): PoolPriceChartState {
         ];
 
         const [ohlcvRes, tradesRes] = await Promise.all(reqs);
+        if (signal?.aborted) return;
 
         let nextCandles = candlesRef.current;
         if (ohlcvRes && ohlcvRes.ok) {
@@ -147,14 +196,14 @@ export function usePoolPriceChart(): PoolPriceChartState {
         let nextTrades = tradesRef.current;
         if (tradesRes && tradesRes.ok) {
           const tJson = (await tradesRes.json()) as unknown;
-          // Calibrate USDC->USD ratio if available in trades payload
           const rawList = (tJson as { data?: Array<{ attributes?: Record<string, unknown> }> })?.data;
           if (Array.isArray(rawList) && rawList.length > 0) {
             const firstAttrs = rawList[0]?.attributes;
             if (firstAttrs) {
               const fromAddr = String(firstAttrs.from_token_address ?? '').toLowerCase();
+              const usdcLower = BASE_MAINNET_USDC_ADDRESS.toLowerCase();
               const usdcUsd =
-                fromAddr === '0x833589fcd6edb6e08f4c7c32d4f71b54bda02913'
+                fromAddr === usdcLower
                   ? Number(firstAttrs.price_from_in_usd)
                   : Number(firstAttrs.price_to_in_usd);
               if (Number.isFinite(usdcUsd) && usdcUsd > 0.9 && usdcUsd < 1.1) {
@@ -163,7 +212,10 @@ export function usePoolPriceChart(): PoolPriceChartState {
             }
           }
 
-          const parsedTrades = parseGeckoTerminalTrades(tJson);
+          const parsedTrades = parseGeckoTerminalTrades(
+            tJson,
+            tokenMetaRef.current?.tokenAddress,
+          );
           if (parsedTrades.length > 0) {
             nextTrades = parsedTrades;
             tradesRef.current = parsedTrades;
@@ -220,12 +272,45 @@ export function usePoolPriceChart(): PoolPriceChartState {
   );
 
   useEffect(() => {
+    // Reset chart stream cleanly whenever selected asset pool changes
+    candlesRef.current = [];
+    tradesRef.current = [];
+    seededRef.current = false;
+    prevTickPriceRef.current = null;
+    pendingTradeMarkRef.current = null;
+    livePriceRef.current = externalSpotPrice && externalSpotPrice > 0 ? externalSpotPrice : null;
+
+    setCandles([]);
+    setTrades([]);
+    setLastTickDeltaUsd(0);
+    setLastTickAtMs(0);
+    setError(null);
+
+    if (!poolAddress) {
+      setSecondTicks([]);
+      setLivePrice(null);
+      setLoading(false);
+      return;
+    }
+
+    setLivePrice(livePriceRef.current);
+    if (livePriceRef.current !== null) {
+      const nowSec = Math.floor(Date.now() / 1000);
+      const seeded = seedSecondTicksFromData([], [], livePriceRef.current, nowSec, 60);
+      seededRef.current = true;
+      prevTickPriceRef.current = livePriceRef.current;
+      setSecondTicks(seeded);
+      setLoading(false);
+    } else {
+      setSecondTicks([]);
+      setLoading(true);
+    }
+
     const controller = new AbortController();
 
-    // Immediate parallel bootstrap: GeckoTerminal candles+trades AND live Base slot0
     void Promise.all([
-      loadOhlcvAndTrades(controller.signal, true),
-      pollSlot0(controller.signal).then((spotPrice) => {
+      loadOhlcvAndTrades(poolAddress, controller.signal, true),
+      pollSlot0(poolAddress, controller.signal).then((spotPrice) => {
         if (controller.signal.aborted || spotPrice === null) return;
         applyNewLivePrice(spotPrice);
         if (!seededRef.current) {
@@ -248,22 +333,12 @@ export function usePoolPriceChart(): PoolPriceChartState {
       }),
     ]);
 
-    // 1.5s fast on-chain Base mainnet pool spot poll
-    const spotInterval = window.setInterval(() => {
-      void pollSlot0(controller.signal).then((spotPrice) => {
-        if (controller.signal.aborted || spotPrice === null) return;
-        applyNewLivePrice(spotPrice);
-      });
-    }, POOL_SPOT_POLL_INTERVAL_MS);
-
-    // 12s GeckoTerminal trades poll for exact trade dots
     const tradesInterval = window.setInterval(() => {
-      void loadOhlcvAndTrades(controller.signal, false);
+      void loadOhlcvAndTrades(poolAddress, controller.signal, false);
     }, TRADES_REFRESH_INTERVAL_MS);
 
-    // 30s GeckoTerminal 1m OHLCV refresh
     const ohlcvInterval = window.setInterval(() => {
-      void loadOhlcvAndTrades(controller.signal, true);
+      void loadOhlcvAndTrades(poolAddress, controller.signal, true);
     }, CHART_REFRESH_INTERVAL_MS);
 
     // 1-second live tick clock ("lit by lit" second-by-second stream)
@@ -311,14 +386,12 @@ export function usePoolPriceChart(): PoolPriceChartState {
 
     return () => {
       controller.abort();
-      window.clearInterval(spotInterval);
       window.clearInterval(tradesInterval);
       window.clearInterval(ohlcvInterval);
       window.clearInterval(tickInterval);
     };
-  }, [applyNewLivePrice, loadOhlcvAndTrades, pollSlot0]);
+  }, [poolAddress, applyNewLivePrice, loadOhlcvAndTrades, pollSlot0]);
 
-  // Merge live spot price onto the latest minute candle so 1m/15m/30m views stay live too
   const points = useMemo(() => {
     if (candles.length === 0) return secondTicks.length > 0 ? secondTicks : [];
     if (livePrice === null || livePrice <= 0) return candles;

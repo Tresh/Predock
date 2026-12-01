@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AdminModal } from './components/AdminModal';
+import { AssetSelectorBar } from './components/AssetSelectorBar';
 import { BottomNav, type AppTab } from './components/BottomNav';
 import { ChatFeed } from './components/ChatFeed';
 import { ConnectModal } from './components/ConnectModal';
@@ -17,9 +18,11 @@ import { WalletModal } from './components/WalletModal';
 import { WalletPage } from './components/WalletPage';
 import { WinCelebrationModal } from './components/WinCelebrationModal';
 import { useActivityFeed } from './hooks/useActivityFeed';
+import { useAssetPoolPrices } from './hooks/useAssetPoolPrices';
 import { AppProviders, useAuthWallet } from './hooks/useAuthWallet';
 import { usePoolPriceChart } from './hooks/usePoolPriceChart';
 import { usePredictionMarket, type TxFeedback } from './hooks/usePredictionMarket';
+import { findAssetById, getConfiguredAssets } from './lib/assets';
 import { Side, type RoundData, type RoundDuration } from './lib/constants';
 import { summarizePoolPriceWindow } from './lib/poolChart';
 import {
@@ -120,7 +123,29 @@ function PredockGame({ theme, onToggleTheme }: PredockGameProps) {
     appendRow,
   } = useActivityFeed();
 
-  const poolChart = usePoolPriceChart();
+  const configuredAssets = useMemo(() => getConfiguredAssets(), []);
+  const [selectedAssetId, setSelectedAssetId] = useState<number | null>(
+    () => configuredAssets[0]?.id ?? null,
+  );
+
+  const selectedAsset = useMemo(
+    () => findAssetById(configuredAssets, selectedAssetId) ?? configuredAssets[0] ?? null,
+    [configuredAssets, selectedAssetId],
+  );
+
+  const { pricesByAssetId, tokenMetaByPool } = useAssetPoolPrices(configuredAssets);
+  const selectedSpotPrice = selectedAsset
+    ? (pricesByAssetId[selectedAsset.id] ?? null)
+    : null;
+  const selectedTokenMeta = selectedAsset
+    ? tokenMetaByPool[selectedAsset.pool.toLowerCase()]
+    : undefined;
+
+  const poolChart = usePoolPriceChart(
+    selectedAsset,
+    selectedSpotPrice,
+    selectedTokenMeta,
+  );
 
   const initialFlags = getInitialQueryFlags();
   const [onboardingDone, setOnboardingDone] = useState<boolean>(() =>
@@ -334,7 +359,7 @@ function PredockGame({ theme, onToggleTheme }: PredockGameProps) {
     demoEntryTsRef.current = Math.floor(Date.now() / 1000) - 18;
   }
 
-  const activeRound = selectRoundForDuration(rounds, duration);
+  const activeRound = selectRoundForDuration(rounds, duration, selectedAsset?.id ?? null);
   const activePosition = activeRound
     ? positions[activeRound.id.toString()]
     : undefined;
@@ -458,11 +483,14 @@ function PredockGame({ theme, onToggleTheme }: PredockGameProps) {
           setEntryVersion((v) => v + 1);
         }
 
+        const assetIdForBet = selectedAsset?.id ?? round.assetId;
+
         // Always reflect user's confirmed bet immediately in the live bets feed
         appendRow({
           id: betHash,
           wallet: address,
           round_id: Number(round.id),
+          asset_id: assetIdForBet,
           side: side === Side.Up ? 'UP' : 'DOWN',
           amount: stakeNum,
           tx_hash: betHash,
@@ -474,6 +502,7 @@ function PredockGame({ theme, onToggleTheme }: PredockGameProps) {
             const inserted = await insertActivityRow({
               wallet: address,
               round_id: Number(round.id),
+              asset_id: assetIdForBet,
               side: side === Side.Up ? 'UP' : 'DOWN',
               amount: stakeNum,
               tx_hash: betHash,
@@ -494,7 +523,7 @@ function PredockGame({ theme, onToggleTheme }: PredockGameProps) {
         });
       }
     },
-    [address, allowance, approveUsdc, submitBet, appendRow, refresh, poolChart.livePrice],
+    [address, allowance, approveUsdc, submitBet, appendRow, refresh, poolChart.livePrice, selectedAsset?.id, soundOn],
   );
 
   const handleClaim = useCallback(
@@ -573,6 +602,7 @@ function PredockGame({ theme, onToggleTheme }: PredockGameProps) {
         </div>
       ) : mustGateOnOnboarding ? (
         <OnboardingScreen
+          primaryAsset={configuredAssets[0] ?? null}
           authenticated={authenticated}
           isPrivyConfigured={isPrivyConfigured}
           privyError={privyError}
@@ -600,9 +630,25 @@ function PredockGame({ theme, onToggleTheme }: PredockGameProps) {
             onAdminClick={() => setAdminOpen(true)}
           />
 
+          {!mobileKeyboardOpen && (
+            <AssetSelectorBar
+              assets={configuredAssets}
+              selectedAssetId={selectedAsset?.id ?? null}
+              pricesByAssetId={pricesByAssetId}
+              rounds={rounds}
+              onSelectAsset={(assetId) => {
+                setSelectedAssetId(assetId);
+                if (activeTab !== 'play') {
+                  setActiveTab('play');
+                }
+              }}
+            />
+          )}
+
           <div className="flex-1 min-h-0 w-full max-w-[1440px] mx-auto flex flex-col lg:grid lg:grid-cols-[240px_minmax(0,1fr)_340px] xl:grid-cols-[260px_minmax(0,1fr)_380px] lg:gap-4 lg:p-4 overflow-hidden">
             {/* Left Column (Desktop): Persistent Navigation & Market Snapshot */}
             <DesktopSidebar
+              selectedAsset={selectedAsset}
               activeTab={activeTab}
               authenticated={authenticated}
               claimableCount={claimableRounds.length}
@@ -630,6 +676,7 @@ function PredockGame({ theme, onToggleTheme }: PredockGameProps) {
                   className="flex-1 min-h-0 h-full w-full flex flex-col lg:gap-3 overflow-y-auto overscroll-contain chat-scroll lg:overflow-hidden"
                 >
                   <PoolPriceChart
+                    assetTicker={selectedAsset?.ticker ?? ''}
                     points={poolChart.points}
                     secondTicks={poolChart.secondTicks}
                     summary={poolChart.summary}
@@ -644,6 +691,7 @@ function PredockGame({ theme, onToggleTheme }: PredockGameProps) {
                   />
 
                   <RoundPanel
+                    assetTicker={selectedAsset?.ticker ?? ''}
                     round={activeRound}
                     position={activePosition}
                     loading={roundsLoading}
@@ -663,6 +711,7 @@ function PredockGame({ theme, onToggleTheme }: PredockGameProps) {
 
               {authenticated && activeTab === 'history' && (
                 <HistoryPage
+                  assets={configuredAssets}
                   rounds={rounds}
                   positions={positions}
                   loading={roundsLoading || positionsLoading}
@@ -673,6 +722,7 @@ function PredockGame({ theme, onToggleTheme }: PredockGameProps) {
 
               {authenticated && activeTab === 'wallet' && (
                 <WalletPage
+                  assets={configuredAssets}
                   authenticated={authenticated}
                   address={address}
                   isWrongNetwork={isWrongNetwork}
@@ -695,6 +745,7 @@ function PredockGame({ theme, onToggleTheme }: PredockGameProps) {
 
               {authenticated && activeTab === 'profile' && (
                 <ProfilePage
+                  assets={configuredAssets}
                   authenticated={authenticated}
                   address={address}
                   userEmail={userEmail}
@@ -721,6 +772,7 @@ function PredockGame({ theme, onToggleTheme }: PredockGameProps) {
 
             {/* Right Column (Desktop full height) / Mobile Accordion Dock */}
             <ChatFeed
+              assetTicker={selectedAsset?.ticker}
               rows={activityRows}
               activeRound={activeRound}
               activePosition={activePosition}

@@ -1,10 +1,18 @@
-import { AERODROME_NVDAC_USDC_POOL_ADDRESS, NVDAC_TOKEN_ADDRESS, Side } from './constants';
+import { BASE_MAINNET_USDC_ADDRESS, DEFAULT_ASSET_DECIMALS, Side } from './constants';
 
-export const GECKOTERMINAL_NVDAC_OHLCV_URL =
-  `https://api.geckoterminal.com/api/v2/networks/base/pools/${AERODROME_NVDAC_USDC_POOL_ADDRESS}/ohlcv/minute?aggregate=1&limit=100` as const;
+export function getGeckoTerminalOhlcvUrl(poolAddress: string): string {
+  return `https://api.geckoterminal.com/api/v2/networks/base/pools/${poolAddress}/ohlcv/minute?aggregate=1&limit=100`;
+}
 
-export const GECKOTERMINAL_NVDAC_TRADES_URL =
-  `https://api.geckoterminal.com/api/v2/networks/base/pools/${AERODROME_NVDAC_USDC_POOL_ADDRESS}/trades` as const;
+export function getGeckoTerminalTradesUrl(poolAddress: string): string {
+  return `https://api.geckoterminal.com/api/v2/networks/base/pools/${poolAddress}/trades`;
+}
+
+export interface PoolTokenMeta {
+  usdcIsToken0: boolean;
+  tokenDecimals: number;
+  tokenAddress: string | null;
+}
 
 export const BASE_MAINNET_RPC_URLS = [
   'https://base-rpc.publicnode.com',
@@ -169,12 +177,16 @@ export function parseGeckoTerminalOhlcv(
   return sorted;
 }
 
-export function parseGeckoTerminalTrades(payload: unknown): PoolTradeTick[] {
+export function parseGeckoTerminalTrades(
+  payload: unknown,
+  assetTokenAddress?: string | null,
+): PoolTradeTick[] {
   if (!payload || typeof payload !== 'object') return [];
   const list = (payload as { data?: unknown }).data;
   if (!Array.isArray(list)) return [];
 
-  const nvdacLower = NVDAC_TOKEN_ADDRESS.toLowerCase();
+  const assetLower = assetTokenAddress?.toLowerCase() ?? null;
+  const usdcLower = BASE_MAINNET_USDC_ADDRESS.toLowerCase();
   const parsed: PoolTradeTick[] = [];
 
   for (const item of list) {
@@ -191,9 +203,13 @@ export function parseGeckoTerminalTrades(payload: unknown): PoolTradeTick[] {
     const kind = attrs.kind === 'sell' ? 'sell' : 'buy';
 
     let price = NaN;
-    if (toAddr === nvdacLower) {
+    if (assetLower && toAddr === assetLower) {
       price = Number(attrs.price_to_in_usd);
-    } else if (fromAddr === nvdacLower) {
+    } else if (assetLower && fromAddr === assetLower) {
+      price = Number(attrs.price_from_in_usd);
+    } else if (fromAddr === usdcLower && toAddr && toAddr !== usdcLower) {
+      price = Number(attrs.price_to_in_usd);
+    } else if (toAddr === usdcLower && fromAddr && fromAddr !== usdcLower) {
       price = Number(attrs.price_from_in_usd);
     } else {
       price = Number(kind === 'buy' ? attrs.price_to_in_usd : attrs.price_from_in_usd);
@@ -214,16 +230,38 @@ export function parseGeckoTerminalTrades(payload: unknown): PoolTradeTick[] {
   return parsed.sort((a, b) => a.timestamp - b.timestamp);
 }
 
+export function decodeAbiAddressWord(hexResult: string): string | null {
+  if (typeof hexResult !== 'string' || !hexResult.startsWith('0x')) return null;
+  const clean = hexResult.slice(2);
+  if (clean.length < 64) return null;
+  return `0x${clean.slice(24, 64).toLowerCase()}`;
+}
+
+export function decodeAbiUint8(hexResult: string): number | null {
+  if (typeof hexResult !== 'string' || !hexResult.startsWith('0x')) return null;
+  const clean = hexResult.slice(2);
+  if (clean.length < 64) return null;
+  try {
+    const val = Number(BigInt(`0x${clean.slice(0, 64)}`));
+    return Number.isInteger(val) && val >= 0 && val <= 36 ? val : null;
+  } catch {
+    return null;
+  }
+}
+
 /**
- * Decodes Aerodrome Slipstream CLPool slot0() result where token0 is USDC (6 decimals)
- * and token1 is NVDAc (8 decimals).
+ * Decodes Aerodrome Slipstream CLPool slot0() result for any token/USDC pool.
  * sqrtPriceX96 = first 32 bytes (uint160).
- * rawRatio = (sqrtPriceX96 / 2^96)^2 = token1_raw / token0_raw = (NVDAc * 10^8) / (USDC * 10^6).
- * Therefore USDC per 1 NVDAc = 100 / rawRatio.
+ * rawRatio = (sqrtPriceX96 / 2^96)^2 = token1_raw / token0_raw.
  */
 export function decodeAerodromeSlot0Price(
   hexResult: string,
   usdPerUsdc = 1,
+  meta: PoolTokenMeta = {
+    usdcIsToken0: true,
+    tokenDecimals: DEFAULT_ASSET_DECIMALS,
+    tokenAddress: null,
+  },
 ): number | null {
   if (typeof hexResult !== 'string' || !hexResult.startsWith('0x')) return null;
   const clean = hexResult.slice(2);
@@ -239,14 +277,121 @@ export function decodeAerodromeSlot0Price(
     const rawRatio = sqrtNum * sqrtNum;
     if (!Number.isFinite(rawRatio) || rawRatio <= 0) return null;
 
-    const usdcPerNvdac = 100 / rawRatio;
+    const decimalDiff = meta.tokenDecimals - 6;
+    const decimalScale = 10 ** decimalDiff;
+    const usdcPerToken = meta.usdcIsToken0
+      ? decimalScale / rawRatio
+      : rawRatio * decimalScale;
+
     const scale = Number.isFinite(usdPerUsdc) && usdPerUsdc > 0.8 && usdPerUsdc < 1.2 ? usdPerUsdc : 1;
-    const usdPrice = usdcPerNvdac * scale;
+    const usdPrice = usdcPerToken * scale;
     if (!Number.isFinite(usdPrice) || usdPrice <= 0) return null;
     return usdPrice;
   } catch {
     return null;
   }
+}
+
+const poolMetaCache = new Map<string, PoolTokenMeta>();
+
+export function getCachedPoolTokenMeta(poolAddress: string): PoolTokenMeta | undefined {
+  return poolMetaCache.get(poolAddress.toLowerCase());
+}
+
+export async function resolvePoolTokenMeta(
+  poolAddress: string,
+  rpcUrls: ReadonlyArray<string> = BASE_MAINNET_RPC_URLS,
+  signal?: AbortSignal,
+): Promise<PoolTokenMeta> {
+  const key = poolAddress.toLowerCase();
+  const cached = poolMetaCache.get(key);
+  if (cached) return cached;
+
+  const defaultMeta: PoolTokenMeta = {
+    usdcIsToken0: true,
+    tokenDecimals: DEFAULT_ASSET_DECIMALS,
+    tokenAddress: null,
+  };
+
+  for (const rpcUrl of rpcUrls) {
+    try {
+      const [res0, res1] = await Promise.all([
+        fetch(rpcUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            jsonrpc: '2.0',
+            id: 1,
+            method: 'eth_call',
+            params: [{ to: poolAddress, data: '0x0dfe1681' }, 'latest'],
+          }),
+          signal,
+        }),
+        fetch(rpcUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            jsonrpc: '2.0',
+            id: 2,
+            method: 'eth_call',
+            params: [{ to: poolAddress, data: '0xd21220a7' }, 'latest'],
+          }),
+          signal,
+        }),
+      ]);
+
+      if (!res0.ok || !res1.ok) continue;
+      const [j0, j1] = (await Promise.all([res0.json(), res1.json()])) as [
+        { result?: string },
+        { result?: string },
+      ];
+      const token0 = j0.result ? decodeAbiAddressWord(j0.result) : null;
+      const token1 = j1.result ? decodeAbiAddressWord(j1.result) : null;
+      if (!token0 || !token1) continue;
+
+      const usdcLower = BASE_MAINNET_USDC_ADDRESS.toLowerCase();
+      const usdcIsToken0 = token1 === usdcLower ? false : true;
+      const assetToken = usdcIsToken0 ? token1 : token0;
+
+      let tokenDecimals: number = DEFAULT_ASSET_DECIMALS;
+      try {
+        const decRes = await fetch(rpcUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            jsonrpc: '2.0',
+            id: 3,
+            method: 'eth_call',
+            params: [{ to: assetToken, data: '0x313ce567' }, 'latest'],
+          }),
+          signal,
+        });
+        if (decRes.ok) {
+          const decJson = (await decRes.json()) as { result?: string };
+          const decodedDec = decJson.result ? decodeAbiUint8(decJson.result) : null;
+          if (decodedDec !== null) {
+            tokenDecimals = decodedDec;
+          }
+        }
+      } catch {
+        // Keep default decimals
+      }
+
+      const resolved: PoolTokenMeta = {
+        usdcIsToken0,
+        tokenDecimals,
+        tokenAddress: assetToken,
+      };
+      poolMetaCache.set(key, resolved);
+      return resolved;
+    } catch (err) {
+      if (err instanceof DOMException && err.name === 'AbortError') {
+        return defaultMeta;
+      }
+    }
+  }
+
+  return defaultMeta;
 }
 
 export function seedSecondTicksFromData(

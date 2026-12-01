@@ -8,13 +8,15 @@ import {
   Wallet,
   Zap,
 } from 'lucide-react';
-import { ASSET_TICKER, type RoundData } from '../lib/constants';
+import type { MarketAsset } from '../lib/assets';
+import type { RoundData } from '../lib/constants';
 import { formatUsdChange, formatUsdPrice, type PoolPriceSummary } from '../lib/poolChart';
 import { formatUsdc, getTopBarStatus } from '../lib/predictionMath';
 import { playTapSound } from '../lib/soundEffects';
 import type { AppTab } from './BottomNav';
 
 interface DesktopSidebarProps {
+  selectedAsset: MarketAsset | null;
   activeTab: AppTab;
   authenticated: boolean;
   claimableCount: number;
@@ -28,6 +30,7 @@ interface DesktopSidebarProps {
 }
 
 export function DesktopSidebar({
+  selectedAsset,
   activeTab,
   authenticated,
   claimableCount,
@@ -118,7 +121,7 @@ export function DesktopSidebar({
               Live Market
             </div>
             <div className="font-display font-black text-base text-slate-900 dark:text-white tracking-tight">
-              {ASSET_TICKER} · 60s
+              {selectedAsset ? `${selectedAsset.ticker} · 60s` : 'No market'}
             </div>
           </div>
 

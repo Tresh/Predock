@@ -9,7 +9,6 @@ import {
   X,
 } from 'lucide-react';
 import {
-  ASSET_TICKER,
   PREDICTION_MARKET_ADDRESS,
   QUICK_STAKES,
   RoundPhase,
@@ -40,6 +39,7 @@ import {
 import type { TxFeedback } from '../hooks/usePredictionMarket';
 
 interface RoundPanelProps {
+  assetTicker?: string;
   round: RoundData | null;
   position: PositionData | undefined;
   loading: boolean;
@@ -56,6 +56,7 @@ interface RoundPanelProps {
 }
 
 export function RoundPanel({
+  assetTicker = '',
   round,
   position,
   loading,
@@ -568,7 +569,6 @@ export function RoundPanel({
             </p>
           )}
 
-          {/* Main Action Button */}
           <button
             type="button"
             data-testid="main-action-button"
@@ -587,6 +587,13 @@ export function RoundPanel({
             {isBusy && <Loader2 className="w-4 h-4 animate-spin" />}
             <span>{actionLabel}</span>
           </button>
+
+          <p
+            data-testid="fee-footer-note"
+            className="text-[10px] text-center text-slate-400 dark:text-slate-500 leading-tight"
+          >
+            3% fee on total pool · Ties refund in full
+          </p>
         </div>
       </div>
 
@@ -632,7 +639,7 @@ export function RoundPanel({
               <div className="flex items-center justify-between px-3 py-2">
                 <span className="text-slate-500 dark:text-slate-400">Market & Length</span>
                 <span className="font-mono font-bold text-slate-900 dark:text-white">
-                  {ASSET_TICKER} · 60s
+                  {assetTicker ? `${assetTicker} · 60s` : '60s'}
                 </span>
               </div>
               <div className="flex items-center justify-between px-3 py-2">

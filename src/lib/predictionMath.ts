@@ -1,7 +1,6 @@
 import {
   MAX_STAKE_USDC,
   MIN_STAKE_USDC,
-  NVDAC_ASSET_ID,
   RoundDuration,
   RoundOutcome,
   RoundPhase,
@@ -199,12 +198,27 @@ export function formatRelativeShortTime(
   return `${Math.floor(diffHr / 24)}d`;
 }
 
+export function assetHasOpenRound(
+  rounds: ReadonlyArray<Pick<RoundData, 'assetId' | 'status' | 'phase'>>,
+  assetId: number | null | undefined,
+): boolean {
+  if (assetId === null || assetId === undefined) return false;
+  return rounds.some(
+    (r) =>
+      r.assetId === assetId &&
+      r.status === RoundStatus.Open &&
+      r.phase !== RoundPhase.Final,
+  );
+}
+
 export function selectRoundForDuration(
   rounds: RoundData[],
   duration: RoundDuration,
+  assetId?: number | null,
 ): RoundData | null {
+  if (assetId === null || assetId === undefined) return null;
   const matching = rounds
-    .filter((r) => r.assetId === NVDAC_ASSET_ID && r.duration === duration)
+    .filter((r) => r.assetId === assetId && r.duration === duration)
     .sort((a, b) => Number(b.id - a.id));
 
   if (matching.length === 0) return null;
@@ -442,7 +456,7 @@ const CONTRACT_ERROR_MAP: Array<[string, string]> = [
   ['AlreadyClaimed', 'You already claimed this round.'],
   ['NotAWinner', 'Your side did not win this round.'],
   ['NothingToClaim', 'There is nothing to claim here.'],
-  ['AssetDisabled', 'NVDAc rounds are paused right now.'],
+  ['AssetDisabled', 'Rounds for this market are paused right now.'],
   ['InvalidDuration', 'That round length is not available.'],
 ];
 

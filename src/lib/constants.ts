@@ -10,18 +10,11 @@ export const SIGNED_PRICE_ADAPTER_ADDRESS =
 export const TEST_USDC_ADDRESS =
   '0x036CbD53842c5426634e7929541eC2318f3dCF7e' as const;
 
-export const NVDAC_TOKEN_ADDRESS =
-  '0xb20000000000000000000078ee7ce2fE4908108C' as const;
-
-export const NVDAC_DECIMALS = 8 as const;
-
-export const AERODROME_NVDAC_USDC_POOL_ADDRESS =
-  '0x853f5f1b92b16714fe6cda67caad0856b83c7ab9' as const;
-
-export const ASSET_TICKER = 'NVDAc' as const;
+export const BASE_MAINNET_USDC_ADDRESS =
+  '0x833589fcd6edb6e08f4c7c32d4f71b54bda02913' as const;
 
 export const USDC_DECIMALS = 6 as const;
-export const NVDAC_ASSET_ID = 1 as const;
+export const DEFAULT_ASSET_DECIMALS = 8 as const;
 
 export const MIN_STAKE_USDC = 1_000_000n; // 1 USDC
 export const MAX_STAKE_USDC = 100_000_000n; // 100 USDC
@@ -87,6 +80,7 @@ export interface ActivityRow {
   id: string;
   wallet: string;
   round_id: number;
+  asset_id?: number | null;
   side: 'UP' | 'DOWN';
   amount: number | string;
   tx_hash: string;

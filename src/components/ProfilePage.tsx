@@ -1,4 +1,5 @@
 import { Bell, BellOff, BookOpen, Compass, Moon, Shield, Sun, User, Volume2, VolumeX, Wallet } from 'lucide-react';
+import { findAssetById, type MarketAsset } from '../lib/assets';
 import {
   RoundOutcome,
   RoundStatus,
@@ -18,6 +19,7 @@ import { playClaimSound, playTapSound } from '../lib/soundEffects';
 import type { ThemeMode } from '../lib/theme';
 
 interface ProfilePageProps {
+  assets: ReadonlyArray<MarketAsset>;
   authenticated: boolean;
   address?: `0x${string}`;
   userEmail?: string;
@@ -38,6 +40,7 @@ interface ProfilePageProps {
 }
 
 export function ProfilePage({
+  assets,
   authenticated,
   address,
   userEmail,
@@ -153,7 +156,7 @@ export function ProfilePage({
 
         {!authenticated ? (
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            Connect your wallet to see your positions across the last 30 NVDAc rounds.
+            Connect your wallet to see your positions across the last 50 rounds.
           </p>
         ) : playedEntries.length === 0 ? (
           <p className="text-xs text-slate-500 dark:text-slate-400">
@@ -176,6 +179,9 @@ export function ProfilePage({
                 >
                   <div className="flex flex-col gap-0.5 min-w-0">
                     <div className="flex items-center gap-1.5">
+                      <span className="px-1.5 py-0.5 rounded bg-slate-200/80 dark:bg-slate-800 font-display font-bold text-[10px] text-slate-800 dark:text-slate-200">
+                        {findAssetById(assets, round.assetId)?.ticker ?? `#${round.assetId}`}
+                      </span>
                       <span className="font-mono font-bold text-slate-900 dark:text-white">
                         #{round.id.toString()}
                       </span>
@@ -356,8 +362,14 @@ export function ProfilePage({
         </h2>
         <ul className="text-xs text-slate-500 dark:text-slate-400 space-y-1.5 leading-relaxed">
           <li>· Network: Base Sepolia testnet using test USDC only (no real funds).</li>
-          <li>· Asset: NVDAc (tokenized NVIDIA on Base, asset id 1), 30s & 60s rounds running 24/7.</li>
-          <li>· Chart vs Settlement: The chart shows pool price for display only; round settlement uses the signed worker TWAP from the Aerodrome NVDAc/USDC pool on Base.</li>
+          <li>
+            · Markets:{' '}
+            {assets.length > 0
+              ? assets.map((a) => `${a.ticker} (${a.name})`).join(', ')
+              : 'Configured via VITE_ASSETS'}
+            , 60s rounds running 24/7.
+          </li>
+          <li>· Chart vs Settlement: The chart shows pool price for display only; round settlement uses the signed worker TWAP from each market pool on Base.</li>
           <li>· Stakes & Payouts: 1 to 100 test USDC per user per round, one side per round. 3% fee on total pool; ties or one-sided rounds refund in full.</li>
         </ul>
       </div>

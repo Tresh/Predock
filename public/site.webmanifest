@@ -1,7 +1,7 @@
 {
   "name": "PREDOCK",
   "short_name": "PREDOCK",
-  "description": "24/7 NVDAc UP or DOWN tokenized stock prediction market on Base Sepolia.",
+  "description": "24/7 tokenized stock UP or DOWN prediction market on Base Sepolia.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#0B1117",

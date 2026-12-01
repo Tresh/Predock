@@ -15,7 +15,7 @@ export function MarketBanner({ marketStatus }: MarketBannerProps) {
   const segment = (
     <span className="inline-flex items-center gap-2 pr-8 text-[11px] whitespace-nowrap">
       <span className="text-slate-600 dark:text-slate-300 font-medium">
-        Testnet. Test USDC only. Tokenized stock prices from the NVDAc pool on Base, signed by the platform worker.
+        Testnet. Test USDC only. Tokenized stock prices from Base pools, signed by the platform worker.
       </span>
       <span aria-hidden="true" className="text-slate-300 dark:text-slate-600">
         ·

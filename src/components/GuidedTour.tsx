@@ -13,7 +13,7 @@ const TOUR_STEPS: TourStep[] = [
   {
     selector: '[data-tour="directions"]',
     title: 'Pick UP or DOWN',
-    body: 'Predict whether NVDAc closes higher or lower in fast 60s rounds before the lock timer hits zero.',
+    body: 'Predict whether the selected asset closes higher or lower in fast 60s rounds before the lock timer hits zero.',
   },
   {
     selector: '[data-tour="stake-cta"]',

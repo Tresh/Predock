@@ -22,6 +22,7 @@ import {
 import { playPriceTickSound } from '../lib/soundEffects';
 
 interface PoolPriceChartProps {
+  assetTicker: string;
   points: PoolPricePoint[];
   secondTicks: PoolPricePoint[];
   summary: PoolPriceSummary | null;
@@ -42,6 +43,7 @@ const PLOT_PAD_Y = 18;
 const PLOT_PAD_RIGHT = 54;
 
 export function PoolPriceChart({
+  assetTicker,
   points,
   secondTicks,
   summary: fallbackSummary,
@@ -202,17 +204,22 @@ export function PoolPriceChart({
   const belowColor = entryIsUpBet ? '#EF4444' : '#22C55E';
   const entryLineColor = entryIsUpBet ? '#22C55E' : '#EF4444';
 
+  const displayTicker = assetTicker || 'Market';
+
   return (
     <section
-      aria-label="NVDAc 60-second live line chart"
+      aria-label={`${displayTicker} 60-second live line chart`}
       data-testid="pool-price-chart"
       className="flex-1 min-h-0 w-full bg-white dark:bg-[#111822] border-b lg:border lg:rounded-2xl border-slate-200 dark:border-slate-800 px-3 lg:px-4 pt-2 pb-2 lg:py-3 flex flex-col gap-1.5"
     >
       {/* Top Row: Ticker + 1s/60s Live Indicator + Latest Price + 60s Move */}
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-1.5 min-w-0">
-          <span className="font-display font-extrabold text-xs tracking-tight text-slate-900 dark:text-white whitespace-nowrap">
-            NVDAc
+          <span
+            data-testid="chart-asset-ticker"
+            className="font-display font-extrabold text-xs tracking-tight text-slate-900 dark:text-white whitespace-nowrap"
+          >
+            {displayTicker}
           </span>
           {inspectedPoint ? (
             <span className="text-[10px] font-mono text-slate-500 dark:text-slate-400 whitespace-nowrap">
@@ -280,14 +287,14 @@ export function PoolPriceChart({
       </div>
 
       {/* Branded 1s Moving Line Plot Area */}
-      <div className="relative flex-1 min-h-[146px] sm:min-h-[170px] lg:min-h-[240px] w-full rounded-xl bg-gradient-to-b from-slate-50 to-slate-100/70 dark:from-[#0B1117] dark:to-[#0E1621] border border-slate-200/90 dark:border-slate-800 overflow-hidden flex flex-col shadow-inner">
+      <div className="relative flex-1 min-h-[120px] sm:min-h-[156px] lg:min-h-[240px] w-full rounded-xl bg-gradient-to-b from-slate-50 to-slate-100/70 dark:from-[#0B1117] dark:to-[#0E1621] border border-slate-200/90 dark:border-slate-800 overflow-hidden flex flex-col shadow-inner">
         {loading && activePoints.length === 0 ? (
           <div
             data-testid="chart-loading"
             className="flex-1 flex items-center justify-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400"
           >
             <Loader2 className="w-3.5 h-3.5 animate-spin text-emerald-600 dark:text-emerald-400" />
-            <span>Loading live NVDAc stream...</span>
+            <span>Loading live {displayTicker} stream...</span>
           </div>
         ) : error || !lineGeom ? (
           <div className="flex-1 flex items-center justify-center">
@@ -308,7 +315,7 @@ export function PoolPriceChart({
                 onPointerLeave={() => setHoverIdx(null)}
                 className="w-full h-full block touch-none select-none"
                 role="img"
-                aria-label={`NVDAc 1-second live line chart currently ${formatUsdPrice(currentSpotPrice)}`}
+                aria-label={`${displayTicker} 1-second live line chart currently ${formatUsdPrice(currentSpotPrice)}`}
               >
                 <defs>
                   <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">

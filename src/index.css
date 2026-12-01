@@ -55,6 +55,15 @@ html.dark .chat-scroll::-webkit-scrollbar-thumb:hover {
   background: rgba(148, 163, 184, 0.38);
 }
 
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
 @keyframes roundFlash {
   0% {
     opacity: 0.45;

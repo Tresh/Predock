@@ -23,6 +23,7 @@ export function getCurrentSessionActivityRows(
     .filter((r) => {
       if (!(Number(r.amount) > 0)) return false;
       if (Number(r.round_id) !== activeRoundIdNum) return false;
+      if (r.asset_id != null && Number(r.asset_id) !== activeRound.assetId) return false;
       const dedupeKey = r.tx_hash || r.id || `${r.wallet}-${r.created_at}-${r.amount}`;
       if (seenKeys.has(dedupeKey)) return false;
       seenKeys.add(dedupeKey);

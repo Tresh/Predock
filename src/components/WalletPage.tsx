@@ -14,10 +14,9 @@ import {
   Wallet,
 } from 'lucide-react';
 import { formatEther } from 'viem';
+import { findAssetById, type MarketAsset } from '../lib/assets';
 import {
-  AERODROME_NVDAC_USDC_POOL_ADDRESS,
   BASESCAN_TX_BASE_URL,
-  NVDAC_TOKEN_ADDRESS,
   PREDICTION_MARKET_ADDRESS,
   RoundStatus,
   Side,
@@ -37,6 +36,7 @@ import {
 import { playTapSound } from '../lib/soundEffects';
 
 interface WalletPageProps {
+  assets: ReadonlyArray<MarketAsset>;
   authenticated: boolean;
   address?: `0x${string}`;
   isWrongNetwork: boolean;
@@ -57,6 +57,7 @@ interface WalletPageProps {
 }
 
 export function WalletPage({
+  assets,
   authenticated,
   address,
   isWrongNetwork,
@@ -398,6 +399,9 @@ export function WalletPage({
                       >
                         <div className="min-w-0">
                           <div className="flex items-center gap-1.5">
+                            <span className="px-1.5 py-0.5 rounded bg-slate-200/80 dark:bg-slate-800 font-display font-bold text-[10px] text-slate-800 dark:text-slate-200">
+                              {findAssetById(assets, round.assetId)?.ticker ?? `#${round.assetId}`}
+                            </span>
                             <span className="font-mono font-bold text-slate-900 dark:text-white">
                               Round #{round.id.toString()}
                             </span>
@@ -462,22 +466,16 @@ export function WalletPage({
             {TEST_USDC_ADDRESS}
           </div>
         </div>
-        <div>
-          <div className="text-slate-500 dark:text-slate-400">
-            NVDAc Token on Base (8 decimals)
+        {assets.map((asset) => (
+          <div key={asset.id}>
+            <div className="text-slate-500 dark:text-slate-400">
+              Aerodrome {asset.ticker}/USDC Pool
+            </div>
+            <div className="font-mono text-[11px] text-slate-800 dark:text-slate-200 break-all">
+              {asset.pool}
+            </div>
           </div>
-          <div className="font-mono text-[11px] text-slate-800 dark:text-slate-200 break-all">
-            {NVDAC_TOKEN_ADDRESS}
-          </div>
-        </div>
-        <div>
-          <div className="text-slate-500 dark:text-slate-400">
-            Aerodrome NVDAc/USDC Pool
-          </div>
-          <div className="font-mono text-[11px] text-slate-800 dark:text-slate-200 break-all">
-            {AERODROME_NVDAC_USDC_POOL_ADDRESS}
-          </div>
-        </div>
+        ))}
       </div>
     </main>
   );

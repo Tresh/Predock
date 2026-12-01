@@ -15,17 +15,23 @@ import {
   formatShortSignedUsd,
   formatUsdChange,
   formatUsdPrice,
-  GECKOTERMINAL_NVDAC_OHLCV_URL,
+  getGeckoTerminalOhlcvUrl,
+  getGeckoTerminalTradesUrl,
   parseGeckoTerminalOhlcv,
   parseGeckoTerminalTrades,
   seedSecondTicksFromData,
   summarizePoolPriceWindow,
 } from './poolChart';
 
-test('GeckoTerminal endpoint and 30s refresh interval match requirements', () => {
+test('GeckoTerminal endpoint builders and 30s refresh interval match requirements', () => {
+  const samplePool = '0x853f5f1b92b16714fe6cda67caad0856b83c7ab9';
   assert.equal(
-    GECKOTERMINAL_NVDAC_OHLCV_URL,
-    'https://api.geckoterminal.com/api/v2/networks/base/pools/0x853f5f1b92b16714fe6cda67caad0856b83c7ab9/ohlcv/minute?aggregate=1&limit=100',
+    getGeckoTerminalOhlcvUrl(samplePool),
+    `https://api.geckoterminal.com/api/v2/networks/base/pools/${samplePool}/ohlcv/minute?aggregate=1&limit=100`,
+  );
+  assert.equal(
+    getGeckoTerminalTradesUrl(samplePool),
+    `https://api.geckoterminal.com/api/v2/networks/base/pools/${samplePool}/trades`,
   );
   assert.equal(CHART_REFRESH_INTERVAL_MS >= 30_000, true);
 });
@@ -139,13 +145,24 @@ test('buildSparklineGeometry and buildCandlesGeometry generate valid non-NaN SVG
   assert.equal(candles.bars[1].isUp, false);
 });
 
-test('decodeAerodromeSlot0Price converts Base pool sqrtPriceX96 to USD price', () => {
+test('decodeAerodromeSlot0Price converts Base pool sqrtPriceX96 to USD price for either token order', () => {
   const sampleSlot0 =
     '0x0000000000000000000000000000000000000000cf9cde66ef21f00f00a8e4ea0000000000000000000000000000000000000000000000000000000000000000';
   const price = decodeAerodromeSlot0Price(sampleSlot0, 1);
   assert.ok(price !== null);
   assert.equal(Math.abs(price - 152.04488) < 0.01, true);
   assert.equal(decodeAerodromeSlot0Price('0x1234'), null);
+
+  // When token0 is an 8-decimal asset and token1 is USDC (6 decimals), price = 250 -> rawRatio = 2.5 -> sqrt = sqrt(2.5) * 2^96
+  const sqrtBigInt = BigInt(Math.round(Math.sqrt(2.5) * 2 ** 96));
+  const word0 = sqrtBigInt.toString(16).padStart(64, '0');
+  const reversedPrice = decodeAerodromeSlot0Price(`0x${word0}`, 1, {
+    usdcIsToken0: false,
+    tokenDecimals: 8,
+    tokenAddress: null,
+  });
+  assert.ok(reversedPrice !== null);
+  assert.equal(Math.abs(reversedPrice - 250) < 0.01, true);
 });
 
 test('parseGeckoTerminalTrades, seedSecondTicksFromData, aggregateTicksToSecondsBuckets, and computeLiveMomentum work accurately', () => {

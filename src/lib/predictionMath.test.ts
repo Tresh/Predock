@@ -154,7 +154,8 @@ test('getTopBarStatus and countdown reflect betting, locked, awaiting, and final
   assert.equal(lockedInfo.formatted, '00:15');
 });
 
-test('selectRoundForDuration picks active NVDAc round first and ignores settled $0 rounds', () => {
+test('selectRoundForDuration picks active round for selected asset and assetHasOpenRound detects open rounds', async () => {
+  const { assetHasOpenRound } = await import('./predictionMath');
   const mkRound = (
     id: bigint,
     duration: number,
@@ -181,17 +182,25 @@ test('selectRoundForDuration picks active NVDAc round first and ignores settled 
   });
 
   const rounds = [
-    mkRound(1n, 30, RoundPhase.Final),
-    mkRound(2n, 60, RoundPhase.Betting),
-    mkRound(3n, 30, RoundPhase.Betting),
-    mkRound(4n, 30, RoundPhase.Betting, 2), // non-NVDAc should be ignored
+    mkRound(1n, 30, RoundPhase.Final, 1),
+    mkRound(2n, 60, RoundPhase.Betting, 1),
+    mkRound(3n, 30, RoundPhase.Betting, 1),
+    mkRound(4n, 30, RoundPhase.Betting, 2),
   ];
 
-  assert.equal(selectRoundForDuration(rounds, 30)?.id, 3n);
-  assert.equal(selectRoundForDuration(rounds, 60)?.id, 2n);
-  assert.equal(selectRoundForDuration([mkRound(5n, 30, RoundPhase.Final, 1, 0n)], 30), null);
-  assert.equal(selectRoundForDuration([mkRound(6n, 30, RoundPhase.Final, 1, 5_000_000n)], 30)?.id, 6n);
-  assert.equal(selectRoundForDuration([], 30), null);
+  assert.equal(selectRoundForDuration(rounds, 30, 1)?.id, 3n);
+  assert.equal(selectRoundForDuration(rounds, 60, 1)?.id, 2n);
+  assert.equal(selectRoundForDuration(rounds, 30, 2)?.id, 4n);
+  assert.equal(selectRoundForDuration(rounds, 60, 2), null);
+  assert.equal(selectRoundForDuration(rounds, 60, null), null);
+  assert.equal(selectRoundForDuration([mkRound(5n, 30, RoundPhase.Final, 1, 0n)], 30, 1), null);
+  assert.equal(selectRoundForDuration([mkRound(6n, 30, RoundPhase.Final, 1, 5_000_000n)], 30, 1)?.id, 6n);
+  assert.equal(selectRoundForDuration([], 30, 1), null);
+
+  assert.equal(assetHasOpenRound(rounds, 1), true);
+  assert.equal(assetHasOpenRound(rounds, 2), true);
+  assert.equal(assetHasOpenRound(rounds, 3), false);
+  assert.equal(assetHasOpenRound([mkRound(7n, 60, RoundPhase.Final, 3)], 3), false);
 });
 
 test('filterActiveActivityRows keeps only live/upcoming non-zero bets and hides already-run rounds', () => {
@@ -409,7 +418,7 @@ test('mapContractError maps all custom contract errors to exact plain-language c
   );
   assert.equal(
     mapContractError(new Error('AssetDisabled')),
-    'NVDAc rounds are paused right now.',
+    'Rounds for this market are paused right now.',
   );
   assert.equal(
     mapContractError(new Error('InvalidDuration')),

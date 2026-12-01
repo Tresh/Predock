@@ -3,7 +3,6 @@ import { useWriteContract } from 'wagmi';
 import { ERC20_ABI, PREDICTION_MARKET_ABI } from '../lib/abi';
 import {
   BASE_SEPOLIA_CHAIN_ID,
-  NVDAC_ASSET_ID,
   PREDICTION_MARKET_ADDRESS,
   RoundPhase,
   TEST_USDC_ADDRESS,
@@ -103,8 +102,6 @@ export function usePredictionMarket(userAddress?: `0x${string}`) {
             openPrice: bigint;
             closePrice: bigint;
           };
-
-          if (Number(r.assetId) !== NVDAC_ASSET_ID) continue;
 
           const phaseVal =
             phaseRes?.status === 'success' ? Number(phaseRes.result) : RoundPhase.Final;

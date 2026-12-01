@@ -28,6 +28,7 @@ import {
 import { playTapSound } from '../lib/soundEffects';
 
 interface ChatFeedProps {
+  assetTicker?: string;
   rows: ActivityRow[];
   activeRound: RoundData | null;
   activePosition: PositionData | undefined;
@@ -39,6 +40,7 @@ interface ChatFeedProps {
 }
 
 export function ChatFeed({
+  assetTicker,
   rows,
   activeRound,
   activePosition,
@@ -280,9 +282,9 @@ export function ChatFeed({
               </h2>
               <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
                 {displayRows.length > 0
-                  ? `${displayRows.length} ${displayRows.length === 1 ? 'pick' : 'picks'} in this round`
+                  ? `${displayRows.length} ${displayRows.length === 1 ? 'pick' : 'picks'} in this ${assetTicker ? `${assetTicker} ` : ''}round`
                   : activeRound
-                    ? 'Everyone in this round'
+                    ? `Everyone in this ${assetTicker ? `${assetTicker} ` : ''}round`
                     : 'Waiting for next round'}
               </p>
             </div>

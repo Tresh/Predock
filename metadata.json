@@ -1,6 +1,6 @@
 {
   "name": "PREDOCK",
-  "description": "Predict NVDAc UP or DOWN in fast 30s and 60s rounds on Base Sepolia. Trade 24/7 tokenized stock rounds with test USDC and instant claims.",
+  "description": "Predict UP or DOWN in fast 60s rounds on Base Sepolia. Trade 24/7 tokenized stock rounds with test USDC and instant claims.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

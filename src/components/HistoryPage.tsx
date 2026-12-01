@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { ArrowDown, ArrowUp, Loader2, RefreshCw } from 'lucide-react';
+import { findAssetById, type MarketAsset } from '../lib/assets';
 import {
   RoundPhase,
   RoundStatus,
@@ -20,6 +21,7 @@ import {
 import { playTapSound } from '../lib/soundEffects';
 
 interface HistoryPageProps {
+  assets: ReadonlyArray<MarketAsset>;
   rounds: RoundData[];
   positions: Record<string, PositionData>;
   loading: boolean;
@@ -28,6 +30,7 @@ interface HistoryPageProps {
 }
 
 export function HistoryPage({
+  assets,
   rounds,
   positions,
   loading,
@@ -62,7 +65,7 @@ export function HistoryPage({
             My Bet History
           </h1>
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            Your positions across the most recent 50 NVDAc rounds
+            Your positions across all markets in the most recent 50 rounds
           </p>
         </div>
 
@@ -200,13 +203,23 @@ export function HistoryPage({
                   ? 'Settling'
                   : 'Locked');
 
+            const rowAsset = findAssetById(assets, round.assetId);
+            const rowTicker = rowAsset?.ticker ?? `#${round.assetId}`;
+
             return (
               <div
                 key={round.id.toString()}
+                data-testid="history-row"
                 className="rounded-2xl bg-white dark:bg-[#111822] border border-slate-200 dark:border-slate-800 p-3.5 flex flex-col gap-2.5 shadow-2xs"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-1.5 text-xs">
+                  <div className="flex items-center gap-1.5 text-xs flex-wrap">
+                    <span
+                      data-testid="history-row-ticker"
+                      className="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 font-display font-extrabold text-[11px] text-slate-900 dark:text-white"
+                    >
+                      {rowTicker}
+                    </span>
                     <span className="font-mono font-bold text-slate-900 dark:text-white">
                       Round #{round.id.toString()}
                     </span>

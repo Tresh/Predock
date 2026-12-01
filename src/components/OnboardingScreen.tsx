@@ -10,11 +10,13 @@ import {
   Sun,
   Wallet,
 } from 'lucide-react';
+import type { MarketAsset } from '../lib/assets';
 import { playTapSound } from '../lib/soundEffects';
 import type { ThemeMode } from '../lib/theme';
 import { PredockLogo } from './Logo';
 
 interface OnboardingScreenProps {
+  primaryAsset?: MarketAsset | null;
   authenticated: boolean;
   isPrivyConfigured: boolean;
   privyError: string | null;
@@ -30,6 +32,7 @@ interface OnboardingScreenProps {
 const TOTAL_STEPS = 3;
 
 export function OnboardingScreen({
+  primaryAsset = null,
   authenticated,
   isPrivyConfigured,
   privyError,
@@ -42,6 +45,7 @@ export function OnboardingScreen({
   onConnectExternalWallet,
 }: OnboardingScreenProps) {
   const [step, setStep] = useState(0);
+  const tickerLabel = primaryAsset?.ticker ?? 'Stock';
 
   return (
     <div className="h-[100dvh] w-full overflow-hidden bg-[#F4F6F8] dark:bg-[#0B1117] text-slate-900 dark:text-slate-100 flex flex-col justify-between px-4 py-4 sm:py-6 select-none">
@@ -108,7 +112,7 @@ export function OnboardingScreen({
               >
                 <div className="flex items-center justify-between text-xs">
                   <span className="font-mono font-bold text-slate-800 dark:text-slate-200">
-                    NVDAc · 30s round
+                    {tickerLabel} · 60s round
                   </span>
                   <span className="font-display font-black text-lg text-slate-900 dark:text-white tabular-nums">
                     00:24
@@ -144,7 +148,7 @@ export function OnboardingScreen({
                   className="font-display font-black text-2xl sm:text-3xl tracking-tight text-slate-900 dark:text-white leading-[1.12]"
                   style={{ textWrap: 'balance' }}
                 >
-                  Predict NVDAc UP or DOWN in 30 seconds.
+                  Predict {tickerLabel} UP or DOWN in 60 seconds.
                 </h1>
                 <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
                   Tokenized stocks trade 24/7 on Base. Pick a 30s or 60s round, stake $1 to $100 test USDC, and lock your call before the timer ends.
@@ -161,7 +165,7 @@ export function OnboardingScreen({
               >
                 <div className="flex items-center justify-between text-xs">
                   <span className="font-mono text-slate-500 dark:text-slate-400">
-                    Aerodrome NVDAc/USDC pool
+                    Aerodrome {primaryAsset ? `${primaryAsset.ticker}/USDC` : 'Market'} pool
                   </span>
                   <span className="font-mono font-bold text-emerald-700 dark:text-emerald-400">
                     Settled
@@ -197,7 +201,7 @@ export function OnboardingScreen({
                   Winners share the pot.
                 </h1>
                 <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
-                  When the round ends, signed time-weighted prices from the NVDAc pool on Base decide the winning side. Claim payouts straight to your wallet.
+                  When the round ends, signed time-weighted prices from the Base pool decide the winning side. Claim payouts straight to your wallet.
                 </p>
               </div>
             </>

@@ -201,6 +201,7 @@ test('selectRoundForDuration picks active round for selected asset and assetHasO
   assert.equal(assetHasOpenRound(rounds, 2), true);
   assert.equal(assetHasOpenRound(rounds, 3), false);
   assert.equal(assetHasOpenRound([mkRound(7n, 60, RoundPhase.Final, 3)], 3), false);
+  assert.equal(assetHasOpenRound([mkRound(8n, 60, RoundPhase.AwaitingSettlement, 3)], 3), false);
 });
 
 test('filterActiveActivityRows keeps only live/upcoming non-zero bets and hides already-run rounds', () => {

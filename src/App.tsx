@@ -31,6 +31,7 @@ import {
   shouldShowInitialOnboarding,
 } from './lib/onboarding';
 import {
+  assetHasOpenRound,
   formatUsdc,
   mapContractError,
   selectRoundForDuration,
@@ -127,6 +128,23 @@ function PredockGame({ theme, onToggleTheme }: PredockGameProps) {
   const [selectedAssetId, setSelectedAssetId] = useState<number | null>(
     () => configuredAssets[0]?.id ?? null,
   );
+  const pinnedNonLiveIdRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    if (configuredAssets.length === 0 || rounds.length === 0) return;
+    const firstLive = configuredAssets.find((a) => assetHasOpenRound(rounds, a.id));
+    if (!firstLive) return;
+
+    setSelectedAssetId((current) => {
+      if (current !== null && assetHasOpenRound(rounds, current)) {
+        return current;
+      }
+      if (current !== null && pinnedNonLiveIdRef.current === current) {
+        return current;
+      }
+      return firstLive.id;
+    });
+  }, [configuredAssets, rounds]);
 
   const selectedAsset = useMemo(
     () => findAssetById(configuredAssets, selectedAssetId) ?? configuredAssets[0] ?? null,
@@ -637,6 +655,9 @@ function PredockGame({ theme, onToggleTheme }: PredockGameProps) {
               pricesByAssetId={pricesByAssetId}
               rounds={rounds}
               onSelectAsset={(assetId) => {
+                pinnedNonLiveIdRef.current = assetHasOpenRound(rounds, assetId)
+                  ? null
+                  : assetId;
                 setSelectedAssetId(assetId);
                 if (activeTab !== 'play') {
                   setActiveTab('play');
@@ -645,7 +666,7 @@ function PredockGame({ theme, onToggleTheme }: PredockGameProps) {
             />
           )}
 
-          <div className="flex-1 min-h-0 w-full max-w-[1440px] mx-auto flex flex-col lg:grid lg:grid-cols-[240px_minmax(0,1fr)_340px] xl:grid-cols-[260px_minmax(0,1fr)_380px] lg:gap-4 lg:p-4 overflow-hidden">
+          <div className="flex-1 min-h-0 w-full max-w-[1440px] mx-auto flex flex-col lg:grid lg:grid-cols-[220px_minmax(0,1fr)_300px] xl:grid-cols-[250px_minmax(0,1fr)_360px] lg:gap-4 lg:p-4 overflow-hidden">
             {/* Left Column (Desktop): Persistent Navigation & Market Snapshot */}
             <DesktopSidebar
               selectedAsset={selectedAsset}
@@ -673,7 +694,7 @@ function PredockGame({ theme, onToggleTheme }: PredockGameProps) {
               {activeTab === 'play' && (
                 <main
                   data-testid="play-arena"
-                  className="flex-1 min-h-0 h-full w-full flex flex-col lg:gap-3 overflow-y-auto overscroll-contain chat-scroll lg:overflow-hidden"
+                  className="flex-1 min-h-0 h-full w-full flex flex-col lg:gap-3 overflow-y-auto overscroll-contain chat-scroll"
                 >
                   <PoolPriceChart
                     assetTicker={selectedAsset?.ticker ?? ''}

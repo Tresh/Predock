@@ -210,7 +210,7 @@ export function PoolPriceChart({
     <section
       aria-label={`${displayTicker} 60-second live line chart`}
       data-testid="pool-price-chart"
-      className="flex-1 min-h-0 w-full bg-white dark:bg-[#111822] border-b lg:border lg:rounded-2xl border-slate-200 dark:border-slate-800 px-3 lg:px-4 pt-2 pb-2 lg:py-3 flex flex-col gap-1.5"
+      className="flex-1 min-h-[140px] sm:min-h-[156px] lg:min-h-[160px] w-full overflow-hidden bg-white dark:bg-[#111822] border-b lg:border lg:rounded-2xl border-slate-200 dark:border-slate-800 px-3 lg:px-4 pt-2 pb-2 lg:py-3 flex flex-col gap-1.5"
     >
       {/* Top Row: Ticker + 1s/60s Live Indicator + Latest Price + 60s Move */}
       <div className="flex items-center justify-between gap-2">
@@ -287,7 +287,7 @@ export function PoolPriceChart({
       </div>
 
       {/* Branded 1s Moving Line Plot Area */}
-      <div className="relative flex-1 min-h-[120px] sm:min-h-[156px] lg:min-h-[240px] w-full rounded-xl bg-gradient-to-b from-slate-50 to-slate-100/70 dark:from-[#0B1117] dark:to-[#0E1621] border border-slate-200/90 dark:border-slate-800 overflow-hidden flex flex-col shadow-inner">
+      <div className="relative flex-1 min-h-0 w-full rounded-xl bg-gradient-to-b from-slate-50 to-slate-100/70 dark:from-[#0B1117] dark:to-[#0E1621] border border-slate-200/90 dark:border-slate-800 overflow-hidden flex flex-col shadow-inner">
         {loading && activePoints.length === 0 ? (
           <div
             data-testid="chart-loading"
@@ -307,13 +307,13 @@ export function PoolPriceChart({
           </div>
         ) : (
           <>
-            <div className="relative flex-1 min-h-0 w-full">
+            <div className="relative flex-1 min-h-0 w-full overflow-hidden">
               <svg
                 viewBox={`0 0 ${CHART_VIEW_W} ${CHART_VIEW_H}`}
                 preserveAspectRatio="none"
                 onPointerMove={handlePointerMove}
                 onPointerLeave={() => setHoverIdx(null)}
-                className="w-full h-full block touch-none select-none"
+                className="absolute inset-0 w-full h-full block touch-none select-none"
                 role="img"
                 aria-label={`${displayTicker} 1-second live line chart currently ${formatUsdPrice(currentSpotPrice)}`}
               >

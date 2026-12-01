@@ -431,7 +431,7 @@ export function RoundPanel({
               onResetTxFeedback();
               setSelectedSide(Side.Up);
             }}
-            className={`min-h-[76px] sm:min-h-[84px] rounded-2xl px-2.5 py-2 flex flex-col items-center justify-center gap-1 border-2 transition-all duration-150 ${
+            className={`min-h-[68px] sm:min-h-[82px] rounded-2xl px-2.5 py-2 flex flex-col items-center justify-center gap-1 border-2 transition-all duration-150 ${
               upDisabled
                 ? 'opacity-55 cursor-not-allowed bg-emerald-50 border-emerald-200 text-emerald-800 dark:bg-emerald-950/40 dark:border-emerald-800/60 dark:text-emerald-300'
                 : selectedSide === Side.Up
@@ -471,7 +471,7 @@ export function RoundPanel({
               onResetTxFeedback();
               setSelectedSide(Side.Down);
             }}
-            className={`min-h-[76px] sm:min-h-[84px] rounded-2xl px-2.5 py-2 flex flex-col items-center justify-center gap-1 border-2 transition-all duration-150 ${
+            className={`min-h-[68px] sm:min-h-[82px] rounded-2xl px-2.5 py-2 flex flex-col items-center justify-center gap-1 border-2 transition-all duration-150 ${
               downDisabled
                 ? 'opacity-55 cursor-not-allowed bg-rose-50 border-rose-200 text-rose-800 dark:bg-rose-950/40 dark:border-rose-800/60 dark:text-rose-300'
                 : selectedSide === Side.Down
@@ -546,7 +546,7 @@ export function RoundPanel({
                       onResetTxFeedback();
                       setStakeInput(String(preset));
                     }}
-                    className={`h-9 min-w-[42px] px-2 rounded-xl font-mono text-xs font-bold border transition-colors cursor-pointer ${
+                    className={`h-9 min-w-[36px] sm:min-w-[42px] px-1.5 sm:px-2 rounded-xl font-mono text-xs font-bold border transition-colors cursor-pointer ${
                       isSelected
                         ? 'bg-slate-900 text-white border-slate-900 dark:bg-white dark:text-slate-950 dark:border-white'
                         : 'bg-slate-100 hover:bg-slate-200 text-slate-800 border-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-200 dark:border-slate-700'

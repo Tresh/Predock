@@ -207,7 +207,7 @@ export function assetHasOpenRound(
     (r) =>
       r.assetId === assetId &&
       r.status === RoundStatus.Open &&
-      r.phase !== RoundPhase.Final,
+      (r.phase === RoundPhase.Betting || r.phase === RoundPhase.Locked),
   );
 }
 

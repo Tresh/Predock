@@ -50,7 +50,7 @@ export function usePredictionMarket(userAddress?: `0x${string}`) {
       })) as bigint;
 
       const latestId = nextId > 1n ? nextId - 1n : 0n;
-      const startId = latestId > 50n ? latestId - 49n : 1n;
+      const startId = latestId > 200n ? latestId - 199n : 1n;
 
       let loadedRounds: RoundData[] = [];
 

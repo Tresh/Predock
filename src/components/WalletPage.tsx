@@ -27,9 +27,10 @@ import {
 } from '../lib/constants';
 import {
   describeOutcome,
-  formatContractPrice,
   formatRelativeShortTime,
+  formatRoundPriceCell,
   formatUsdc,
+  getSettlementDetailNote,
   isPositionClaimable,
   sideLabel,
 } from '../lib/predictionMath';
@@ -293,7 +294,7 @@ export function WalletPage({
 
             {claimableRounds.length === 0 ? (
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                No unclaimed payouts in the most recent 30 rounds.
+                No unclaimed payouts in the most recent 200 rounds.
               </p>
             ) : (
               <div className="flex flex-col gap-2">
@@ -420,7 +421,9 @@ export function WalletPage({
                           </div>
                           <div className="font-mono text-[11px] text-slate-500 dark:text-slate-400">
                             {round.status === RoundStatus.Settled
-                              ? `Start ${formatContractPrice(round.openPrice)} → End ${formatContractPrice(round.closePrice)} · ${describeOutcome(round.outcome)}`
+                              ? round.openPrice > 0n || round.closePrice > 0n
+                                ? `Start ${formatRoundPriceCell(round.openPrice, round)} → End ${formatRoundPriceCell(round.closePrice, round)} · ${describeOutcome(round.outcome)}`
+                                : getSettlementDetailNote(round)
                               : 'Price pending until settlement'}
                           </div>
                         </div>

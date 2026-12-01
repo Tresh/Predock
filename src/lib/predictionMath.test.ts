@@ -110,11 +110,47 @@ test('isPositionClaimable strictly matches contract claim conditions', () => {
   );
 });
 
-test('formatContractPrice formats 8-decimal and 18-decimal prices accurately', () => {
+test('formatContractPrice formats 8-decimal and 18-decimal prices accurately', async () => {
+  const { formatRoundPriceCell, getSettlementDetailNote } = await import('./predictionMath');
   assert.equal(formatContractPrice(0n), '--');
   assert.equal(formatContractPrice(138_45000000n), '$138.45');
   assert.equal(formatContractPrice(140_05000000n), '$140.05');
   assert.equal(formatContractPrice(138_450000000000000000n), '$138.45');
+
+  assert.equal(
+    formatRoundPriceCell(0n, { status: RoundStatus.Open, outcome: RoundOutcome.None }),
+    'Pending',
+  );
+  assert.equal(
+    formatRoundPriceCell(0n, { status: RoundStatus.Settled, outcome: RoundOutcome.Refund }),
+    'No price',
+  );
+  assert.equal(
+    formatRoundPriceCell(150_25000000n, { status: RoundStatus.Settled, outcome: RoundOutcome.Refund }),
+    '$150.25',
+  );
+  assert.equal(
+    getSettlementDetailNote({
+      status: RoundStatus.Settled,
+      outcome: RoundOutcome.Refund,
+      upPool: 1_000_000n,
+      downPool: 0n,
+      openPrice: 0n,
+      closePrice: 0n,
+    }),
+    'Refunded: one-sided round (prices skipped)',
+  );
+  assert.equal(
+    getSettlementDetailNote({
+      status: RoundStatus.Settled,
+      outcome: RoundOutcome.Refund,
+      upPool: 1_000_000n,
+      downPool: 1_000_000n,
+      openPrice: 0n,
+      closePrice: 0n,
+    }),
+    'Refunded: settled without prices',
+  );
 });
 
 test('getTopBarStatus and countdown reflect betting, locked, awaiting, and final phases', () => {

@@ -2,7 +2,7 @@ import { BellOff, PartyPopper, RotateCcw, TrendingDown, Trophy, X } from 'lucide
 import type { PositionData, RoundData } from '../lib/constants';
 import {
   describeOutcome,
-  formatContractPrice,
+  formatRoundPriceCell,
   formatUsdc,
   sideLabel,
 } from '../lib/predictionMath';
@@ -133,14 +133,14 @@ export function WinCelebrationModal({
           <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-slate-200/80 dark:border-slate-800">
             <span className="text-slate-500 dark:text-slate-400">Entry price</span>
             <span className="font-mono font-bold text-slate-900 dark:text-white tabular-nums">
-              {formatContractPrice(round.openPrice)}
+              {formatRoundPriceCell(round.openPrice, round)}
             </span>
           </div>
 
           <div className="flex items-center justify-between gap-2">
             <span className="text-slate-500 dark:text-slate-400">Exit price</span>
             <span className="font-mono font-bold text-slate-900 dark:text-white tabular-nums">
-              {formatContractPrice(round.closePrice)}
+              {formatRoundPriceCell(round.closePrice, round)}
             </span>
           </div>
         </div>

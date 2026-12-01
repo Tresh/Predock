@@ -64,6 +64,34 @@ export function formatContractPrice(rawPrice: bigint): string {
   return `$${whole.toLocaleString('en-US')}.${cents.toString().padStart(2, '0')}`;
 }
 
+export function formatRoundPriceCell(
+  rawPrice: bigint,
+  round: Pick<RoundData, 'status' | 'outcome'>,
+): string {
+  if (round.status !== RoundStatus.Settled) return 'Pending';
+  if (rawPrice > 0n) return formatContractPrice(rawPrice);
+  if (round.outcome === RoundOutcome.Refund) return 'No price';
+  return '--';
+}
+
+export function getSettlementDetailNote(
+  round: Pick<RoundData, 'status' | 'outcome' | 'upPool' | 'downPool' | 'openPrice' | 'closePrice'>,
+): string {
+  if (round.status !== RoundStatus.Settled) {
+    return 'Price pending until settlement';
+  }
+  if (round.outcome === RoundOutcome.Refund) {
+    if (round.upPool === 0n || round.downPool === 0n) {
+      return 'Refunded: one-sided round (prices skipped)';
+    }
+    if (round.openPrice === 0n || round.closePrice === 0n) {
+      return 'Refunded: settled without prices';
+    }
+    return 'Refunded: tied open and close price';
+  }
+  return 'Settled on-chain';
+}
+
 export function validateStake(
   stake: bigint | null,
   existingUserAmount: bigint = 0n,

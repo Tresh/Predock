@@ -9,8 +9,9 @@ import {
 } from '../lib/constants';
 import {
   describeOutcome,
-  formatContractPrice,
+  formatRoundPriceCell,
   formatUsdc,
+  getSettlementDetailNote,
   isPositionClaimable,
   shortenAddress,
   sideLabel,
@@ -156,11 +157,11 @@ export function ProfilePage({
 
         {!authenticated ? (
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            Connect your wallet to see your positions across the last 50 rounds.
+            Connect your wallet to see your positions across the last 200 rounds.
           </p>
         ) : playedEntries.length === 0 ? (
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            No positions found in the last 30 rounds.
+            No positions found in the last 200 rounds.
           </p>
         ) : (
           <div className="flex flex-col gap-2">
@@ -200,7 +201,9 @@ export function ProfilePage({
                     </div>
                     <div className="font-mono text-[11px] text-slate-500 dark:text-slate-400 truncate">
                       {round.status === RoundStatus.Settled
-                        ? `Start ${formatContractPrice(round.openPrice)} → End ${formatContractPrice(round.closePrice)} · ${describeOutcome(round.outcome)}`
+                        ? round.openPrice > 0n || round.closePrice > 0n
+                          ? `Start ${formatRoundPriceCell(round.openPrice, round)} → End ${formatRoundPriceCell(round.closePrice, round)} · ${describeOutcome(round.outcome)}`
+                          : getSettlementDetailNote(round)
                         : 'Price pending until settlement'}
                     </div>
                   </div>

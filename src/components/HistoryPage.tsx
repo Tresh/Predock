@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { ArrowDown, ArrowUp, Loader2, RefreshCw } from 'lucide-react';
 import { findAssetById, type MarketAsset } from '../lib/assets';
 import {
+  RoundOutcome,
   RoundPhase,
   RoundStatus,
   Side,
@@ -11,9 +12,10 @@ import {
 import {
   calculateHistorySummary,
   filterMyBetRounds,
-  formatContractPrice,
+  formatRoundPriceCell,
   formatSignedUsdc,
   formatUsdc,
+  getSettlementDetailNote,
   getUserRoundResultLabel,
   isPositionClaimable,
   sideLabel,
@@ -65,7 +67,7 @@ export function HistoryPage({
             My Bet History
           </h1>
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            Your positions across all markets in the most recent 50 rounds
+            Your positions across all markets in the most recent 200 rounds
           </p>
         </div>
 
@@ -181,7 +183,7 @@ export function HistoryPage({
           <p className="text-sm font-semibold text-slate-700 dark:text-slate-200">
             {myBetRounds.length === 0
               ? 'No bets yet. Place your first bet on the Markets screen.'
-              : 'No bets for this round length in the last 50 rounds.'}
+              : 'No bets for this round length in the last 200 rounds.'}
           </p>
         </div>
       ) : (
@@ -273,7 +275,7 @@ export function HistoryPage({
                       Open price
                     </div>
                     <div className="font-mono font-bold text-slate-900 dark:text-white tabular-nums mt-0.5 truncate">
-                      {isSettled ? formatContractPrice(round.openPrice) : 'Pending'}
+                      {formatRoundPriceCell(round.openPrice, round)}
                     </div>
                   </div>
 
@@ -282,18 +284,14 @@ export function HistoryPage({
                       Close price
                     </div>
                     <div className="font-mono font-bold text-slate-900 dark:text-white tabular-nums mt-0.5 truncate">
-                      {isSettled ? formatContractPrice(round.closePrice) : 'Pending'}
+                      {formatRoundPriceCell(round.closePrice, round)}
                     </div>
                   </div>
                 </div>
 
-                {(claimable || pos.claimed || !isSettled) && (
+                {(claimable || pos.claimed || !isSettled || round.outcome === RoundOutcome.Refund) && (
                   <div className="flex items-center justify-between gap-2 text-[11px] font-mono text-slate-500 dark:text-slate-400 pt-1 border-t border-slate-100 dark:border-slate-800">
-                    <span>
-                      {isSettled
-                        ? 'Settled on-chain'
-                        : 'Price pending until settlement'}
-                    </span>
+                    <span>{getSettlementDetailNote(round)}</span>
 
                     {claimable ? (
                       <button

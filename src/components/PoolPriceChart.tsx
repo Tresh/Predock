@@ -274,7 +274,7 @@ export function PoolPriceChart({
           </div>
         ) : (
           <span className="font-mono text-xs text-slate-400 dark:text-slate-500">
-            —
+            --
           </span>
         )}
       </div>

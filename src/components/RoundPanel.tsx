@@ -255,7 +255,7 @@ export function RoundPanel({
     actionDisabled = isBusy;
     actionTone = 'claim';
   } else if (!round || !isBettingOpen) {
-    actionLabel = 'Round locked — wait for next';
+    actionLabel = 'Round locked. Wait for next';
     actionDisabled = true;
   } else if (needsApproval) {
     actionLabel = `Approve & pick ${selectedSide === Side.Up ? 'UP' : 'DOWN'}`;
@@ -418,7 +418,7 @@ export function RoundPanel({
           )}
         </div>
 
-        {/* BIG UP & DOWN BUTTONS — pool & potential win INSIDE the buttons */}
+        {/* BIG UP & DOWN BUTTONS: pool & potential win INSIDE the buttons */}
         <div data-tour="directions" className="grid grid-cols-2 gap-2.5 shrink-0">
           <button
             type="button"
@@ -455,7 +455,7 @@ export function RoundPanel({
               </span>
               <span aria-hidden="true" className="opacity-55">·</span>
               <span data-testid="up-payout-amount" className="font-extrabold">
-                {upPayoutDisplay !== null ? `Win ~$${formatUsdc(upPayoutDisplay)}` : '—'}
+                {upPayoutDisplay !== null ? `Win ~$${formatUsdc(upPayoutDisplay)}` : '--'}
               </span>
             </div>
           </button>
@@ -495,7 +495,7 @@ export function RoundPanel({
               </span>
               <span aria-hidden="true" className="opacity-55">·</span>
               <span data-testid="down-payout-amount" className="font-extrabold">
-                {downPayoutDisplay !== null ? `Win ~$${formatUsdc(downPayoutDisplay)}` : '—'}
+                {downPayoutDisplay !== null ? `Win ~$${formatUsdc(downPayoutDisplay)}` : '--'}
               </span>
             </div>
           </button>
@@ -650,7 +650,7 @@ export function RoundPanel({
               <div className="flex items-center justify-between px-3 py-2">
                 <span className="text-slate-500 dark:text-slate-400">Play Limits</span>
                 <span className="font-mono font-bold text-slate-900 dark:text-white">
-                  $1 – $100
+                  $1 - $100
                 </span>
               </div>
               {round && round.status === RoundStatus.Settled && (

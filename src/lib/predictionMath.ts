@@ -54,7 +54,7 @@ export function formatSignedUsdc(amount: bigint, maxDecimals = 2): string {
 }
 
 export function formatContractPrice(rawPrice: bigint): string {
-  if (rawPrice <= 0n) return '—';
+  if (rawPrice <= 0n) return '--';
 
   // Tokenized stock / USD feeds are 8 decimals; guard for 18-decimal adapters as well
   const decimals = rawPrice >= 10n ** 15n ? 18 : 8;

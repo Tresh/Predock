@@ -33,7 +33,7 @@ export function ToastBanner({
         : 'bg-slate-900/95 text-white border-slate-700 dark:bg-slate-900 dark:border-slate-700';
 
   const message = showNetwork
-    ? 'Wrong network — switch to Base Sepolia'
+    ? 'Wrong network. Switch to Base Sepolia'
     : showTx
       ? txFeedback.message
       : loadError;

@@ -111,7 +111,7 @@ test('isPositionClaimable strictly matches contract claim conditions', () => {
 });
 
 test('formatContractPrice formats 8-decimal and 18-decimal prices accurately', () => {
-  assert.equal(formatContractPrice(0n), '—');
+  assert.equal(formatContractPrice(0n), '--');
   assert.equal(formatContractPrice(138_45000000n), '$138.45');
   assert.equal(formatContractPrice(140_05000000n), '$140.05');
   assert.equal(formatContractPrice(138_450000000000000000n), '$138.45');

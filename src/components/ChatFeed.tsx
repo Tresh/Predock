@@ -9,18 +9,18 @@ import {
 } from 'lucide-react';
 import {
   BASESCAN_TX_BASE_URL,
-  RoundOutcome,
-  RoundStatus,
   Side,
   type ActivityRow,
   type PositionData,
   type RoundData,
 } from '../lib/constants';
-import { buildLiveFeedAccordionSummary } from '../lib/liveFeedSummary';
-import { formatUsdPrice, type ChartEntryMarker } from '../lib/poolChart';
+import {
+  buildLiveFeedAccordionSummary,
+  getCurrentSessionActivityRows,
+} from '../lib/liveFeedSummary';
+import type { ChartEntryMarker } from '../lib/poolChart';
 import {
   computePoolSplit,
-  describeOutcome,
   formatRelativeShortTime,
   formatUsdc,
   shortenAddress,
@@ -33,7 +33,6 @@ interface ChatFeedProps {
   activePosition: PositionData | undefined;
   entryMarker: ChartEntryMarker | null;
   userAddress?: string;
-  recentVolumeRounds: RoundData[];
   loading: boolean;
   error: string | null;
   showMobileAccordion?: boolean;
@@ -45,7 +44,6 @@ export function ChatFeed({
   activePosition,
   entryMarker,
   userAddress,
-  recentVolumeRounds,
   loading,
   error,
   showMobileAccordion = true,
@@ -64,21 +62,10 @@ export function ChatFeed({
     }
   }, [showMobileAccordion, mobileOpen]);
 
-  const activeRoundIdNum = activeRound ? Number(activeRound.id) : null;
-
-  const orderedRows = useMemo(() => {
-    return [...rows]
-      .filter((r) => Number(r.amount) > 0)
-      .sort((a, b) => {
-        const aLive = activeRoundIdNum !== null && Number(a.round_id) === activeRoundIdNum ? 1 : 0;
-        const bLive = activeRoundIdNum !== null && Number(b.round_id) === activeRoundIdNum ? 1 : 0;
-        if (aLive !== bLive) return bLive - aLive;
-        const ta = Date.parse(a.created_at) || 0;
-        const tb = Date.parse(b.created_at) || 0;
-        return tb - ta;
-      })
-      .slice(0, 20);
-  }, [rows, activeRoundIdNum]);
+  const sessionRows = useMemo(
+    () => getCurrentSessionActivityRows(rows, activeRound),
+    [rows, activeRound],
+  );
 
   const summary = useMemo(
     () =>
@@ -87,79 +74,60 @@ export function ChatFeed({
         activeRound,
         activePosition,
         entryMarker,
-        recentVolumeRounds,
       }),
-    [rows, activeRound, activePosition, entryMarker, recentVolumeRounds],
+    [rows, activeRound, activePosition, entryMarker],
   );
 
-  const userStakeText = entryMarker
-    ? `$${entryMarker.stakeUsdc}`
-    : activePosition && activePosition.amount > 0n
-      ? `$${formatUsdc(activePosition.amount)}`
-      : null;
+  // Merge the current user's local/on-chain pick for this round only if not already in sessionRows
+  const displayRows = useMemo(() => {
+    if (!activeRound) return [];
+    const normalizedUser = userAddress?.toLowerCase();
+    const userAlreadyListed = Boolean(
+      normalizedUser &&
+        sessionRows.some((r) => r.wallet.toLowerCase() === normalizedUser),
+    );
 
-  const userSide = entryMarker
-    ? entryMarker.side
-    : activePosition && activePosition.amount > 0n
-      ? activePosition.side
-      : Side.None;
-  const userIsUp = userSide === Side.Up;
+    if (userAlreadyListed) return sessionRows;
+
+    const localSide = entryMarker
+      ? entryMarker.side
+      : activePosition && activePosition.amount > 0n
+        ? activePosition.side
+        : Side.None;
+    const localAmount = entryMarker
+      ? entryMarker.stakeUsdc
+      : activePosition && activePosition.amount > 0n
+        ? Number(formatUsdc(activePosition.amount))
+        : 0;
+
+    if (
+      (localSide === Side.Up || localSide === Side.Down) &&
+      localAmount > 0
+    ) {
+      const syntheticRow: ActivityRow = {
+        id: `local-${activeRound.id.toString()}`,
+        wallet: userAddress ?? 'You',
+        round_id: Number(activeRound.id),
+        side: localSide === Side.Up ? 'UP' : 'DOWN',
+        amount: localAmount,
+        tx_hash: '',
+        created_at: entryMarker
+          ? new Date(entryMarker.entryTimestampSec * 1000).toISOString()
+          : new Date().toISOString(),
+      };
+      return [syntheticRow, ...sessionRows];
+    }
+
+    return sessionRows;
+  }, [activeRound, sessionRows, userAddress, entryMarker, activePosition]);
 
   const toggleMobileAccordion = () => {
     playTapSound();
     setMobileOpen((prev) => !prev);
   };
 
-  const renderPinnedUserCard = () => {
-    if (!summary.hasActiveUserBet || !userStakeText || (userSide !== Side.Up && userSide !== Side.Down)) {
-      return null;
-    }
-    return (
-      <div
-        data-testid="my-active-bet-card"
-        className={`shrink-0 rounded-xl border-2 px-3 py-2 flex items-center justify-between gap-2 ${
-          userIsUp
-            ? 'bg-emerald-50/90 dark:bg-emerald-950/40 border-emerald-400/80 dark:border-emerald-600/60'
-            : 'bg-rose-50/90 dark:bg-rose-950/40 border-rose-400/80 dark:border-rose-600/60'
-        }`}
-      >
-        <div className="flex items-center gap-2 min-w-0 flex-wrap">
-          <span className="px-1.5 py-0.5 rounded bg-slate-900 text-white dark:bg-white dark:text-slate-950 font-mono font-extrabold text-[10px]">
-            YOU
-          </span>
-          <span
-            className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded font-display font-extrabold text-[11px] text-white ${
-              userIsUp ? 'bg-emerald-600' : 'bg-rose-600'
-            }`}
-          >
-            {userIsUp ? (
-              <ArrowUpRight className="w-3 h-3" />
-            ) : (
-              <ArrowDownRight className="w-3 h-3" />
-            )}
-            {userIsUp ? 'UP' : 'DOWN'}
-          </span>
-          <span className="font-mono font-bold text-xs text-slate-900 dark:text-white tabular-nums">
-            {userStakeText}
-          </span>
-          {entryMarker && (
-            <span className="font-mono text-[10px] text-slate-600 dark:text-slate-300">
-              @ {formatUsdPrice(entryMarker.entryPrice)}
-            </span>
-          )}
-        </div>
-
-        {entryMarker && entryMarker.estimatedPayoutUsdc > 0 && (
-          <span className="font-mono text-[11px] font-extrabold text-emerald-700 dark:text-emerald-300 tabular-nums shrink-0">
-            Win ~${entryMarker.estimatedPayoutUsdc.toFixed(2)}
-          </span>
-        )}
-      </div>
-    );
-  };
-
   const renderFeedRows = () => {
-    if (loading && orderedRows.length === 0 && recentVolumeRounds.length === 0) {
+    if (loading && displayRows.length === 0) {
       return (
         <div className="py-8 flex items-center justify-center gap-2 text-slate-500 dark:text-slate-400 text-xs">
           <Loader2 className="w-4 h-4 animate-spin text-emerald-600 dark:text-emerald-400" />
@@ -168,7 +136,7 @@ export function ChatFeed({
       );
     }
 
-    if (error && orderedRows.length === 0 && recentVolumeRounds.length === 0) {
+    if (error && displayRows.length === 0) {
       return (
         <div className="py-6 text-center text-xs text-rose-600 dark:text-rose-400 px-4">
           {error}
@@ -176,20 +144,23 @@ export function ChatFeed({
       );
     }
 
-    if (orderedRows.length > 0) {
-      return orderedRows.map((row) => {
+    if (displayRows.length > 0) {
+      return displayRows.map((row) => {
         const isUp = row.side === 'UP';
-        const isMe = Boolean(
-          userAddress && row.wallet.toLowerCase() === userAddress.toLowerCase(),
-        );
-        const isLiveRound =
-          activeRoundIdNum !== null && Number(row.round_id) === activeRoundIdNum;
-        const shortWallet = shortenAddress(row.wallet);
+        const isSyntheticMe = row.id.startsWith('local-');
+        const isMe =
+          isSyntheticMe ||
+          Boolean(
+            userAddress && row.wallet.toLowerCase() === userAddress.toLowerCase(),
+          );
+        const walletLabel =
+          row.wallet === 'You' ? 'You' : shortenAddress(row.wallet);
         const relTime = formatRelativeShortTime(row.created_at, nowMs);
 
         return (
           <div
             key={row.id || row.tx_hash}
+            data-testid="live-bet-row"
             className={`animate-chat-in flex items-center justify-between gap-2 px-3 py-2 rounded-xl border text-xs ${
               isMe
                 ? 'bg-emerald-50/70 dark:bg-emerald-950/25 border-emerald-300 dark:border-emerald-700/70'
@@ -203,7 +174,7 @@ export function ChatFeed({
                 </span>
               )}
               <span className="font-mono font-semibold text-slate-800 dark:text-slate-200 shrink-0">
-                {shortWallet}
+                {walletLabel}
               </span>
               <span className="font-mono font-bold text-slate-900 dark:text-white tabular-nums shrink-0">
                 ${row.amount}
@@ -222,11 +193,6 @@ export function ChatFeed({
                 )}
                 {row.side}
               </span>
-              {isLiveRound && (
-                <span className="px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-mono font-bold text-[9px] shrink-0">
-                  LIVE
-                </span>
-              )}
             </div>
 
             <div className="flex items-center gap-1.5 shrink-0">
@@ -252,62 +218,43 @@ export function ChatFeed({
       });
     }
 
-    if (recentVolumeRounds.length > 0) {
+    if (activeRound && (activeRound.upPool > 0n || activeRound.downPool > 0n)) {
+      const split = computePoolSplit(activeRound.upPool, activeRound.downPool);
       return (
-        <div className="flex flex-col gap-1.5">
-          {recentVolumeRounds.slice(0, 6).map((r) => {
-            const split = computePoolSplit(r.upPool, r.downPool);
-            const isSettled = r.status === RoundStatus.Settled;
-            const upWon = r.outcome === RoundOutcome.Up;
-            const downWon = r.outcome === RoundOutcome.Down;
-
-            return (
-              <div
-                key={r.id.toString()}
-                className="rounded-xl bg-slate-50/80 dark:bg-slate-900/70 border border-slate-200/80 dark:border-slate-800 px-3 py-2 flex items-center justify-between gap-2 text-xs"
-              >
-                <div className="flex items-center gap-2 min-w-0 flex-1">
-                  <span className="font-mono text-[11px] font-bold text-emerald-700 dark:text-emerald-400 tabular-nums shrink-0">
-                    ▲ ${formatUsdc(r.upPool)}
-                  </span>
-                  <div className="flex-1 max-w-[110px] h-1.5 rounded-full bg-rose-500/80 overflow-hidden flex">
-                    <div
-                      style={{ width: `${split.upPct}%` }}
-                      className="h-full bg-emerald-500"
-                    />
-                  </div>
-                  <span className="font-mono text-[11px] font-bold text-rose-700 dark:text-rose-400 tabular-nums shrink-0">
-                    ▼ ${formatUsdc(r.downPool)}
-                  </span>
-                </div>
-
-                <span
-                  className={`px-2 py-0.5 rounded font-display font-bold text-[10px] shrink-0 ${
-                    upWon
-                      ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-300'
-                      : downWon
-                        ? 'bg-rose-100 text-rose-800 dark:bg-rose-500/20 dark:text-rose-300'
-                        : isSettled
-                          ? 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300'
-                          : 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
-                  }`}
-                >
-                  {isSettled ? describeOutcome(r.outcome) : 'Live'}
-                </span>
-              </div>
-            );
-          })}
+        <div className="rounded-xl bg-slate-50/80 dark:bg-slate-900/70 border border-slate-200/80 dark:border-slate-800 px-3 py-2.5 flex flex-col gap-2 text-xs">
+          <div className="flex items-center justify-between gap-2">
+            <span className="font-mono text-[11px] font-bold text-emerald-700 dark:text-emerald-400 tabular-nums">
+              ▲ ${formatUsdc(activeRound.upPool)} UP
+            </span>
+            <span className="font-mono text-[11px] font-bold text-rose-700 dark:text-rose-400 tabular-nums">
+              ▼ ${formatUsdc(activeRound.downPool)} DOWN
+            </span>
+          </div>
+          <div className="w-full h-1.5 rounded-full bg-rose-500/80 overflow-hidden flex">
+            <div
+              style={{ width: `${split.upPct}%` }}
+              className="h-full bg-emerald-500"
+            />
+          </div>
+          <p className="text-[11px] text-slate-500 dark:text-slate-400 text-center">
+            On-chain pool for this round
+          </p>
         </div>
       );
     }
 
     return (
-      <div className="py-10 px-4 text-center flex flex-col items-center justify-center gap-2">
+      <div
+        data-testid="live-bets-empty"
+        className="py-10 px-4 text-center flex flex-col items-center justify-center gap-2"
+      >
         <span className="w-9 h-9 rounded-xl bg-slate-100 dark:bg-slate-800/80 text-slate-400 dark:text-slate-500 flex items-center justify-center">
           <Users className="w-4 h-4" />
         </span>
         <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
-          Be the first to pick UP or DOWN this round.
+          {activeRound
+            ? 'No picks in this round yet. Be the first to join!'
+            : 'Waiting for the next round to start.'}
         </p>
       </div>
     );
@@ -315,7 +262,7 @@ export function ChatFeed({
 
   return (
     <>
-      {/* Desktop / Laptop Right Column: Full-height Live Bets Chat Feed */}
+      {/* Desktop / Laptop Right Column: Full-height Current Session Live Bets */}
       <aside
         aria-label="Live bets feed"
         data-tour="feed"
@@ -332,9 +279,11 @@ export function ChatFeed({
                 Live Bets
               </h2>
               <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
-                {summary.liveCount > 0
-                  ? `${summary.liveCount} active ${summary.liveCount === 1 ? 'pick' : 'picks'} this round`
-                  : 'Real-time player activity'}
+                {displayRows.length > 0
+                  ? `${displayRows.length} ${displayRows.length === 1 ? 'pick' : 'picks'} in this round`
+                  : activeRound
+                    ? 'Everyone in this round'
+                    : 'Waiting for next round'}
               </p>
             </div>
           </div>
@@ -345,7 +294,6 @@ export function ChatFeed({
         </div>
 
         <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain chat-scroll p-3 flex flex-col gap-2">
-          {renderPinnedUserCard()}
           {renderFeedRows()}
         </div>
       </aside>
@@ -483,7 +431,6 @@ export function ChatFeed({
                   data-testid="chat-feed-scroll"
                   className="flex-1 min-h-0 overflow-y-auto overscroll-contain chat-scroll p-3 flex flex-col gap-1.5"
                 >
-                  {renderPinnedUserCard()}
                   {renderFeedRows()}
                 </div>
               </section>

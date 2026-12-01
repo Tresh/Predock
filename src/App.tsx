@@ -28,7 +28,6 @@ import {
   shouldShowInitialOnboarding,
 } from './lib/onboarding';
 import {
-  filterNonZeroHistoryRounds,
   formatUsdc,
   mapContractError,
   selectRoundForDuration,
@@ -362,10 +361,6 @@ function PredockGame({ theme, onToggleTheme }: PredockGameProps) {
     ],
   );
 
-  const recentVolumeRounds = useMemo(
-    () => filterNonZeroHistoryRounds(rounds, positions),
-    [rounds, positions],
-  );
 
   // Trigger game start & end music on round lifecycle transitions
   const prevRoundPhaseRef = useRef<{ id: string; phase: number } | null>(null);
@@ -731,7 +726,6 @@ function PredockGame({ theme, onToggleTheme }: PredockGameProps) {
               activePosition={activePosition}
               entryMarker={activeEntryMarker}
               userAddress={address}
-              recentVolumeRounds={recentVolumeRounds}
               loading={activityLoading || (roundsLoading && rounds.length === 0)}
               error={activityError}
               showMobileAccordion={activeTab === 'play' && !mobileKeyboardOpen}

@@ -3,7 +3,7 @@ export const BASE_SEPOLIA_CHAIN_ID = 84532 as const;
 export const PREDICTION_MARKET_ADDRESS =
   '0x9266501763D23FF19d8Fe3975D0340097eCC6D7D' as const;
 
-// Reference only — never called directly by the app
+// Reference only, never called directly by the app
 export const SIGNED_PRICE_ADAPTER_ADDRESS =
   '0x0CFf0EdDAa85546a3796d7D964f3a17d67e6E611' as const;
 

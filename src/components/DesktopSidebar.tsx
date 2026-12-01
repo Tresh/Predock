@@ -141,7 +141,7 @@ export function DesktopSidebar({
           <div className="flex items-center justify-between gap-2">
             <span className="text-slate-500 dark:text-slate-400">Spot price</span>
             <span className="font-mono font-bold text-slate-900 dark:text-white tabular-nums">
-              {spotPrice ? formatUsdPrice(spotPrice) : '—'}
+              {spotPrice ? formatUsdPrice(spotPrice) : '--'}
             </span>
           </div>
 

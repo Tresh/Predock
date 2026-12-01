@@ -770,7 +770,7 @@ export function computeEntryMarkerRenderInfo(
 }
 
 export function formatUsdPrice(price: number): string {
-  if (!Number.isFinite(price) || price <= 0) return '—';
+  if (!Number.isFinite(price) || price <= 0) return '--';
   return `$${price.toLocaleString('en-US', {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,

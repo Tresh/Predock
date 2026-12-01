@@ -10,43 +10,52 @@ export interface LiveFeedAccordionSummary {
   latestSide: 'UP' | 'DOWN' | null;
 }
 
+export function getCurrentSessionActivityRows(
+  rows: ActivityRow[],
+  activeRound: RoundData | null,
+): ActivityRow[] {
+  if (!activeRound) return [];
+  const activeRoundIdNum = Number(activeRound.id);
+  if (!Number.isFinite(activeRoundIdNum) || activeRoundIdNum <= 0) return [];
+
+  const seenKeys = new Set<string>();
+  return rows
+    .filter((r) => {
+      if (!(Number(r.amount) > 0)) return false;
+      if (Number(r.round_id) !== activeRoundIdNum) return false;
+      const dedupeKey = r.tx_hash || r.id || `${r.wallet}-${r.created_at}-${r.amount}`;
+      if (seenKeys.has(dedupeKey)) return false;
+      seenKeys.add(dedupeKey);
+      return true;
+    })
+    .sort((a, b) => {
+      const ta = Date.parse(a.created_at) || 0;
+      const tb = Date.parse(b.created_at) || 0;
+      return tb - ta;
+    });
+}
+
 export function buildLiveFeedAccordionSummary(params: {
   rows: ActivityRow[];
   activeRound: RoundData | null;
   activePosition: PositionData | undefined;
   entryMarker: ChartEntryMarker | null;
-  recentVolumeRounds: RoundData[];
 }): LiveFeedAccordionSummary {
-  const { rows, activeRound, activePosition, entryMarker, recentVolumeRounds } = params;
+  const { rows, activeRound, activePosition, entryMarker } = params;
   const totalCurrentPool = activeRound ? activeRound.upPool + activeRound.downPool : 0n;
   const potFormatted = formatUsdc(totalCurrentPool);
 
-  const activeRoundIdNum = activeRound ? Number(activeRound.id) : null;
-  const nonZeroRows = rows.filter((r) => Number(r.amount) > 0);
-  const sortedRows = [...nonZeroRows].sort((a, b) => {
-    const aLive = activeRoundIdNum !== null && Number(a.round_id) === activeRoundIdNum ? 1 : 0;
-    const bLive = activeRoundIdNum !== null && Number(b.round_id) === activeRoundIdNum ? 1 : 0;
-    if (aLive !== bLive) return bLive - aLive;
-    const ta = Date.parse(a.created_at) || 0;
-    const tb = Date.parse(b.created_at) || 0;
-    return tb - ta;
-  });
-
-  const liveRowsCount =
-    activeRoundIdNum !== null
-      ? nonZeroRows.filter((r) => Number(r.round_id) === activeRoundIdNum).length
-      : nonZeroRows.length;
-
+  const sessionRows = getCurrentSessionActivityRows(rows, activeRound);
   const hasActiveUserBet = Boolean(
-    entryMarker || (activePosition && activePosition.amount > 0n),
+    activeRound && (entryMarker || (activePosition && activePosition.amount > 0n)),
   );
 
-  if (sortedRows.length > 0) {
-    const latest = sortedRows[0];
+  if (sessionRows.length > 0) {
+    const latest = sessionRows[0];
     return {
       teaserText: `${shortenAddress(latest.wallet)} · $${latest.amount} ${latest.side}`,
       potFormatted,
-      liveCount: liveRowsCount > 0 ? liveRowsCount : sortedRows.length,
+      liveCount: sessionRows.length,
       hasActiveUserBet,
       latestSide: latest.side,
     };
@@ -65,17 +74,15 @@ export function buildLiveFeedAccordionSummary(params: {
     return {
       teaserText: sideStr ? `Your pick · ${stake} ${sideStr}` : `Your pick · ${stake}`,
       potFormatted,
-      liveCount: Math.max(1, liveRowsCount),
+      liveCount: 1,
       hasActiveUserBet: true,
       latestSide: sideStr,
     };
   }
 
-  if (recentVolumeRounds.length > 0) {
-    const latestRound = recentVolumeRounds[0];
-    const totalRoundPot = formatUsdc(latestRound.upPool + latestRound.downPool);
+  if (activeRound && totalCurrentPool > 0n) {
     return {
-      teaserText: `Last round pot $${totalRoundPot}`,
+      teaserText: `▲ $${formatUsdc(activeRound.upPool)} · ▼ $${formatUsdc(activeRound.downPool)}`,
       potFormatted,
       liveCount: 0,
       hasActiveUserBet: false,
@@ -84,7 +91,7 @@ export function buildLiveFeedAccordionSummary(params: {
   }
 
   return {
-    teaserText: 'Tap to peek live picks',
+    teaserText: activeRound ? 'No picks in this round yet' : 'Waiting for next round',
     potFormatted,
     liveCount: 0,
     hasActiveUserBet: false,

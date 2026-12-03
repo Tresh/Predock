@@ -48,8 +48,11 @@ export function OnboardingScreen({
   const tickerLabel = primaryAsset?.ticker ?? 'Stock';
 
   return (
-    <div className="h-[100dvh] w-full overflow-hidden bg-[#F4F6F8] dark:bg-[#0B1117] text-slate-900 dark:text-slate-100 flex flex-col justify-between px-4 py-4 sm:py-6 select-none">
-      <div className="max-w-md w-full mx-auto flex-1 min-h-0 flex flex-col justify-between gap-3">
+    <div className="h-[100dvh] w-full overflow-hidden bg-[#F4F6F8] dark:bg-[#0B1117] text-slate-900 dark:text-slate-100 flex flex-col justify-between md:items-center md:justify-center px-4 py-4 sm:py-6 md:p-6 select-none">
+      <div
+        data-testid="onboarding-card"
+        className="max-w-md w-full mx-auto flex-1 min-h-0 flex flex-col justify-between gap-3 md:flex-none md:w-[min(472px,calc(100dvh-2.5rem))] md:max-w-none md:aspect-square md:rounded-3xl md:bg-white md:dark:bg-[#111822] md:border md:border-slate-200 md:dark:border-slate-800 md:shadow-xl md:p-6"
+      >
         {/* Top bar: Logo + Step bars + Theme & Skip */}
         <header className="shrink-0 flex items-center justify-between gap-2">
           <PredockLogo size={28} />
@@ -102,13 +105,13 @@ export function OnboardingScreen({
           </div>
         </header>
 
-        {/* Center Slide Stage (never scrolls) */}
-        <main className="flex-1 min-h-0 flex flex-col justify-center gap-4 overflow-hidden">
+        {/* Center Slide Stage */}
+        <main className="flex-1 min-h-0 flex flex-col justify-center gap-3.5 md:gap-3 overflow-y-auto chat-scroll">
           {step === 0 && (
             <>
               <div
                 aria-hidden="true"
-                className="rounded-2xl bg-white dark:bg-[#111822] border border-slate-200 dark:border-slate-800 p-4 shadow-2xs flex flex-col gap-3"
+                className="rounded-2xl bg-white md:bg-slate-50/90 dark:bg-[#111822] md:dark:bg-[#0B1117] border border-slate-200 dark:border-slate-800 p-3.5 md:p-3 shadow-2xs flex flex-col gap-2.5"
               >
                 <div className="flex items-center justify-between text-xs">
                   <span className="font-mono font-bold text-slate-800 dark:text-slate-200">
@@ -119,7 +122,7 @@ export function OnboardingScreen({
                   </span>
                 </div>
                 <div className="grid grid-cols-2 gap-2.5">
-                  <div className="h-20 rounded-xl bg-emerald-600 text-white flex flex-col items-center justify-center">
+                  <div className="h-20 md:h-[68px] rounded-xl bg-emerald-600 text-white flex flex-col items-center justify-center">
                     <div className="flex items-center gap-1">
                       <ArrowUp className="w-5 h-5 stroke-[3]" />
                       <span className="font-display font-black text-xl">UP</span>
@@ -128,7 +131,7 @@ export function OnboardingScreen({
                       Pool builds live
                     </span>
                   </div>
-                  <div className="h-20 rounded-xl bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 flex flex-col items-center justify-center">
+                  <div className="h-20 md:h-[68px] rounded-xl bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 flex flex-col items-center justify-center">
                     <div className="flex items-center gap-1">
                       <ArrowDown className="w-5 h-5 stroke-[3]" />
                       <span className="font-display font-black text-xl">DOWN</span>
@@ -145,12 +148,12 @@ export function OnboardingScreen({
                   Step 1 of 3 · Pick direction
                 </p>
                 <h1
-                  className="font-display font-black text-2xl sm:text-3xl tracking-tight text-slate-900 dark:text-white leading-[1.12]"
+                  className="font-display font-black text-2xl sm:text-[26px] tracking-tight text-slate-900 dark:text-white leading-[1.12]"
                   style={{ textWrap: 'balance' }}
                 >
                   Predict {tickerLabel} UP or DOWN in 60 seconds.
                 </h1>
-                <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+                <p className="text-sm md:text-[13px] text-slate-600 dark:text-slate-300 leading-relaxed">
                   Tokenized stocks trade 24/7 on Base. Pick a 30s or 60s round, stake $1 to $100 test USDC, and lock your call before the timer ends.
                 </p>
               </div>
@@ -161,7 +164,7 @@ export function OnboardingScreen({
             <>
               <div
                 aria-hidden="true"
-                className="rounded-2xl bg-white dark:bg-[#111822] border border-slate-200 dark:border-slate-800 p-4 shadow-2xs flex flex-col gap-3"
+                className="rounded-2xl bg-white md:bg-slate-50/90 dark:bg-[#111822] md:dark:bg-[#0B1117] border border-slate-200 dark:border-slate-800 p-3.5 md:p-3 shadow-2xs flex flex-col gap-2.5"
               >
                 <div className="flex items-center justify-between text-xs">
                   <span className="font-mono text-slate-500 dark:text-slate-400">
@@ -171,7 +174,7 @@ export function OnboardingScreen({
                     Settled
                   </span>
                 </div>
-                <div className="rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-3 flex items-center justify-between">
+                <div className="rounded-xl bg-slate-50 md:bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-2.5 flex items-center justify-between">
                   <div>
                     <div className="text-[11px] text-slate-500 dark:text-slate-400">
                       Open → Close
@@ -195,12 +198,12 @@ export function OnboardingScreen({
                   Step 2 of 3 · Payout rules
                 </p>
                 <h1
-                  className="font-display font-black text-2xl sm:text-3xl tracking-tight text-slate-900 dark:text-white leading-[1.12]"
+                  className="font-display font-black text-2xl sm:text-[26px] tracking-tight text-slate-900 dark:text-white leading-[1.12]"
                   style={{ textWrap: 'balance' }}
                 >
                   Winners share the pot.
                 </h1>
-                <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+                <p className="text-sm md:text-[13px] text-slate-600 dark:text-slate-300 leading-relaxed">
                   When the round ends, signed time-weighted prices from the Base pool decide the winning side. Claim payouts straight to your wallet.
                 </p>
               </div>
@@ -209,24 +212,24 @@ export function OnboardingScreen({
 
           {step === 2 && (
             <>
-              <div className="rounded-xl bg-amber-50 dark:bg-amber-500/15 border border-amber-200 dark:border-amber-500/35 px-3.5 py-2.5 flex items-start gap-2.5 text-xs text-amber-950 dark:text-amber-200">
+              <div className="rounded-xl bg-amber-50 dark:bg-amber-500/15 border border-amber-200 dark:border-amber-500/35 px-3 py-2 flex items-start gap-2 text-xs text-amber-950 dark:text-amber-200">
                 <Info className="w-4 h-4 text-amber-700 dark:text-amber-400 shrink-0 mt-0.5" />
                 <span>
                   <strong>Testnet only:</strong> PREDOCK runs on Base Sepolia using test USDC. No real funds are used.
                 </span>
               </div>
 
-              <div className="space-y-1.5">
+              <div className="space-y-1">
                 <p className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">
                   Step 3 of 3 · Sign up to enter
                 </p>
                 <h1
-                  className="font-display font-black text-2xl sm:text-3xl tracking-tight text-slate-900 dark:text-white leading-[1.12]"
+                  className="font-display font-black text-2xl sm:text-[26px] tracking-tight text-slate-900 dark:text-white leading-[1.12]"
                   style={{ textWrap: 'balance' }}
                 >
                   {authenticated ? 'You are signed in.' : 'Choose how to sign in.'}
                 </h1>
-                <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+                <p className="text-sm md:text-[13px] text-slate-600 dark:text-slate-300 leading-relaxed">
                   {authenticated
                     ? 'Your Base Sepolia wallet is ready. Jump into the live table.'
                     : 'Sign up with email via Privy for an instant wallet, or connect your existing wallet.'}
@@ -305,7 +308,7 @@ export function OnboardingScreen({
                   onCompleteOnboarding?.();
                   onConnectEmail();
                 }}
-                className="w-full min-h-[48px] px-4 rounded-2xl bg-slate-900 hover:bg-slate-800 dark:bg-emerald-500 dark:hover:bg-emerald-400 active:scale-[0.99] text-white dark:text-slate-950 font-display font-bold text-sm flex items-center justify-center gap-2 transition-transform cursor-pointer"
+                className="w-full min-h-[46px] md:min-h-[44px] px-4 rounded-2xl bg-slate-900 hover:bg-slate-800 dark:bg-emerald-500 dark:hover:bg-emerald-400 active:scale-[0.99] text-white dark:text-slate-950 font-display font-bold text-sm flex items-center justify-center gap-2 transition-transform cursor-pointer"
               >
                 <Mail className="w-4 h-4 text-emerald-400 dark:text-slate-950" />
                 <span>Continue with Privy (Email)</span>
@@ -319,7 +322,7 @@ export function OnboardingScreen({
                   onCompleteOnboarding?.();
                   onConnectExternalWallet();
                 }}
-                className="w-full min-h-[46px] px-4 rounded-2xl bg-white hover:bg-slate-50 dark:bg-[#111822] dark:hover:bg-slate-800 active:scale-[0.99] border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white font-display font-bold text-sm flex items-center justify-center gap-2 transition-transform cursor-pointer"
+                className="w-full min-h-[44px] md:min-h-[42px] px-4 rounded-2xl bg-white hover:bg-slate-50 dark:bg-[#111822] md:dark:bg-[#0B1117] dark:hover:bg-slate-800 active:scale-[0.99] border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white font-display font-bold text-sm flex items-center justify-center gap-2 transition-transform cursor-pointer"
               >
                 <Wallet className="w-4 h-4 text-slate-700 dark:text-slate-300" />
                 <span>Connect Wallet</span>

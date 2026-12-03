@@ -31,7 +31,7 @@ export function TopBar({
   onAdminClick,
 }: TopBarProps) {
   return (
-    <header className="shrink-0 w-full bg-white dark:bg-[#111822] border-b border-slate-200 dark:border-slate-800 px-3 lg:px-5 py-2">
+    <header className="shrink-0 w-full bg-white dark:bg-[#111822] border-b border-slate-200 dark:border-slate-800 px-3 md:px-5 py-2">
       <div className="max-w-[1440px] mx-auto flex items-center justify-between gap-2">
         <PredockLogo size={28} />
 

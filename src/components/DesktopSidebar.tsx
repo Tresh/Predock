@@ -65,13 +65,13 @@ export function DesktopSidebar({
     <aside
       aria-label="Desktop navigation and market info"
       data-testid="desktop-sidebar"
-      className="hidden lg:flex lg:flex-col h-full min-h-0 gap-3 overflow-y-auto chat-scroll"
+      className="hidden md:flex md:flex-col h-full min-h-0 gap-2 lg:gap-3 overflow-y-auto chat-scroll"
     >
       {/* Navigation Card */}
       <nav
         aria-label="Primary sidebar navigation"
         data-tour="nav"
-        className="rounded-2xl bg-white dark:bg-[#111822] border border-slate-200 dark:border-slate-800 p-2 flex flex-col gap-1 shrink-0"
+        className="rounded-2xl bg-white dark:bg-[#111822] border border-slate-200 dark:border-slate-800 p-1.5 lg:p-2 flex flex-col gap-0.5 lg:gap-1 shrink-0"
       >
         {navItems.map((item) => {
           const Icon = item.icon;
@@ -88,7 +88,7 @@ export function DesktopSidebar({
                 }
                 onTabChange(item.id);
               }}
-              className={`w-full min-h-[42px] px-3 rounded-xl flex items-center justify-between gap-2 text-sm transition-colors whitespace-nowrap cursor-pointer ${
+              className={`w-full min-h-[36px] lg:min-h-[42px] px-2.5 lg:px-3 rounded-xl flex items-center justify-between gap-2 text-xs lg:text-sm transition-colors whitespace-nowrap cursor-pointer ${
                 active
                   ? 'bg-slate-900 text-white dark:bg-emerald-500 dark:text-slate-950 font-bold'
                   : locked
@@ -114,7 +114,7 @@ export function DesktopSidebar({
       </nav>
 
       {/* Market Snapshot & Rules */}
-      <div className="rounded-2xl bg-white dark:bg-[#111822] border border-slate-200 dark:border-slate-800 p-4 flex flex-col gap-3 shrink-0">
+      <div className="rounded-2xl bg-white dark:bg-[#111822] border border-slate-200 dark:border-slate-800 p-2.5 lg:p-4 flex flex-col gap-2 lg:gap-3 shrink-0">
         <div className="flex items-center justify-between gap-2">
           <div>
             <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
@@ -140,7 +140,7 @@ export function DesktopSidebar({
 
         <div className="h-px bg-slate-100 dark:bg-slate-800" />
 
-        <div className="flex flex-col gap-2 text-xs">
+        <div className="flex flex-col gap-1.5 lg:gap-2 text-[11px] lg:text-xs">
           <div className="flex items-center justify-between gap-2">
             <span className="text-slate-500 dark:text-slate-400">Spot price</span>
             <span className="font-mono font-bold text-slate-900 dark:text-white tabular-nums">
@@ -189,11 +189,11 @@ export function DesktopSidebar({
 
         <div className="h-px bg-slate-100 dark:bg-slate-800" />
 
-        <div className="flex flex-col gap-1.5">
-          <div className="text-xs font-bold text-slate-900 dark:text-white">
+        <div className="flex flex-col gap-1 lg:gap-1.5">
+          <div className="text-[11px] lg:text-xs font-bold text-slate-900 dark:text-white">
             How rounds work
           </div>
-          <ol className="text-xs text-slate-600 dark:text-slate-400 space-y-1 leading-snug">
+          <ol className="text-[11px] lg:text-xs text-slate-600 dark:text-slate-400 space-y-0.5 lg:space-y-1 leading-snug">
             <li>1. Pick UP or DOWN before the lock timer hits 00:00.</li>
             <li>2. Watch the 1s line chart against your horizontal entry mark.</li>
             <li>3. Winners split the round pot automatically.</li>
@@ -207,7 +207,7 @@ export function DesktopSidebar({
               playTapSound();
               onConnectClick();
             }}
-            className="w-full min-h-[40px] rounded-xl bg-slate-900 hover:bg-slate-800 dark:bg-emerald-500 dark:hover:bg-emerald-400 text-white dark:text-slate-950 font-display font-extrabold text-xs flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer"
+            className="w-full min-h-[36px] lg:min-h-[40px] rounded-xl bg-slate-900 hover:bg-slate-800 dark:bg-emerald-500 dark:hover:bg-emerald-400 text-white dark:text-slate-950 font-display font-extrabold text-xs flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer"
           >
             <Wallet className="w-3.5 h-3.5" />
             <span>Sign in to play</span>
@@ -219,7 +219,7 @@ export function DesktopSidebar({
               playTapSound();
               onStartTour();
             }}
-            className="w-full min-h-[38px] rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer"
+            className="w-full min-h-[34px] lg:min-h-[38px] rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer"
           >
             <Compass className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
             <span>Quick Tour</span>

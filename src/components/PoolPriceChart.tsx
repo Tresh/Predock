@@ -210,7 +210,7 @@ export function PoolPriceChart({
     <section
       aria-label={`${displayTicker} 60-second live line chart`}
       data-testid="pool-price-chart"
-      className="flex-1 min-h-[140px] sm:min-h-[156px] lg:min-h-[160px] w-full overflow-hidden bg-white dark:bg-[#111822] border-b lg:border lg:rounded-2xl border-slate-200 dark:border-slate-800 px-3 lg:px-4 pt-2 pb-2 lg:py-3 flex flex-col gap-1.5"
+      className="flex-1 min-h-[140px] sm:min-h-[156px] md:min-h-[160px] w-full overflow-hidden bg-white dark:bg-[#111822] border-b md:border md:rounded-2xl border-slate-200 dark:border-slate-800 px-3 md:px-4 pt-2 pb-2 md:py-3 flex flex-col gap-1.5"
     >
       {/* Top Row: Ticker + 1s/60s Live Indicator + Latest Price + 60s Move */}
       <div className="flex items-center justify-between gap-2">

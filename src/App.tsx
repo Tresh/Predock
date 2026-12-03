@@ -202,7 +202,7 @@ function PredockGame({ theme, onToggleTheme }: PredockGameProps) {
     if (typeof window === 'undefined') return;
     const checkViewport = () => {
       const vw = window.innerWidth;
-      if (vw >= 1024) {
+      if (vw >= 768) {
         setMobileKeyboardOpen(false);
         return;
       }
@@ -666,7 +666,7 @@ function PredockGame({ theme, onToggleTheme }: PredockGameProps) {
             />
           )}
 
-          <div className="flex-1 min-h-0 w-full max-w-[1440px] mx-auto flex flex-col lg:grid lg:grid-cols-[220px_minmax(0,1fr)_300px] xl:grid-cols-[250px_minmax(0,1fr)_360px] lg:gap-4 lg:p-4 overflow-hidden">
+          <div className="flex-1 min-h-0 w-full max-w-[1440px] mx-auto flex flex-col md:grid md:grid-cols-[176px_minmax(0,1fr)_224px] lg:grid-cols-[220px_minmax(0,1fr)_300px] xl:grid-cols-[250px_minmax(0,1fr)_360px] md:gap-3 lg:gap-4 md:p-3 lg:p-4 overflow-hidden">
             {/* Left Column (Desktop): Persistent Navigation & Market Snapshot */}
             <DesktopSidebar
               selectedAsset={selectedAsset}
@@ -694,7 +694,7 @@ function PredockGame({ theme, onToggleTheme }: PredockGameProps) {
               {activeTab === 'play' && (
                 <main
                   data-testid="play-arena"
-                  className="flex-1 min-h-0 h-full w-full flex flex-col lg:gap-3 overflow-y-auto overscroll-contain chat-scroll"
+                  className="flex-1 min-h-0 h-full w-full flex flex-col md:gap-3 overflow-y-auto overscroll-contain chat-scroll"
                 >
                   <PoolPriceChart
                     assetTicker={selectedAsset?.ticker ?? ''}

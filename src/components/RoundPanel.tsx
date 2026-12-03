@@ -307,11 +307,11 @@ export function RoundPanel({
   return (
     <section
       aria-label="Prediction round panel"
-      className="shrink-0 w-full bg-white dark:bg-[#111822] border-b lg:border lg:rounded-2xl border-slate-200 dark:border-slate-800 px-3 pt-2 pb-2.5 lg:p-4"
+      className="shrink-0 w-full bg-white dark:bg-[#111822] border-b md:border md:rounded-2xl border-slate-200 dark:border-slate-800 px-3 pt-2 pb-2.5 md:p-4"
     >
       <div
         key={`60-${round?.id?.toString() ?? 'empty'}`}
-        className="w-full flex flex-col gap-2 lg:gap-2.5 animate-round-swap"
+        className="w-full flex flex-col gap-2 md:gap-2.5 animate-round-swap"
       >
         {/* Gamified Header: Round Status + Info | Ticking Countdown */}
         <div className="flex flex-col gap-1.5">

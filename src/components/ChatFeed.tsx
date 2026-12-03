@@ -269,9 +269,9 @@ export function ChatFeed({
         aria-label="Live bets feed"
         data-tour="feed"
         data-testid="live-bets-feed"
-        className="hidden lg:flex lg:flex-col h-full min-h-0 w-full rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111822] overflow-hidden"
+        className="hidden md:flex md:flex-col h-full min-h-0 w-full rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111822] overflow-hidden"
       >
-        <div className="shrink-0 px-4 py-3 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
+        <div className="shrink-0 px-3 lg:px-4 py-2.5 lg:py-3 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
             <span className="w-7 h-7 rounded-lg bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
               <Users className="w-4 h-4" />
@@ -302,7 +302,7 @@ export function ChatFeed({
 
       {/* Mobile / Smaller Screens: Non-scrollable Gamified Accordion Bar + Pop-up Sheet */}
       {showMobileAccordion && (
-        <div className="lg:hidden shrink-0 w-full px-3 py-2 bg-[#F4F6F8] dark:bg-[#0B1117]">
+        <div className="md:hidden shrink-0 w-full px-3 py-2 bg-[#F4F6F8] dark:bg-[#0B1117]">
           <button
             type="button"
             data-tour="feed"

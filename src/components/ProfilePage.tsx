@@ -84,7 +84,7 @@ export function ProfilePage({
   }
 
   return (
-    <main className="flex-1 min-h-0 h-full w-full overflow-y-auto overscroll-contain chat-scroll lg:rounded-2xl lg:border lg:border-slate-200 dark:lg:border-slate-800 bg-[#F4F6F8] dark:bg-[#0B1117] p-3.5 lg:p-5 flex flex-col gap-3">
+    <main className="flex-1 min-h-0 h-full w-full overflow-y-auto overscroll-contain chat-scroll md:rounded-2xl md:border md:border-slate-200 dark:md:border-slate-800 bg-[#F4F6F8] dark:bg-[#0B1117] p-3.5 md:p-5 flex flex-col gap-3">
       {/* Player Header Card */}
       <div className="rounded-2xl bg-white dark:bg-[#111822] border border-slate-200 dark:border-slate-800 p-4 flex items-center justify-between gap-3 shadow-2xs">
         <div className="flex items-center gap-3 min-w-0">

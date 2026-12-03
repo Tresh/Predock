@@ -48,9 +48,16 @@ export function AssetSelectorBar({
     [assets, selectedAssetId, liveAssets],
   );
 
-  // Collapsed bar shows only live markets (plus the selected market if user explicitly chose a non-live one)
+  useEffect(() => {
+    if (assets.length <= 2 && allOpen) {
+      setAllOpen(false);
+    }
+  }, [assets.length, allOpen]);
+
+  // Show all markets directly when <= 2 assets exist; otherwise show live markets (+ selected) alongside the All toggle
   const visibleBarAssets = useMemo(() => {
     if (assets.length === 0) return [];
+    if (assets.length <= 2) return [...assets];
     if (liveAssets.length > 0) {
       if (selectedAsset && !liveAssets.some((a) => a.id === selectedAsset.id)) {
         return [...liveAssets, selectedAsset];
@@ -58,7 +65,9 @@ export function AssetSelectorBar({
       return liveAssets;
     }
     return selectedAsset ? [selectedAsset] : [];
-  }, [assets.length, liveAssets, selectedAsset]);
+  }, [assets, liveAssets, selectedAsset]);
+
+  const showAllToggle = assets.length > 2;
 
   // Inside expanded accordion, show Live markets first while preserving relative order
   const sortedAllAssets = useMemo(() => {
@@ -84,7 +93,7 @@ export function AssetSelectorBar({
     <section
       aria-label="Markets"
       data-testid="asset-selector-bar"
-      className="relative z-30 shrink-0 w-full bg-[#F4F6F8] dark:bg-[#0B1117] border-b border-slate-200 dark:border-slate-800 px-3 lg:px-5 py-1.5"
+      className="relative z-30 shrink-0 w-full bg-[#F4F6F8] dark:bg-[#0B1117] border-b border-slate-200 dark:border-slate-800 px-3 md:px-5 py-1.5"
     >
       <div className="max-w-[1440px] mx-auto">
         {assets.length === 0 ? (
@@ -110,7 +119,7 @@ export function AssetSelectorBar({
                     data-testid={`asset-card-${asset.id}`}
                     aria-pressed={isSelected}
                     onClick={() => handleSelect(asset.id, true)}
-                    className={`shrink-0 flex-1 min-w-[126px] max-w-[230px] rounded-xl border px-2.5 py-1.5 text-left flex flex-col justify-between gap-0.5 transition-all cursor-pointer active:scale-[0.98] ${
+                    className={`shrink-0 flex-1 min-w-[120px] ${showAllToggle ? 'max-w-[230px]' : 'max-w-none md:max-w-[250px]'} rounded-xl border px-2.5 py-1.5 text-left flex flex-col justify-between gap-0.5 transition-all cursor-pointer active:scale-[0.98] ${
                       isSelected
                         ? 'bg-slate-900 border-slate-900 text-white dark:bg-emerald-500/15 dark:border-emerald-400 dark:text-white shadow-2xs'
                         : 'bg-white hover:bg-slate-50 border-slate-200 text-slate-900 dark:bg-[#111822] dark:hover:bg-slate-800/80 dark:border-slate-800 dark:text-slate-100'
@@ -139,7 +148,7 @@ export function AssetSelectorBar({
                             isOpen ? 'bg-emerald-400 animate-pulse' : 'bg-amber-400'
                           }`}
                         />
-                        <span>{isOpen ? 'Live' : 'Next batch'}</span>
+                        <span>{isOpen ? 'Live' : 'Waiting'}</span>
                       </span>
                     </div>
 
@@ -165,44 +174,46 @@ export function AssetSelectorBar({
               })}
             </div>
 
-            {/* Accordion toggle always beside asset names */}
-            <button
-              type="button"
-              data-testid="assets-accordion-toggle"
-              aria-expanded={allOpen}
-              aria-controls="all-markets-accordion"
-              onClick={() => {
-                playTapSound();
-                setAllOpen((prev) => !prev);
-              }}
-              className={`shrink-0 min-h-[44px] px-2.5 sm:px-3 rounded-xl border flex items-center gap-1.5 text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
-                allOpen
-                  ? 'bg-slate-900 border-slate-900 text-white dark:bg-emerald-500 dark:border-emerald-400 dark:text-slate-950'
-                  : 'bg-white hover:bg-slate-50 border-slate-200 text-slate-800 dark:bg-[#111822] dark:hover:bg-slate-800 dark:border-slate-700 dark:text-slate-100'
-              }`}
-            >
-              <span>All</span>
-              <span
-                className={`font-mono text-[11px] tabular-nums ${
+            {/* Accordion toggle when more than 2 markets are configured */}
+            {showAllToggle && (
+              <button
+                type="button"
+                data-testid="assets-accordion-toggle"
+                aria-expanded={allOpen}
+                aria-controls="all-markets-accordion"
+                onClick={() => {
+                  playTapSound();
+                  setAllOpen((prev) => !prev);
+                }}
+                className={`shrink-0 min-h-[44px] px-2.5 sm:px-3 rounded-xl border flex items-center gap-1.5 text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
                   allOpen
-                    ? 'text-emerald-300 dark:text-slate-900'
-                    : 'text-slate-500 dark:text-slate-400'
+                    ? 'bg-slate-900 border-slate-900 text-white dark:bg-emerald-500 dark:border-emerald-400 dark:text-slate-950'
+                    : 'bg-white hover:bg-slate-50 border-slate-200 text-slate-800 dark:bg-[#111822] dark:hover:bg-slate-800 dark:border-slate-700 dark:text-slate-100'
                 }`}
               >
-                {assets.length}
-              </span>
-              <ChevronDown
-                className={`w-3.5 h-3.5 transition-transform duration-200 ${
-                  allOpen ? 'rotate-180' : ''
-                }`}
-              />
-            </button>
+                <span>All</span>
+                <span
+                  className={`font-mono text-[11px] tabular-nums ${
+                    allOpen
+                      ? 'text-emerald-300 dark:text-slate-900'
+                      : 'text-slate-500 dark:text-slate-400'
+                  }`}
+                >
+                  {assets.length}
+                </span>
+                <ChevronDown
+                  className={`w-3.5 h-3.5 transition-transform duration-200 ${
+                    allOpen ? 'rotate-180' : ''
+                  }`}
+                />
+              </button>
+            )}
           </div>
         )}
       </div>
 
       {/* Expanded Accordion Panel with All Configured Markets */}
-      {allOpen && assets.length > 0 && (
+      {showAllToggle && allOpen && assets.length > 0 && (
         <>
           <button
             type="button"
@@ -215,7 +226,7 @@ export function AssetSelectorBar({
             role="region"
             aria-label="All configured markets"
             data-testid="assets-accordion-panel"
-            className="absolute inset-x-0 top-full z-40 px-3 lg:px-5 pt-1.5"
+            className="absolute inset-x-0 top-full z-40 px-3 md:px-5 pt-1.5"
           >
             <div className="max-w-[1440px] mx-auto rounded-2xl bg-white dark:bg-[#111822] border border-slate-200 dark:border-slate-700 shadow-2xl overflow-hidden animate-chat-in">
               <div className="px-3.5 py-2.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2 bg-slate-50/80 dark:bg-slate-900/60">
@@ -285,7 +296,7 @@ export function AssetSelectorBar({
                               isOpen ? 'bg-emerald-400 animate-pulse' : 'bg-amber-400'
                             }`}
                           />
-                          <span>{isOpen ? 'Live' : 'Next batch'}</span>
+                          <span>{isOpen ? 'Live' : 'Waiting'}</span>
                         </span>
                       </div>
 

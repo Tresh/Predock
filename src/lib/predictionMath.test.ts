@@ -46,20 +46,35 @@ test('parseUsdcInput and formatUsdc handle 6-decimal bigint safely', () => {
   assert.equal(formatUsdc(0n), '0');
 });
 
-test('validateStake enforces 1-100 USDC range including existing position', () => {
+test('validateStake enforces beta maxStake, dynamic contract maxStake, and roundCap', () => {
   assert.equal(validateStake(null).valid, false);
   assert.equal(validateStake(500_000n).valid, false);
   assert.equal(validateStake(1_000_000n).valid, true);
-  assert.equal(validateStake(100_000_000n).valid, true);
-  assert.equal(validateStake(101_000_000n).error, 'Maximum stake is 100 USDC per round.');
-
-  // User already bet 90 USDC in this round
-  assert.equal(validateStake(10_000_000n, 90_000_000n).valid, true);
   assert.equal(
-    validateStake(11_000_000n, 90_000_000n).error,
+    validateStake(2_000_000n).error,
+    'Your stake is outside the allowed range (1 USDC max per bet).',
+  );
+  assert.equal(validateStake(1_000_000n, 1_000_000n).valid, false);
+
+  // Dynamic higher maxStake from assets(id)
+  assert.equal(
+    validateStake(10_000_000n, 90_000_000n, { maxStake: 100_000_000n }).valid,
+    true,
+  );
+  assert.equal(
+    validateStake(11_000_000n, 90_000_000n, { maxStake: 100_000_000n }).error,
     'Maximum total is 100 USDC per round (10 USDC left).',
   );
-  assert.equal(validateStake(1_000_000n, 100_000_000n).valid, false);
+
+  // roundCap enforcement
+  assert.equal(
+    validateStake(1_000_000n, 0n, { roundCap: 10_000_000n, currentPot: 10_000_000n }).error,
+    'This round is full. Try the next round.',
+  );
+  assert.equal(
+    validateStake(1_000_000n, 0n, { roundCap: 0n, currentPot: 50_000_000n }).valid,
+    true,
+  );
 });
 
 test('isPositionClaimable strictly matches contract claim conditions', () => {
@@ -434,8 +449,12 @@ test('mapContractError maps all custom contract errors to exact plain-language c
     'Betting is closed for this round.',
   );
   assert.equal(
+    mapContractError({ data: { errorName: 'RoundCapExceeded' } }),
+    'This round is full. Try the next round.',
+  );
+  assert.equal(
     mapContractError({ data: { errorName: 'StakeOutOfRange' } }),
-    'Your stake is outside the allowed range.',
+    'Your stake is outside the allowed range (1 USDC max per bet).',
   );
   assert.equal(
     mapContractError(new Error('RoundNotOpen')),
@@ -462,8 +481,8 @@ test('mapContractError maps all custom contract errors to exact plain-language c
     'That round length is not available.',
   );
   assert.equal(
-    mapContractError(new Error('Wrong network: expected chain 84532')),
-    'Switch your wallet to Base Sepolia.',
+    mapContractError(new Error('Wrong network: expected chain 8453')),
+    'Switch your wallet to Base.',
   );
 });
 

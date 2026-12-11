@@ -173,7 +173,7 @@ export function HistoryPage({
           className="rounded-2xl bg-white dark:bg-[#111822] border border-slate-200 dark:border-slate-800 p-8 flex items-center justify-center gap-2 text-xs text-slate-500 dark:text-slate-400"
         >
           <Loader2 className="w-4 h-4 animate-spin text-emerald-600 dark:text-emerald-400" />
-          <span>Loading your bet positions from Base Sepolia...</span>
+          <span>Loading your bet positions from Base...</span>
         </div>
       ) : filteredRounds.length === 0 ? (
         <div

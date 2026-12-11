@@ -13,6 +13,7 @@ import {
 import type { MarketAsset } from '../lib/assets';
 import { playTapSound } from '../lib/soundEffects';
 import type { ThemeMode } from '../lib/theme';
+import { BetaBar } from './BetaBar';
 import { PredockLogo } from './Logo';
 
 interface OnboardingScreenProps {
@@ -48,11 +49,13 @@ export function OnboardingScreen({
   const tickerLabel = primaryAsset?.ticker ?? 'Stock';
 
   return (
-    <div className="h-[100dvh] w-full overflow-hidden bg-[#F4F6F8] dark:bg-[#0B1117] text-slate-900 dark:text-slate-100 flex flex-col justify-between md:items-center md:justify-center px-4 py-4 sm:py-6 md:p-6 select-none">
-      <div
-        data-testid="onboarding-card"
-        className="max-w-md w-full mx-auto flex-1 min-h-0 flex flex-col justify-between gap-3 md:flex-none md:w-[min(472px,calc(100dvh-2.5rem))] md:max-w-none md:aspect-square md:rounded-3xl md:bg-white md:dark:bg-[#111822] md:border md:border-slate-200 md:dark:border-slate-800 md:shadow-xl md:p-6"
-      >
+    <div className="h-[100dvh] w-full overflow-hidden bg-[#F4F6F8] dark:bg-[#0B1117] text-slate-900 dark:text-slate-100 flex flex-col select-none">
+      <BetaBar />
+      <div className="flex-1 min-h-0 flex flex-col justify-between md:items-center md:justify-center px-4 py-3 sm:py-5 md:p-6 overflow-hidden">
+        <div
+          data-testid="onboarding-card"
+          className="max-w-md w-full mx-auto flex-1 min-h-0 flex flex-col justify-between gap-3 md:flex-none md:w-[min(456px,calc(100dvh-4.5rem))] md:max-w-none md:aspect-square md:rounded-3xl md:bg-white md:dark:bg-[#111822] md:border md:border-slate-200 md:dark:border-slate-800 md:shadow-xl md:p-6"
+        >
         {/* Top bar: Logo + Step bars + Theme & Skip */}
         <header className="shrink-0 flex items-center justify-between gap-2">
           <PredockLogo size={28} />
@@ -154,7 +157,7 @@ export function OnboardingScreen({
                   Predict {tickerLabel} UP or DOWN in 60 seconds.
                 </h1>
                 <p className="text-sm md:text-[13px] text-slate-600 dark:text-slate-300 leading-relaxed">
-                  Tokenized stocks trade 24/7 on Base. Pick a 30s or 60s round, stake $1 to $100 test USDC, and lock your call before the timer ends.
+                  Tokenized stocks trade on Base mainnet. Pick a 60s round, enter a capped USDC stake, and lock your call before the timer ends.
                 </p>
               </div>
             </>
@@ -215,7 +218,7 @@ export function OnboardingScreen({
               <div className="rounded-xl bg-amber-50 dark:bg-amber-500/15 border border-amber-200 dark:border-amber-500/35 px-3 py-2 flex items-start gap-2 text-xs text-amber-950 dark:text-amber-200">
                 <Info className="w-4 h-4 text-amber-700 dark:text-amber-400 shrink-0 mt-0.5" />
                 <span>
-                  <strong>Testnet only:</strong> PREDOCK runs on Base Sepolia using test USDC. No real funds are used.
+                  <strong>Mainnet Beta:</strong> Real USDC on Base. Stakes are capped and you can lose what you put in.
                 </span>
               </div>
 
@@ -231,8 +234,8 @@ export function OnboardingScreen({
                 </h1>
                 <p className="text-sm md:text-[13px] text-slate-600 dark:text-slate-300 leading-relaxed">
                   {authenticated
-                    ? 'Your Base Sepolia wallet is ready. Jump into the live table.'
-                    : 'Sign up with email via Privy for an instant wallet, or connect your existing wallet.'}
+                    ? 'Your Base wallet is ready. Jump into the live table.'
+                    : 'Sign up with email via Privy for an instant Base wallet, or connect your existing wallet.'}
                 </p>
               </div>
 
@@ -357,6 +360,7 @@ export function OnboardingScreen({
             </div>
           )}
         </footer>
+        </div>
       </div>
     </div>
   );

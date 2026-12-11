@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { shouldShowInitialOnboarding } from './onboarding';
+import { shouldAutoOpenTour, shouldShowInitialOnboarding } from './onboarding';
 
 test('shouldShowInitialOnboarding avoids flashing or replaying onboarding on refresh', () => {
   // While Privy auth is still hydrating, do not show onboarding
@@ -54,6 +54,48 @@ test('shouldShowInitialOnboarding avoids flashing or replaying onboarding on ref
       onboardingCompleted: false,
       authenticated: false,
       authReady: true,
+    }),
+    false,
+  );
+});
+
+test('shouldAutoOpenTour triggers only once for first-time authenticated users', () => {
+  assert.equal(
+    shouldAutoOpenTour({
+      authenticated: true,
+      wasAuthenticated: false,
+      tourCompleted: false,
+      alreadyPromptedThisSession: false,
+    }),
+    true,
+  );
+
+  assert.equal(
+    shouldAutoOpenTour({
+      authenticated: true,
+      wasAuthenticated: false,
+      tourCompleted: true,
+      alreadyPromptedThisSession: false,
+    }),
+    false,
+  );
+
+  assert.equal(
+    shouldAutoOpenTour({
+      authenticated: true,
+      wasAuthenticated: false,
+      tourCompleted: false,
+      alreadyPromptedThisSession: true,
+    }),
+    false,
+  );
+
+  assert.equal(
+    shouldAutoOpenTour({
+      authenticated: true,
+      wasAuthenticated: true,
+      tourCompleted: false,
+      alreadyPromptedThisSession: false,
     }),
     false,
   );

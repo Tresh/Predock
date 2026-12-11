@@ -1,16 +1,19 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AdminModal } from './components/AdminModal';
 import { AssetSelectorBar } from './components/AssetSelectorBar';
+import { BetaBar } from './components/BetaBar';
 import { BottomNav, type AppTab } from './components/BottomNav';
 import { ChatFeed } from './components/ChatFeed';
 import { ConnectModal } from './components/ConnectModal';
 import { DesktopSidebar } from './components/DesktopSidebar';
 import { GuidedTour } from './components/GuidedTour';
 import { HistoryPage } from './components/HistoryPage';
+import { LegalPage, type LegalPageType } from './components/LegalPage';
 import { PredockLogo } from './components/Logo';
 import { OnboardingScreen } from './components/OnboardingScreen';
 import { PoolPriceChart } from './components/PoolPriceChart';
 import { ProfilePage } from './components/ProfilePage';
+import { RiskEligibilityModal } from './components/RiskEligibilityModal';
 import { RoundPanel } from './components/RoundPanel';
 import { ToastBanner } from './components/ToastBanner';
 import { TopBar } from './components/TopBar';
@@ -20,14 +23,23 @@ import { WinCelebrationModal } from './components/WinCelebrationModal';
 import { useActivityFeed } from './hooks/useActivityFeed';
 import { useAssetPoolPrices } from './hooks/useAssetPoolPrices';
 import { AppProviders, useAuthWallet } from './hooks/useAuthWallet';
+import { useCountryGate } from './hooks/useCountryGate';
 import { usePoolPriceChart } from './hooks/usePoolPriceChart';
 import { usePredictionMarket, type TxFeedback } from './hooks/usePredictionMarket';
 import { findAssetById, getConfiguredAssets } from './lib/assets';
-import { Side, type RoundData, type RoundDuration } from './lib/constants';
+import {
+  IS_MARKET_CONFIGURED,
+  Side,
+  type RoundData,
+  type RoundDuration,
+} from './lib/constants';
 import { summarizePoolPriceWindow } from './lib/poolChart';
 import {
   isOnboardingCompleted,
+  isTourCompleted,
   markOnboardingCompleted,
+  markTourCompleted,
+  shouldAutoOpenTour,
   shouldShowInitialOnboarding,
 } from './lib/onboarding';
 import {
@@ -35,6 +47,7 @@ import {
   formatUsdc,
   mapContractError,
   selectRoundForDuration,
+  validateStake,
 } from './lib/predictionMath';
 import {
   isSoundEnabled,
@@ -50,7 +63,7 @@ import {
 } from './lib/soundEffects';
 import { insertActivityRow, isSupabaseConfigured } from './lib/supabase';
 import { applyTheme, getInitialTheme, type ThemeMode } from './lib/theme';
-import { baseSepoliaClient } from './lib/wagmiConfig';
+import { baseMainnetClient } from './lib/wagmiConfig';
 import {
   computeLivePositionPayoutUsdc,
   resolveActiveEntryMarker,
@@ -93,10 +106,13 @@ function PredockGame({ theme, onToggleTheme }: PredockGameProps) {
     connectWithEmail,
     connectExternalWallet,
     disconnectWallet,
-    switchToBaseSepolia,
+    switchToBase,
     setupNoticeOpen,
     closeSetupNotice,
   } = useAuthWallet();
+
+  const countryGate = useCountryGate();
+  const configuredAssets = useMemo(() => getConfiguredAssets(), []);
 
   const {
     rounds,
@@ -104,6 +120,8 @@ function PredockGame({ theme, onToggleTheme }: PredockGameProps) {
     allowance,
     usdcBalance,
     ethBalance,
+    roundCap,
+    assetConfigs,
     priceAdapterAddress,
     loading: roundsLoading,
     positionsLoading,
@@ -112,10 +130,11 @@ function PredockGame({ theme, onToggleTheme }: PredockGameProps) {
     refresh,
     fetchPriceAdapter,
     quotePayout,
+    readFreshAllowance,
     approveUsdc,
     submitBet,
     submitClaim,
-  } = usePredictionMarket(address);
+  } = usePredictionMarket(address, configuredAssets);
 
   const {
     rows: activityRows,
@@ -124,7 +143,6 @@ function PredockGame({ theme, onToggleTheme }: PredockGameProps) {
     appendRow,
   } = useActivityFeed();
 
-  const configuredAssets = useMemo(() => getConfiguredAssets(), []);
   const [selectedAssetId, setSelectedAssetId] = useState<number | null>(
     () => configuredAssets[0]?.id ?? null,
   );
@@ -188,7 +206,18 @@ function PredockGame({ theme, onToggleTheme }: PredockGameProps) {
   const [txFeedback, setTxFeedback] = useState<TxFeedback>({ stage: 'idle' });
   const [mobileKeyboardOpen, setMobileKeyboardOpen] = useState(false);
 
+  // Session-only confirmation (stored strictly in memory so a refresh asks again)
+  const [riskConfirmed, setRiskConfirmed] = useState(false);
+  const [riskModalOpen, setRiskModalOpen] = useState(false);
+  const [pendingBet, setPendingBet] = useState<{
+    round: RoundData;
+    side: number;
+    amount: bigint;
+  } | null>(null);
+  const [legalPage, setLegalPage] = useState<LegalPageType | null>(null);
+
   const wasAuthenticatedRef = useRef(authenticated);
+  const hasAutoPromptedTourRef = useRef(false);
   const seenWinIdsRef = useRef<Set<string>>(loadSeenWinIds(address));
   const audioUnlockedRef = useRef(false);
   const startedMusicRoundsRef = useRef<Set<string>>(new Set());
@@ -302,12 +331,16 @@ function PredockGame({ theme, onToggleTheme }: PredockGameProps) {
       setConnectReason(null);
       setActiveTab('play');
 
-      try {
-        const key = `predock_tour_done_${(address ?? 'user').toLowerCase()}`;
-        if (window.localStorage.getItem(key) !== '1') {
-          setTourOpen(true);
-        }
-      } catch {
+      const tourCompleted = isTourCompleted(address);
+      if (
+        shouldAutoOpenTour({
+          authenticated,
+          wasAuthenticated: prev,
+          tourCompleted,
+          alreadyPromptedThisSession: hasAutoPromptedTourRef.current,
+        })
+      ) {
+        hasAutoPromptedTourRef.current = true;
         setTourOpen(true);
       }
     }
@@ -319,13 +352,9 @@ function PredockGame({ theme, onToggleTheme }: PredockGameProps) {
   }, [authenticated, address]);
 
   const finishTour = useCallback(() => {
+    hasAutoPromptedTourRef.current = true;
     setTourOpen(false);
-    try {
-      const key = `predock_tour_done_${(address ?? 'user').toLowerCase()}`;
-      window.localStorage.setItem(key, '1');
-    } catch {
-      // Ignore storage failure
-    }
+    markTourCompleted(address);
   }, [address]);
 
   const openConnectChooser = useCallback((reason?: string) => {
@@ -439,22 +468,55 @@ function PredockGame({ theme, onToggleTheme }: PredockGameProps) {
     setTxFeedback((prev) => (prev.stage === 'idle' ? prev : { stage: 'idle' }));
   }, []);
 
-  const handlePlaceBet = useCallback(
+  const executeBet = useCallback(
     async (round: RoundData, side: number, amount: bigint) => {
       if (!address || amount <= 0n) return;
+      if (!IS_MARKET_CONFIGURED) {
+        setTxFeedback({
+          stage: 'failed',
+          message: 'Market contract address is not configured.',
+        });
+        return;
+      }
+
+      const existingPos = positions[round.id.toString()];
+      const assetCfg = assetConfigs[round.assetId];
+      const validation = validateStake(amount, existingPos?.amount ?? 0n, {
+        minStake: assetCfg?.minStake,
+        maxStake: assetCfg?.maxStake,
+        roundCap,
+        currentPot: round.upPool + round.downPool,
+      });
+
+      if (!validation.valid) {
+        setTxFeedback({
+          stage: 'failed',
+          message:
+            validation.error ||
+            'Your stake is outside the allowed range (1 USDC max per bet).',
+        });
+        return;
+      }
+
       try {
-        if (allowance < amount) {
+        setTxFeedback({
+          stage: 'pending',
+          message: 'Checking wallet setup...',
+        });
+        const currentAllowance = await readFreshAllowance();
+
+        if (currentAllowance < amount) {
           setTxFeedback({
             stage: 'confirm_wallet',
-            message: 'Confirm in wallet (approve USDC)',
+            message: 'Setting up your first bet, one moment',
           });
-          const approveHash = await approveUsdc(amount);
+          const setupHash = await approveUsdc();
           setTxFeedback({
             stage: 'pending',
-            txHash: approveHash,
-            message: 'Pending approval...',
+            txHash: setupHash,
+            message: 'Setting up your first bet, one moment',
           });
-          await baseSepoliaClient.waitForTransactionReceipt({ hash: approveHash });
+          await baseMainnetClient.waitForTransactionReceipt({ hash: setupHash });
         }
 
         setTxFeedback({
@@ -467,7 +529,7 @@ function PredockGame({ theme, onToggleTheme }: PredockGameProps) {
           txHash: betHash,
           message: 'Pending',
         });
-        await baseSepoliaClient.waitForTransactionReceipt({ hash: betHash });
+        await baseMainnetClient.waitForTransactionReceipt({ hash: betHash });
 
         setTxFeedback({
           stage: 'confirmed',
@@ -541,7 +603,33 @@ function PredockGame({ theme, onToggleTheme }: PredockGameProps) {
         });
       }
     },
-    [address, allowance, approveUsdc, submitBet, appendRow, refresh, poolChart.livePrice, selectedAsset?.id, soundOn],
+    [
+      address,
+      positions,
+      assetConfigs,
+      roundCap,
+      readFreshAllowance,
+      approveUsdc,
+      submitBet,
+      appendRow,
+      refresh,
+      poolChart.livePrice,
+      selectedAsset?.id,
+      soundOn,
+    ],
+  );
+
+  const handlePlaceBet = useCallback(
+    async (round: RoundData, side: number, amount: bigint) => {
+      if (!address || amount <= 0n) return;
+      if (!riskConfirmed) {
+        setPendingBet({ round, side, amount });
+        setRiskModalOpen(true);
+        return;
+      }
+      await executeBet(round, side, amount);
+    },
+    [address, riskConfirmed, executeBet],
   );
 
   const handleClaim = useCallback(
@@ -557,7 +645,7 @@ function PredockGame({ theme, onToggleTheme }: PredockGameProps) {
           txHash: claimHash,
           message: 'Pending',
         });
-        await baseSepoliaClient.waitForTransactionReceipt({ hash: claimHash });
+        await baseMainnetClient.waitForTransactionReceipt({ hash: claimHash });
 
         setTxFeedback({
           stage: 'confirmed',
@@ -578,7 +666,7 @@ function PredockGame({ theme, onToggleTheme }: PredockGameProps) {
 
   const handleSwitchNetwork = useCallback(async () => {
     try {
-      await switchToBaseSepolia();
+      await switchToBase();
       setTxFeedback({ stage: 'idle' });
     } catch (err) {
       setTxFeedback({
@@ -586,7 +674,7 @@ function PredockGame({ theme, onToggleTheme }: PredockGameProps) {
         message: mapContractError(err),
       });
     }
-  }, [switchToBaseSepolia]);
+  }, [switchToBase]);
 
   const persistOnboardingSeen = useCallback(() => {
     markOnboardingCompleted();
@@ -610,14 +698,37 @@ function PredockGame({ theme, onToggleTheme }: PredockGameProps) {
   });
 
   const mustGateOnOnboarding = manualOnboarding || showInitialOnboarding;
-  const waitingForAuthRestore = !ready && !initialFlags.autostart && !manualOnboarding;
+  const waitingForAuthRestore =
+    (!ready || countryGate.checking) && !initialFlags.autostart && !manualOnboarding;
+
+  if (countryGate.blocked) {
+    return (
+      <div className="h-[100dvh] w-full overflow-hidden flex flex-col bg-[#F4F6F8] dark:bg-[#0B1117] text-slate-900 dark:text-slate-100">
+        <BetaBar />
+        <div className="flex-1 min-h-0 flex flex-col items-center justify-center p-6 text-center">
+          <div className="max-w-sm rounded-2xl bg-white dark:bg-[#111822] border border-slate-200 dark:border-slate-800 p-6 flex flex-col items-center gap-3 shadow-sm">
+            <PredockLogo size={32} />
+            <h1
+              data-testid="country-blocked-message"
+              className="font-display font-black text-lg text-slate-900 dark:text-white"
+            >
+              This app is not available in your country
+            </h1>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="h-[100dvh] w-full overflow-hidden flex flex-col bg-[#F4F6F8] dark:bg-[#0B1117] text-slate-900 dark:text-slate-100">
       {waitingForAuthRestore ? (
-        <div className="flex-1 flex flex-col items-center justify-center gap-3">
-          <PredockLogo size={36} />
-        </div>
+        <>
+          <BetaBar />
+          <div className="flex-1 flex flex-col items-center justify-center gap-3">
+            <PredockLogo size={36} />
+          </div>
+        </>
       ) : mustGateOnOnboarding ? (
         <OnboardingScreen
           primaryAsset={configuredAssets[0] ?? null}
@@ -648,181 +759,204 @@ function PredockGame({ theme, onToggleTheme }: PredockGameProps) {
             onAdminClick={() => setAdminOpen(true)}
           />
 
-          {!mobileKeyboardOpen && (
-            <AssetSelectorBar
-              assets={configuredAssets}
-              selectedAssetId={selectedAsset?.id ?? null}
-              pricesByAssetId={pricesByAssetId}
-              rounds={rounds}
-              onSelectAsset={(assetId) => {
-                pinnedNonLiveIdRef.current = assetHasOpenRound(rounds, assetId)
-                  ? null
-                  : assetId;
-                setSelectedAssetId(assetId);
-                if (activeTab !== 'play') {
-                  setActiveTab('play');
-                }
-              }}
+          <BetaBar />
+
+          {legalPage ? (
+            <LegalPage
+              page={legalPage}
+              onBack={() => setLegalPage(null)}
+              onSwitchPage={(p) => setLegalPage(p)}
             />
-          )}
-
-          <div className="flex-1 min-h-0 w-full max-w-[1440px] mx-auto flex flex-col md:grid md:grid-cols-[176px_minmax(0,1fr)_224px] lg:grid-cols-[220px_minmax(0,1fr)_300px] xl:grid-cols-[250px_minmax(0,1fr)_360px] md:gap-3 lg:gap-4 md:p-3 lg:p-4 overflow-hidden">
-            {/* Left Column (Desktop): Persistent Navigation & Market Snapshot */}
-            <DesktopSidebar
-              selectedAsset={selectedAsset}
-              activeTab={activeTab}
-              authenticated={authenticated}
-              claimableCount={claimableRounds.length}
-              usdcBalance={usdcBalance}
-              activeRound={activeRound}
-              livePrice={poolChart.livePrice}
-              priceSummary={
-                poolChart.secondTicks.length > 0
-                  ? (summarizePoolPriceWindow(poolChart.secondTicks.slice(-60)) ?? poolChart.summary)
-                  : poolChart.summary
-              }
-              onTabChange={handleTabChange}
-              onConnectClick={() => openConnectChooser()}
-              onStartTour={() => {
-                setActiveTab('play');
-                setTourOpen(true);
-              }}
-            />
-
-            {/* Center Column: Main Game Arena or Active Tab */}
-            <div className="flex-1 min-h-0 h-full flex flex-col overflow-hidden">
-              {activeTab === 'play' && (
-                <main
-                  data-testid="play-arena"
-                  className="flex-1 min-h-0 h-full w-full flex flex-col md:gap-3 overflow-y-auto overscroll-contain chat-scroll"
-                >
-                  <PoolPriceChart
-                    assetTicker={selectedAsset?.ticker ?? ''}
-                    points={poolChart.points}
-                    secondTicks={poolChart.secondTicks}
-                    summary={poolChart.summary}
-                    livePrice={poolChart.livePrice}
-                    lastTickDeltaUsd={poolChart.lastTickDeltaUsd}
-                    lastTickAtMs={poolChart.lastTickAtMs}
-                    momentum={poolChart.momentum}
-                    loading={poolChart.loading}
-                    error={poolChart.error}
-                    entryMarker={activeEntryMarker}
-                    soundEnabled={soundOn}
-                  />
-
-                  <RoundPanel
-                    assetTicker={selectedAsset?.ticker ?? ''}
-                    round={activeRound}
-                    position={activePosition}
-                    loading={roundsLoading}
-                    authenticated={authenticated}
-                    isWrongNetwork={isWrongNetwork}
-                    allowance={allowance}
-                    txFeedback={txFeedback}
-                    onResetTxFeedback={resetTxFeedback}
-                    onQuotePayout={quotePayout}
-                    onConnectWallet={() => openConnectChooser()}
-                    onSwitchNetwork={handleSwitchNetwork}
-                    onPlaceBet={handlePlaceBet}
-                    onClaim={handleClaim}
-                  />
-                </main>
-              )}
-
-              {authenticated && activeTab === 'history' && (
-                <HistoryPage
+          ) : (
+            <>
+              {!mobileKeyboardOpen && (
+                <AssetSelectorBar
                   assets={configuredAssets}
+                  selectedAssetId={selectedAsset?.id ?? null}
+                  pricesByAssetId={pricesByAssetId}
                   rounds={rounds}
-                  positions={positions}
-                  loading={roundsLoading || positionsLoading}
-                  onRefresh={refresh}
-                  onClaim={handleClaim}
+                  onSelectAsset={(assetId) => {
+                    pinnedNonLiveIdRef.current = assetHasOpenRound(rounds, assetId)
+                      ? null
+                      : assetId;
+                    setSelectedAssetId(assetId);
+                    if (activeTab !== 'play') {
+                      setActiveTab('play');
+                    }
+                  }}
                 />
               )}
 
-              {authenticated && activeTab === 'wallet' && (
-                <WalletPage
-                  assets={configuredAssets}
+              <div className="flex-1 min-h-0 w-full max-w-[1440px] mx-auto flex flex-col md:grid md:grid-cols-[176px_minmax(0,1fr)_224px] lg:grid-cols-[220px_minmax(0,1fr)_300px] xl:grid-cols-[250px_minmax(0,1fr)_360px] md:gap-3 lg:gap-4 md:p-3 lg:p-4 overflow-hidden">
+                {/* Left Column (Desktop): Persistent Navigation & Market Snapshot */}
+                <DesktopSidebar
+                  selectedAsset={selectedAsset}
+                  activeTab={activeTab}
                   authenticated={authenticated}
-                  address={address}
-                  isWrongNetwork={isWrongNetwork}
-                  isPrivyConfigured={isPrivyConfigured}
-                  privyError={privyError}
+                  claimableCount={claimableRounds.length}
                   usdcBalance={usdcBalance}
-                  ethBalance={ethBalance}
-                  allowance={allowance}
-                  rounds={rounds}
-                  positions={positions}
-                  activityRows={activityRows}
-                  claimableRounds={claimableRounds}
-                  onConnect={() => openConnectChooser()}
-                  onDisconnect={disconnectWallet}
-                  onSwitchNetwork={handleSwitchNetwork}
-                  onRefresh={refresh}
-                  onClaim={handleClaim}
-                />
-              )}
-
-              {authenticated && activeTab === 'profile' && (
-                <ProfilePage
-                  assets={configuredAssets}
-                  authenticated={authenticated}
-                  address={address}
-                  userEmail={userEmail}
-                  isAdmin={isAdmin}
-                  rounds={rounds}
-                  positions={positions}
-                  soundEnabled={soundOn}
-                  winCelebrationEnabled={winPopupOn}
-                  theme={theme}
-                  onToggleSound={handleToggleSound}
-                  onToggleWinCelebration={handleToggleWinCelebration}
-                  onToggleTheme={onToggleTheme}
-                  onConnect={() => openConnectChooser()}
-                  onClaim={handleClaim}
-                  onOpenAdmin={() => setAdminOpen(true)}
-                  onShowOnboarding={() => setManualOnboarding(true)}
+                  activeRound={activeRound}
+                  livePrice={poolChart.livePrice}
+                  priceSummary={
+                    poolChart.secondTicks.length > 0
+                      ? (summarizePoolPriceWindow(poolChart.secondTicks.slice(-60)) ?? poolChart.summary)
+                      : poolChart.summary
+                  }
+                  onTabChange={handleTabChange}
+                  onConnectClick={() => openConnectChooser()}
                   onStartTour={() => {
                     setActiveTab('play');
                     setTourOpen(true);
                   }}
                 />
+
+                {/* Center Column: Main Game Arena or Active Tab */}
+                <div className="flex-1 min-h-0 h-full flex flex-col overflow-hidden">
+                  {activeTab === 'play' && (
+                    <main
+                      data-testid="play-arena"
+                      className="flex-1 min-h-0 h-full w-full flex flex-col md:gap-3 overflow-y-auto overscroll-contain chat-scroll"
+                    >
+                      <PoolPriceChart
+                        assetTicker={selectedAsset?.ticker ?? ''}
+                        points={poolChart.points}
+                        secondTicks={poolChart.secondTicks}
+                        summary={poolChart.summary}
+                        livePrice={poolChart.livePrice}
+                        lastTickDeltaUsd={poolChart.lastTickDeltaUsd}
+                        lastTickAtMs={poolChart.lastTickAtMs}
+                        momentum={poolChart.momentum}
+                        loading={poolChart.loading}
+                        error={poolChart.error}
+                        entryMarker={activeEntryMarker}
+                        soundEnabled={soundOn}
+                      />
+
+                      <RoundPanel
+                        assetTicker={selectedAsset?.ticker ?? ''}
+                        round={activeRound}
+                        position={activePosition}
+                        roundCap={roundCap}
+                        assetConfig={
+                          selectedAsset
+                            ? assetConfigs[selectedAsset.id]
+                            : activeRound
+                              ? assetConfigs[activeRound.assetId]
+                              : undefined
+                        }
+                        loading={roundsLoading}
+                        authenticated={authenticated}
+                        isWrongNetwork={isWrongNetwork}
+                        txFeedback={txFeedback}
+                        onResetTxFeedback={resetTxFeedback}
+                        onQuotePayout={quotePayout}
+                        onConnectWallet={() => openConnectChooser()}
+                        onSwitchNetwork={handleSwitchNetwork}
+                        onPlaceBet={handlePlaceBet}
+                        onClaim={handleClaim}
+                      />
+                    </main>
+                  )}
+
+                  {authenticated && activeTab === 'history' && (
+                    <HistoryPage
+                      assets={configuredAssets}
+                      rounds={rounds}
+                      positions={positions}
+                      loading={roundsLoading || positionsLoading}
+                      onRefresh={refresh}
+                      onClaim={handleClaim}
+                    />
+                  )}
+
+                  {authenticated && activeTab === 'wallet' && (
+                    <WalletPage
+                      assets={configuredAssets}
+                      authenticated={authenticated}
+                      address={address}
+                      isWrongNetwork={isWrongNetwork}
+                      isPrivyConfigured={isPrivyConfigured}
+                      privyError={privyError}
+                      usdcBalance={usdcBalance}
+                      ethBalance={ethBalance}
+                      allowance={allowance}
+                      rounds={rounds}
+                      positions={positions}
+                      activityRows={activityRows}
+                      claimableRounds={claimableRounds}
+                      onConnect={() => openConnectChooser()}
+                      onDisconnect={disconnectWallet}
+                      onSwitchNetwork={handleSwitchNetwork}
+                      onRefresh={refresh}
+                      onClaim={handleClaim}
+                    />
+                  )}
+
+                  {authenticated && activeTab === 'profile' && (
+                    <ProfilePage
+                      assets={configuredAssets}
+                      authenticated={authenticated}
+                      address={address}
+                      userEmail={userEmail}
+                      isAdmin={isAdmin}
+                      rounds={rounds}
+                      positions={positions}
+                      soundEnabled={soundOn}
+                      winCelebrationEnabled={winPopupOn}
+                      theme={theme}
+                      onToggleSound={handleToggleSound}
+                      onToggleWinCelebration={handleToggleWinCelebration}
+                      onToggleTheme={onToggleTheme}
+                      onConnect={() => openConnectChooser()}
+                      onClaim={handleClaim}
+                      onOpenAdmin={() => setAdminOpen(true)}
+                      onShowOnboarding={() => setManualOnboarding(true)}
+                      onStartTour={() => {
+                        setActiveTab('play');
+                        setTourOpen(true);
+                      }}
+                      onOpenLegal={(page) => setLegalPage(page)}
+                    />
+                  )}
+                </div>
+
+                {/* Right Column (Desktop full height) / Mobile Accordion Dock */}
+                <ChatFeed
+                  assetTicker={selectedAsset?.ticker}
+                  rows={activityRows}
+                  activeRound={activeRound}
+                  activePosition={activePosition}
+                  entryMarker={activeEntryMarker}
+                  userAddress={address}
+                  loading={activityLoading || (roundsLoading && rounds.length === 0)}
+                  error={activityError}
+                  showMobileAccordion={activeTab === 'play' && !mobileKeyboardOpen}
+                />
+              </div>
+
+              <ToastBanner
+                txFeedback={txFeedback}
+                isWrongNetwork={isWrongNetwork}
+                loadError={loadError}
+                onDismiss={resetTxFeedback}
+                onSwitchNetwork={handleSwitchNetwork}
+              />
+
+              {!mobileKeyboardOpen && (
+                <BottomNav
+                  activeTab={activeTab}
+                  authenticated={authenticated}
+                  onTabChange={handleTabChange}
+                  claimableCount={claimableRounds.length}
+                />
               )}
-            </div>
 
-            {/* Right Column (Desktop full height) / Mobile Accordion Dock */}
-            <ChatFeed
-              assetTicker={selectedAsset?.ticker}
-              rows={activityRows}
-              activeRound={activeRound}
-              activePosition={activePosition}
-              entryMarker={activeEntryMarker}
-              userAddress={address}
-              loading={activityLoading || (roundsLoading && rounds.length === 0)}
-              error={activityError}
-              showMobileAccordion={activeTab === 'play' && !mobileKeyboardOpen}
-            />
-          </div>
-
-          <ToastBanner
-            txFeedback={txFeedback}
-            isWrongNetwork={isWrongNetwork}
-            loadError={loadError}
-            onDismiss={resetTxFeedback}
-            onSwitchNetwork={handleSwitchNetwork}
-          />
-
-          {!mobileKeyboardOpen && (
-            <BottomNav
-              activeTab={activeTab}
-              authenticated={authenticated}
-              onTabChange={handleTabChange}
-              claimableCount={claimableRounds.length}
-            />
+              <GuidedTour
+                open={tourOpen && !riskModalOpen}
+                onFinish={finishTour}
+              />
+            </>
           )}
-
-          <GuidedTour open={tourOpen} onFinish={finishTour} />
 
           {isAdmin && (
             <AdminModal
@@ -835,6 +969,25 @@ function PredockGame({ theme, onToggleTheme }: PredockGameProps) {
           )}
         </>
       )}
+
+      <RiskEligibilityModal
+        open={riskModalOpen}
+        hidden={legalPage !== null}
+        onContinue={() => {
+          setRiskConfirmed(true);
+          setRiskModalOpen(false);
+          const nextBet = pendingBet;
+          setPendingBet(null);
+          if (nextBet) {
+            void executeBet(nextBet.round, nextBet.side, nextBet.amount);
+          }
+        }}
+        onCancel={() => {
+          setRiskModalOpen(false);
+          setPendingBet(null);
+        }}
+        onOpenLegal={(page) => setLegalPage(page)}
+      />
 
       <ConnectModal
         open={connectModalOpen}

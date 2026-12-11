@@ -92,35 +92,74 @@ export function getSettlementDetailNote(
   return 'Settled on-chain';
 }
 
+export interface StakeValidationOptions {
+  minStake?: bigint;
+  maxStake?: bigint;
+  roundCap?: bigint | null;
+  currentPot?: bigint;
+}
+
 export function validateStake(
   stake: bigint | null,
   existingUserAmount: bigint = 0n,
+  options: StakeValidationOptions = {},
 ): { valid: boolean; error: string | null } {
+  const minStake =
+    options.minStake && options.minStake > 0n ? options.minStake : MIN_STAKE_USDC;
+  const maxStake =
+    options.maxStake && options.maxStake > 0n ? options.maxStake : MAX_STAKE_USDC;
+
+  const minLabel = formatUsdc(minStake);
+  const maxLabel = formatUsdc(maxStake);
+
   if (stake === null || stake <= 0n) {
-    return { valid: false, error: 'Enter a stake between 1 and 100 USDC.' };
+    return {
+      valid: false,
+      error:
+        minStake === maxStake
+          ? `Enter a stake of ${maxLabel} USDC.`
+          : `Enter a stake between ${minLabel} and ${maxLabel} USDC.`,
+    };
   }
-  if (stake < MIN_STAKE_USDC) {
-    return { valid: false, error: 'Minimum stake is 1 USDC.' };
+  if (stake < minStake) {
+    return { valid: false, error: `Minimum stake is ${minLabel} USDC.` };
   }
-  if (existingUserAmount + stake > MAX_STAKE_USDC) {
+  if (existingUserAmount + stake > maxStake) {
     if (existingUserAmount === 0n) {
       return {
         valid: false,
-        error: 'Maximum stake is 100 USDC per round.',
+        error: `Your stake is outside the allowed range (${maxLabel} USDC max per bet).`,
       };
     }
-    const remaining = MAX_STAKE_USDC - existingUserAmount;
+    const remaining = maxStake - existingUserAmount;
     if (remaining <= 0n) {
       return {
         valid: false,
-        error: 'You reached the 100 USDC limit for this round.',
+        error: `You reached the ${maxLabel} USDC max per bet for this round.`,
       };
     }
     return {
       valid: false,
-      error: `Maximum total is 100 USDC per round (${formatUsdc(remaining)} USDC left).`,
+      error: `Maximum total is ${maxLabel} USDC per round (${formatUsdc(remaining)} USDC left).`,
     };
   }
+
+  const roundCap = options.roundCap ?? 0n;
+  const currentPot = options.currentPot ?? 0n;
+  if (roundCap > 0n && currentPot + stake > roundCap) {
+    const remainingRound = roundCap - currentPot;
+    if (remainingRound <= 0n) {
+      return {
+        valid: false,
+        error: 'This round is full. Try the next round.',
+      };
+    }
+    return {
+      valid: false,
+      error: `Round limit is ${formatUsdc(roundCap)} USDC (${formatUsdc(remainingRound)} USDC left).`,
+    };
+  }
+
   return { valid: true, error: null };
 }
 
@@ -479,7 +518,8 @@ export function computePoolSplit(
 const CONTRACT_ERROR_MAP: Array<[string, string]> = [
   ['OppositeSideBet', 'You already bet the other side in this round.'],
   ['BettingClosed', 'Betting is closed for this round.'],
-  ['StakeOutOfRange', 'Your stake is outside the allowed range.'],
+  ['RoundCapExceeded', 'This round is full. Try the next round.'],
+  ['StakeOutOfRange', 'Your stake is outside the allowed range (1 USDC max per bet).'],
   ['RoundNotOpen', 'This round is no longer open.'],
   ['AlreadyClaimed', 'You already claimed this round.'],
   ['NotAWinner', 'Your side did not win this round.'],
@@ -523,10 +563,10 @@ export function mapContractError(err: unknown): string {
   }
 
   if (
-    /chain|network|84532|wrong network|switch.*chain/i.test(combined) &&
+    /chain|network|8453|wrong network|switch.*chain/i.test(combined) &&
     !/execution reverted/i.test(combined)
   ) {
-    return 'Switch your wallet to Base Sepolia.';
+    return 'Switch your wallet to Base.';
   }
 
   if (/user rejected|user denied|rejected the request|cancelled/i.test(combined)) {
@@ -534,7 +574,7 @@ export function mapContractError(err: unknown): string {
   }
 
   if (/insufficient funds|transfer amount exceeds balance/i.test(combined)) {
-    return 'Insufficient test USDC or Base Sepolia ETH for gas.';
+    return 'Insufficient USDC or Base ETH for gas.';
   }
 
   const shortMsg =

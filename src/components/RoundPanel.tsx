@@ -9,11 +9,16 @@ import {
   X,
 } from 'lucide-react';
 import {
+  BASESCAN_ADDRESS_BASE_URL,
+  BASESCAN_BASE_URL,
+  IS_MARKET_CONFIGURED,
+  MAX_STAKE_USDC,
+  MIN_STAKE_USDC,
   PREDICTION_MARKET_ADDRESS,
-  QUICK_STAKES,
   RoundPhase,
   RoundStatus,
   Side,
+  type AssetConfig,
   type PositionData,
   type RoundData,
 } from '../lib/constants';
@@ -42,10 +47,11 @@ interface RoundPanelProps {
   assetTicker?: string;
   round: RoundData | null;
   position: PositionData | undefined;
+  roundCap: bigint | null;
+  assetConfig?: AssetConfig;
   loading: boolean;
   authenticated: boolean;
   isWrongNetwork: boolean;
-  allowance: bigint;
   txFeedback: TxFeedback;
   onResetTxFeedback: () => void;
   onQuotePayout: (roundId: bigint, side: number, amount: bigint) => Promise<bigint | null>;
@@ -59,10 +65,11 @@ export function RoundPanel({
   assetTicker = '',
   round,
   position,
+  roundCap,
+  assetConfig,
   loading,
   authenticated,
   isWrongNetwork,
-  allowance,
   txFeedback,
   onResetTxFeedback,
   onQuotePayout,
@@ -72,7 +79,7 @@ export function RoundPanel({
   onClaim,
 }: RoundPanelProps) {
   const [selectedSide, setSelectedSide] = useState<number>(Side.Up);
-  const [stakeInput, setStakeInput] = useState<string>('5');
+  const [stakeInput, setStakeInput] = useState<string>('1');
   const [quotedPayout, setQuotedPayout] = useState<bigint | null>(null);
   const [infoOpen, setInfoOpen] = useState<boolean>(false);
   const [nowSeconds, setNowSeconds] = useState<number>(() =>
@@ -102,11 +109,33 @@ export function RoundPanel({
     }
   }, [userAlreadySide, round?.id]);
 
+  const effectiveMinStake =
+    assetConfig && assetConfig.minStake > 0n ? assetConfig.minStake : MIN_STAKE_USDC;
+  const effectiveMaxStake =
+    assetConfig && assetConfig.maxStake > 0n ? assetConfig.maxStake : MAX_STAKE_USDC;
+  const currentPot = round ? round.upPool + round.downPool : 0n;
+
+  const quickPresets = useMemo(() => {
+    const candidates = [1, 5, 10, 25].filter((n) => {
+      const scaled = BigInt(n) * 1_000_000n;
+      return scaled >= effectiveMinStake && scaled <= effectiveMaxStake;
+    });
+    if (candidates.length > 0) return candidates;
+    const maxAsText = formatUsdc(effectiveMaxStake);
+    return [maxAsText];
+  }, [effectiveMinStake, effectiveMaxStake]);
+
   const parsedStake = useMemo(() => parseUsdcInput(stakeInput), [stakeInput]);
   const existingAmount = position?.amount ?? 0n;
   const stakeValidation = useMemo(
-    () => validateStake(parsedStake, existingAmount),
-    [parsedStake, existingAmount],
+    () =>
+      validateStake(parsedStake, existingAmount, {
+        minStake: effectiveMinStake,
+        maxStake: effectiveMaxStake,
+        roundCap,
+        currentPot,
+      }),
+    [parsedStake, existingAmount, effectiveMinStake, effectiveMaxStake, roundCap, currentPot],
   );
 
   const isBettingOpen = Boolean(round && round.phase === RoundPhase.Betting);
@@ -192,14 +221,6 @@ export function RoundPanel({
   const isBusy =
     txFeedback.stage === 'confirm_wallet' || txFeedback.stage === 'pending';
 
-  const needsApproval = Boolean(
-    authenticated &&
-      !isWrongNetwork &&
-      isBettingOpen &&
-      parsedStake &&
-      allowance < parsedStake,
-  );
-
   const upDisabled =
     !round || !isBettingOpen || userAlreadySide === Side.Down || isBusy;
   const downDisabled =
@@ -248,7 +269,7 @@ export function RoundPanel({
     actionLabel = 'Sign in to play';
     actionDisabled = false;
   } else if (isWrongNetwork) {
-    actionLabel = 'Switch to Base Sepolia';
+    actionLabel = 'Switch your wallet to Base';
     actionDisabled = false;
     actionTone = 'warn';
   } else if (currentRoundClaimable) {
@@ -258,9 +279,6 @@ export function RoundPanel({
   } else if (!round || !isBettingOpen) {
     actionLabel = 'Round locked. Wait for next';
     actionDisabled = true;
-  } else if (needsApproval) {
-    actionLabel = `Approve & pick ${selectedSide === Side.Up ? 'UP' : 'DOWN'}`;
-    actionDisabled = isBusy || !stakeValidation.valid;
   } else {
     const winHint =
       selectedPayoutDisplay !== null ? ` · Win ~$${formatUsdc(selectedPayoutDisplay)}` : '';
@@ -505,9 +523,9 @@ export function RoundPanel({
         {/* Stake row + action */}
         <div data-tour="stake-cta" className="flex flex-col gap-2 shrink-0">
           <div className="flex items-center gap-1.5">
-            <div className="relative flex-1 min-w-0">
+            <div className="relative w-24 sm:w-28 shrink-0">
               <label htmlFor="stake-amount-input" className="sr-only">
-                Play amount in dollars
+                Play amount in USDC
               </label>
               <span className="absolute left-3 top-1/2 -translate-y-1/2 font-mono text-xs font-bold text-slate-400 dark:text-slate-500 pointer-events-none">
                 $
@@ -527,35 +545,59 @@ export function RoundPanel({
                   onResetTxFeedback();
                   setStakeInput(e.target.value);
                 }}
-                placeholder="1 - 100"
+                placeholder={
+                  effectiveMinStake === effectiveMaxStake
+                    ? formatUsdc(effectiveMaxStake)
+                    : `${formatUsdc(effectiveMinStake)} - ${formatUsdc(effectiveMaxStake)}`
+                }
                 disabled={isBusy}
-                className="w-full h-9 pl-7 pr-3 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 focus:border-slate-900 dark:focus:border-emerald-400 focus:bg-white dark:focus:bg-slate-950 focus:outline-none font-mono text-base sm:text-sm font-bold text-slate-900 dark:text-white tabular-nums"
+                className="w-full h-9 pl-7 pr-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 focus:border-slate-900 dark:focus:border-emerald-400 focus:bg-white dark:focus:bg-slate-950 focus:outline-none font-mono text-base sm:text-sm font-bold text-slate-900 dark:text-white tabular-nums"
               />
             </div>
 
             <div className="flex items-center gap-1 shrink-0">
-              {QUICK_STAKES.map((preset) => {
-                const isSelected = stakeInput.trim() === String(preset);
+              {quickPresets.map((preset) => {
+                const presetStr = String(preset);
+                const isSelected = stakeInput.trim() === presetStr;
                 return (
                   <button
-                    key={preset}
+                    key={presetStr}
                     type="button"
                     disabled={isBusy}
                     onClick={() => {
                       playTapSound();
                       onResetTxFeedback();
-                      setStakeInput(String(preset));
+                      setStakeInput(presetStr);
                     }}
-                    className={`h-9 min-w-[36px] sm:min-w-[42px] px-1.5 sm:px-2 rounded-xl font-mono text-xs font-bold border transition-colors cursor-pointer ${
+                    className={`h-9 min-w-[36px] sm:min-w-[40px] px-1.5 sm:px-2 rounded-xl font-mono text-xs font-bold border transition-colors cursor-pointer ${
                       isSelected
                         ? 'bg-slate-900 text-white border-slate-900 dark:bg-white dark:text-slate-950 dark:border-white'
                         : 'bg-slate-100 hover:bg-slate-200 text-slate-800 border-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-200 dark:border-slate-700'
                     }`}
                   >
-                    ${preset}
+                    ${presetStr}
                   </button>
                 );
               })}
+            </div>
+
+            <div className="flex-1 min-w-0 flex flex-col items-end justify-center text-right leading-tight">
+              <span
+                data-testid="max-per-bet-label"
+                className="text-[11px] font-semibold text-slate-700 dark:text-slate-200 tabular-nums truncate max-w-full"
+              >
+                Max per bet: {formatUsdc(effectiveMaxStake)} USDC
+              </span>
+              {roundCap !== null && (
+                <span
+                  data-testid="round-cap-label"
+                  className="text-[10px] font-medium text-slate-500 dark:text-slate-400 tabular-nums truncate max-w-full"
+                >
+                  {roundCap === 0n
+                    ? 'No round limit.'
+                    : `Round limit: ${formatUsdc(roundCap)} USDC`}
+                </span>
+              )}
             </div>
           </div>
 
@@ -651,15 +693,25 @@ export function RoundPanel({
               <div className="flex items-center justify-between px-3 py-2">
                 <span className="text-slate-500 dark:text-slate-400">Current Pot</span>
                 <span className="font-mono font-bold text-slate-900 dark:text-white tabular-nums">
-                  ${round ? formatUsdc(round.upPool + round.downPool) : '0'} (Test USDC)
+                  ${round ? formatUsdc(round.upPool + round.downPool) : '0'} USDC
                 </span>
               </div>
               <div className="flex items-center justify-between px-3 py-2">
-                <span className="text-slate-500 dark:text-slate-400">Play Limits</span>
+                <span className="text-slate-500 dark:text-slate-400">Per-bet Limit</span>
                 <span className="font-mono font-bold text-slate-900 dark:text-white">
-                  $1 - $100
+                  {effectiveMinStake === effectiveMaxStake
+                    ? `${formatUsdc(effectiveMaxStake)} USDC`
+                    : `${formatUsdc(effectiveMinStake)} - ${formatUsdc(effectiveMaxStake)} USDC`}
                 </span>
               </div>
+              {roundCap !== null && (
+                <div className="flex items-center justify-between px-3 py-2">
+                  <span className="text-slate-500 dark:text-slate-400">Round Limit</span>
+                  <span className="font-mono font-bold text-slate-900 dark:text-white">
+                    {roundCap === 0n ? 'No round limit.' : `${formatUsdc(roundCap)} USDC`}
+                  </span>
+                </div>
+              )}
               {round && round.status === RoundStatus.Settled && (
                 <div className="flex items-center justify-between px-3 py-2">
                   <span className="text-slate-500 dark:text-slate-400">Settlement</span>
@@ -671,17 +723,21 @@ export function RoundPanel({
             </div>
 
             <p className="text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed">
-              Pick UP or DOWN before the timer locks. If your side wins when the 60s round ends, you split the pot. Uses free Base Sepolia Test USDC.
+              Pick UP or DOWN before the timer locks. If your side wins when the 60s round ends, you split the pot. Uses real USDC on Base.
             </p>
 
             <div className="flex items-center justify-between pt-1">
               <a
-                href={`https://sepolia.basescan.org/address/${PREDICTION_MARKET_ADDRESS}`}
+                href={
+                  IS_MARKET_CONFIGURED
+                    ? `${BASESCAN_ADDRESS_BASE_URL}${PREDICTION_MARKET_ADDRESS}`
+                    : BASESCAN_BASE_URL
+                }
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex items-center gap-1 text-xs font-mono font-semibold text-emerald-700 dark:text-emerald-400 hover:underline"
               >
-                <span>Base Sepolia Contract</span>
+                <span>Base Contract</span>
                 <ExternalLink className="w-3 h-3" />
               </a>
               <button

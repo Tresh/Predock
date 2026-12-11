@@ -2,9 +2,9 @@ import React, { Component, createContext, useContext, useState } from 'react';
 import { PrivyProvider, usePrivy, useWallets } from '@privy-io/react-auth';
 import { WagmiProvider as PrivyWagmiProvider, useSetActiveWallet } from '@privy-io/wagmi';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { baseSepolia } from 'viem/chains';
+import { base } from 'viem/chains';
 import { useAccount, useSwitchChain, WagmiProvider as StandardWagmiProvider } from 'wagmi';
-import { BASE_SEPOLIA_CHAIN_ID } from '../lib/constants';
+import { BASE_MAINNET_CHAIN_ID } from '../lib/constants';
 import { fallbackWagmiConfig, privyWagmiConfig } from '../lib/wagmiConfig';
 
 const privyAppId = (import.meta.env.VITE_PRIVY_APP_ID as string | undefined)?.trim() ?? '';
@@ -26,7 +26,7 @@ interface AuthWalletContextValue {
   connectWithEmail: () => void;
   connectExternalWallet: () => void;
   disconnectWallet: () => Promise<void>;
-  switchToBaseSepolia: () => Promise<void>;
+  switchToBase: () => Promise<void>;
   setupNoticeOpen: boolean;
   closeSetupNotice: () => void;
 }
@@ -59,7 +59,7 @@ function PrivyWalletBridge({ children }: { children: React.ReactNode }) {
   const resolvedAddress = (address ?? primaryWallet?.address) as `0x${string}` | undefined;
   const resolvedChainId = chainId;
   const isWrongNetwork = Boolean(
-    authenticated && resolvedAddress && resolvedChainId && resolvedChainId !== BASE_SEPOLIA_CHAIN_ID,
+    authenticated && resolvedAddress && resolvedChainId && resolvedChainId !== BASE_MAINNET_CHAIN_ID,
   );
 
   const isAdmin = Boolean(
@@ -68,13 +68,13 @@ function PrivyWalletBridge({ children }: { children: React.ReactNode }) {
 
   const userEmail = user?.email?.address;
 
-  const switchToBaseSepolia = async () => {
+  const switchToBase = async () => {
     if (switchChainAsync) {
-      await switchChainAsync({ chainId: BASE_SEPOLIA_CHAIN_ID });
+      await switchChainAsync({ chainId: BASE_MAINNET_CHAIN_ID });
       return;
     }
     if (primaryWallet && 'switchChain' in primaryWallet) {
-      await primaryWallet.switchChain(BASE_SEPOLIA_CHAIN_ID);
+      await primaryWallet.switchChain(BASE_MAINNET_CHAIN_ID);
     }
   };
 
@@ -96,7 +96,7 @@ function PrivyWalletBridge({ children }: { children: React.ReactNode }) {
         disconnectWallet: async () => {
           await logout();
         },
-        switchToBaseSepolia,
+        switchToBase,
         setupNoticeOpen: false,
         closeSetupNotice: () => {},
       }}
@@ -131,7 +131,7 @@ function FallbackWalletBridge({
         connectWithEmail: () => setSetupNoticeOpen(true),
         connectExternalWallet: () => setSetupNoticeOpen(true),
         disconnectWallet: async () => {},
-        switchToBaseSepolia: async () => {},
+        switchToBase: async () => {},
         setupNoticeOpen,
         closeSetupNotice: () => setSetupNoticeOpen(false),
       }}
@@ -205,8 +205,8 @@ export function AppProviders({
               'wallet_connect',
             ],
           },
-          defaultChain: baseSepolia,
-          supportedChains: [baseSepolia],
+          defaultChain: base,
+          supportedChains: [base],
           embeddedWallets: {
             ethereum: {
               createOnLogin: 'users-without-wallets',

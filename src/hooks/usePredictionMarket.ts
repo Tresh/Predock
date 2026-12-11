@@ -1,16 +1,20 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useWriteContract } from 'wagmi';
 import { ERC20_ABI, PREDICTION_MARKET_ABI } from '../lib/abi';
+import type { MarketAsset } from '../lib/assets';
 import {
-  BASE_SEPOLIA_CHAIN_ID,
+  APPROVAL_AMOUNT_USDC,
+  BASE_MAINNET_CHAIN_ID,
+  IS_MARKET_CONFIGURED,
   PREDICTION_MARKET_ADDRESS,
   RoundPhase,
-  TEST_USDC_ADDRESS,
+  USDC_ADDRESS,
+  type AssetConfig,
   type PositionData,
   type RoundData,
 } from '../lib/constants';
 import { isPositionClaimable } from '../lib/predictionMath';
-import { baseSepoliaClient } from '../lib/wagmiConfig';
+import { baseMainnetClient } from '../lib/wagmiConfig';
 
 export interface TxFeedback {
   stage: 'idle' | 'confirm_wallet' | 'pending' | 'confirmed' | 'failed';
@@ -19,12 +23,17 @@ export interface TxFeedback {
   message?: string;
 }
 
-export function usePredictionMarket(userAddress?: `0x${string}`) {
+export function usePredictionMarket(
+  userAddress?: `0x${string}`,
+  assets: ReadonlyArray<MarketAsset> = [],
+) {
   const [rounds, setRounds] = useState<RoundData[]>([]);
   const [positions, setPositions] = useState<Record<string, PositionData>>({});
   const [allowance, setAllowance] = useState<bigint>(0n);
   const [usdcBalance, setUsdcBalance] = useState<bigint>(0n);
   const [ethBalance, setEthBalance] = useState<bigint>(0n);
+  const [roundCap, setRoundCap] = useState<bigint | null>(null);
+  const [assetConfigs, setAssetConfigs] = useState<Record<number, AssetConfig>>({});
   const [priceAdapterAddress, setPriceAdapterAddress] = useState<string>('');
   const [loading, setLoading] = useState<boolean>(true);
   const [positionsReadyAddress, setPositionsReadyAddress] = useState<string | null>(null);
@@ -36,6 +45,19 @@ export function usePredictionMarket(userAddress?: `0x${string}`) {
   const { writeContractAsync } = useWriteContract();
 
   const refresh = useCallback(async () => {
+    if (!IS_MARKET_CONFIGURED) {
+      setRounds([]);
+      setPositions({});
+      setAllowance(0n);
+      setUsdcBalance(0n);
+      setEthBalance(0n);
+      setRoundCap(null);
+      setAssetConfigs({});
+      setLoadError(null);
+      setLoading(false);
+      return;
+    }
+
     if (isFetchingRef.current) {
       pendingRefetchRef.current = true;
       return;
@@ -43,11 +65,60 @@ export function usePredictionMarket(userAddress?: `0x${string}`) {
     isFetchingRef.current = true;
 
     try {
-      const nextId = (await baseSepoliaClient.readContract({
-        address: PREDICTION_MARKET_ADDRESS,
-        abi: PREDICTION_MARKET_ABI,
-        functionName: 'nextRoundId',
-      })) as bigint;
+      const metaCalls = [
+        {
+          address: PREDICTION_MARKET_ADDRESS,
+          abi: PREDICTION_MARKET_ABI,
+          functionName: 'nextRoundId' as const,
+        },
+        {
+          address: PREDICTION_MARKET_ADDRESS,
+          abi: PREDICTION_MARKET_ABI,
+          functionName: 'roundCap' as const,
+        },
+        ...assets.map((asset) => ({
+          address: PREDICTION_MARKET_ADDRESS,
+          abi: PREDICTION_MARKET_ABI,
+          functionName: 'assets' as const,
+          args: [asset.id] as const,
+        })),
+      ];
+
+      const metaResults = await baseMainnetClient.multicall({
+        contracts: metaCalls,
+        allowFailure: true,
+      });
+
+      const nextIdRes = metaResults[0];
+      if (nextIdRes?.status !== 'success') {
+        throw nextIdRes?.error ?? new Error('Unable to read nextRoundId');
+      }
+      const nextId = nextIdRes.result as bigint;
+
+      const roundCapRes = metaResults[1];
+      if (roundCapRes?.status === 'success') {
+        setRoundCap(roundCapRes.result as bigint);
+      }
+
+      if (assets.length > 0) {
+        const nextAssetConfigs: Record<number, AssetConfig> = {};
+        assets.forEach((asset, idx) => {
+          const assetRes = metaResults[2 + idx];
+          if (assetRes?.status === 'success' && assetRes.result) {
+            const [enabled, minStake, maxStake] = assetRes.result as readonly [
+              boolean,
+              bigint,
+              bigint,
+            ];
+            nextAssetConfigs[asset.id] = {
+              enabled: Boolean(enabled),
+              minStake,
+              maxStake,
+            };
+          }
+        });
+        setAssetConfigs(nextAssetConfigs);
+      }
 
       const latestId = nextId > 1n ? nextId - 1n : 0n;
       const startId = latestId > 200n ? latestId - 199n : 1n;
@@ -75,7 +146,7 @@ export function usePredictionMarket(userAddress?: `0x${string}`) {
           },
         ]);
 
-        const results = await baseSepoliaClient.multicall({
+        const results = await baseMainnetClient.multicall({
           contracts: calls,
           allowFailure: true,
         });
@@ -134,13 +205,13 @@ export function usePredictionMarket(userAddress?: `0x${string}`) {
       if (userAddress) {
         const userCalls = [
           {
-            address: TEST_USDC_ADDRESS,
+            address: USDC_ADDRESS,
             abi: ERC20_ABI,
             functionName: 'allowance' as const,
             args: [userAddress, PREDICTION_MARKET_ADDRESS] as const,
           },
           {
-            address: TEST_USDC_ADDRESS,
+            address: USDC_ADDRESS,
             abi: ERC20_ABI,
             functionName: 'balanceOf' as const,
             args: [userAddress] as const,
@@ -154,11 +225,11 @@ export function usePredictionMarket(userAddress?: `0x${string}`) {
         ];
 
         const [userResults, nativeBal] = await Promise.all([
-          baseSepoliaClient.multicall({
+          baseMainnetClient.multicall({
             contracts: userCalls,
             allowFailure: true,
           }),
-          baseSepoliaClient.getBalance({ address: userAddress }).catch(() => 0n),
+          baseMainnetClient.getBalance({ address: userAddress }).catch(() => 0n),
         ]);
 
         setEthBalance(nativeBal);
@@ -204,7 +275,7 @@ export function usePredictionMarket(userAddress?: `0x${string}`) {
     } catch (err) {
       setLoadError(
         err instanceof Error
-          ? 'Could not reach Base Sepolia RPC.'
+          ? 'Could not reach Base RPC.'
           : 'Unable to load rounds.',
       );
     } finally {
@@ -215,13 +286,14 @@ export function usePredictionMarket(userAddress?: `0x${string}`) {
         void refreshRef.current();
       }
     }
-  }, [userAddress]);
+  }, [userAddress, assets]);
 
   refreshRef.current = refresh;
 
   const fetchPriceAdapter = useCallback(async () => {
+    if (!IS_MARKET_CONFIGURED) return;
     try {
-      const adapter = (await baseSepoliaClient.readContract({
+      const adapter = (await baseMainnetClient.readContract({
         address: PREDICTION_MARKET_ADDRESS,
         abi: PREDICTION_MARKET_ABI,
         functionName: 'priceAdapter',
@@ -248,6 +320,7 @@ export function usePredictionMarket(userAddress?: `0x${string}`) {
   );
 
   useEffect(() => {
+    if (!IS_MARKET_CONFIGURED) return;
     const intervalMs = hasLiveRound ? 3000 : 10000;
     const id = window.setInterval(() => {
       void refresh();
@@ -257,10 +330,11 @@ export function usePredictionMarket(userAddress?: `0x${string}`) {
 
   const quotePayout = useCallback(
     async (roundId: bigint, side: number, amount: bigint): Promise<bigint | null> => {
+      if (!IS_MARKET_CONFIGURED) return null;
       if (side !== 1 && side !== 2) return null;
       if (amount <= 0n) return null;
       try {
-        const payout = (await baseSepoliaClient.readContract({
+        const payout = (await baseMainnetClient.readContract({
           address: PREDICTION_MARKET_ADDRESS,
           abi: PREDICTION_MARKET_ABI,
           functionName: 'quotePayout',
@@ -274,28 +348,43 @@ export function usePredictionMarket(userAddress?: `0x${string}`) {
     [],
   );
 
-  const approveUsdc = useCallback(
-    async (amount: bigint) => {
-      const hash = await writeContractAsync({
-        address: TEST_USDC_ADDRESS,
-        abi: ERC20_ABI,
-        functionName: 'approve',
-        args: [PREDICTION_MARKET_ADDRESS, amount],
-        chainId: BASE_SEPOLIA_CHAIN_ID,
-      });
-      return hash;
-    },
-    [writeContractAsync],
-  );
+  const readFreshAllowance = useCallback(async (): Promise<bigint> => {
+    if (!userAddress || !IS_MARKET_CONFIGURED) return 0n;
+    const current = (await baseMainnetClient.readContract({
+      address: USDC_ADDRESS,
+      abi: ERC20_ABI,
+      functionName: 'allowance',
+      args: [userAddress, PREDICTION_MARKET_ADDRESS],
+    })) as bigint;
+    setAllowance(current);
+    return current;
+  }, [userAddress]);
+
+  const approveUsdc = useCallback(async () => {
+    if (!IS_MARKET_CONFIGURED) {
+      throw new Error('Market contract is not configured.');
+    }
+    const hash = await writeContractAsync({
+      address: USDC_ADDRESS,
+      abi: ERC20_ABI,
+      functionName: 'approve',
+      args: [PREDICTION_MARKET_ADDRESS, APPROVAL_AMOUNT_USDC],
+      chainId: BASE_MAINNET_CHAIN_ID,
+    });
+    return hash;
+  }, [writeContractAsync]);
 
   const submitBet = useCallback(
     async (roundId: bigint, side: number, amount: bigint) => {
+      if (!IS_MARKET_CONFIGURED) {
+        throw new Error('Market contract is not configured.');
+      }
       const hash = await writeContractAsync({
         address: PREDICTION_MARKET_ADDRESS,
         abi: PREDICTION_MARKET_ABI,
         functionName: 'bet',
         args: [roundId, side, amount],
-        chainId: BASE_SEPOLIA_CHAIN_ID,
+        chainId: BASE_MAINNET_CHAIN_ID,
       });
       return hash;
     },
@@ -304,12 +393,15 @@ export function usePredictionMarket(userAddress?: `0x${string}`) {
 
   const submitClaim = useCallback(
     async (roundId: bigint) => {
+      if (!IS_MARKET_CONFIGURED) {
+        throw new Error('Market contract is not configured.');
+      }
       const hash = await writeContractAsync({
         address: PREDICTION_MARKET_ADDRESS,
         abi: PREDICTION_MARKET_ABI,
         functionName: 'claim',
         args: [roundId],
-        chainId: BASE_SEPOLIA_CHAIN_ID,
+        chainId: BASE_MAINNET_CHAIN_ID,
       });
       return hash;
     },
@@ -333,6 +425,8 @@ export function usePredictionMarket(userAddress?: `0x${string}`) {
     allowance,
     usdcBalance,
     ethBalance,
+    roundCap,
+    assetConfigs,
     priceAdapterAddress,
     loading,
     positionsLoading,
@@ -341,6 +435,7 @@ export function usePredictionMarket(userAddress?: `0x${string}`) {
     refresh,
     fetchPriceAdapter,
     quotePayout,
+    readFreshAllowance,
     approveUsdc,
     submitBet,
     submitClaim,

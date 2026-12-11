@@ -52,7 +52,7 @@ export function ConnectModal({
           </h2>
           <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
             {reason ||
-              'Choose Privy email login for an instant Base Sepolia wallet, or connect your own external wallet.'}
+              'Choose Privy email login for an instant Base wallet, or connect your own external wallet.'}
           </p>
         </div>
 
@@ -82,7 +82,7 @@ export function ConnectModal({
                 Continue with Privy (Email)
               </div>
               <div className="text-[11px] text-slate-300 dark:text-slate-900 leading-tight mt-0.5">
-                Instant sign up & embedded Base Sepolia wallet
+                Instant sign up & embedded Base wallet
               </div>
             </div>
           </button>
@@ -111,7 +111,7 @@ export function ConnectModal({
         </div>
 
         <p className="text-[11px] text-slate-400 dark:text-slate-500 text-center">
-          Base Sepolia Testnet · Test USDC only
+          Base Mainnet Beta · Real USDC · Stakes are capped
         </p>
       </div>
     </div>

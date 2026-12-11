@@ -14,10 +14,21 @@ export interface PoolTokenMeta {
   tokenAddress: string | null;
 }
 
-export const BASE_MAINNET_RPC_URLS = [
-  'https://base-rpc.publicnode.com',
-  'https://mainnet.base.org',
-] as const;
+const configuredMainnetRpc =
+  typeof import.meta !== 'undefined'
+    ? (
+        (import.meta as unknown as { env?: Record<string, string | undefined> }).env
+          ?.VITE_BASE_MAINNET_RPC_URL ?? ''
+      ).trim()
+    : '';
+
+export const BASE_MAINNET_RPC_URLS: readonly string[] = Array.from(
+  new Set([
+    ...(configuredMainnetRpc ? [configuredMainnetRpc] : []),
+    'https://base-rpc.publicnode.com',
+    'https://mainnet.base.org',
+  ]),
+);
 
 export const CHART_REFRESH_INTERVAL_MS = 30_000 as const;
 export const TRADES_REFRESH_INTERVAL_MS = 12_000 as const;

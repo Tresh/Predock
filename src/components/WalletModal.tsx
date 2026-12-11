@@ -63,7 +63,7 @@ export function WalletModal({
               <code className="font-mono text-emerald-700 dark:text-emerald-400 font-semibold">
                 VITE_PRIVY_APP_ID
               </code>{' '}
-              in your environment variables to enable email login and embedded wallets on Base Sepolia.
+              in your environment variables to enable email login and embedded wallets on Base.
             </p>
           </div>
         ) : (
@@ -91,7 +91,7 @@ export function WalletModal({
               </div>
               <div className="pt-1 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between text-xs">
                 <span className="text-slate-500 dark:text-slate-400">
-                  Test USDC balance
+                  USDC balance
                 </span>
                 <span className="font-mono font-bold text-slate-900 dark:text-white tabular-nums">
                   {formatUsdc(usdcBalance)} USDC

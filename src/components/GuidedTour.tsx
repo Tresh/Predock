@@ -18,7 +18,7 @@ const TOUR_STEPS: TourStep[] = [
   {
     selector: '[data-tour="stake-cta"]',
     title: 'Stake & Claim Winnings',
-    body: 'Choose $1 to $100 test USDC, check live UP and DOWN payouts, and tap here to bet or claim.',
+    body: 'Choose your capped USDC stake, check live UP and DOWN payouts, and tap here to bet or claim.',
   },
   {
     selector: '[data-tour="feed"]',
@@ -28,7 +28,7 @@ const TOUR_STEPS: TourStep[] = [
   {
     selector: '[data-tour="nav"]',
     title: 'History, Wallet & Profile',
-    body: 'Browse past rounds, inspect your Base Sepolia balances and transactions, or adjust audio anytime.',
+    body: 'Browse past rounds, inspect your Base balances and transactions, or adjust audio anytime.',
   },
 ];
 

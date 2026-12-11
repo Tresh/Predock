@@ -16,11 +16,13 @@ import {
 import { formatEther } from 'viem';
 import { findAssetById, type MarketAsset } from '../lib/assets';
 import {
+  BASESCAN_ADDRESS_BASE_URL,
   BASESCAN_TX_BASE_URL,
+  IS_MARKET_CONFIGURED,
   PREDICTION_MARKET_ADDRESS,
   RoundStatus,
   Side,
-  TEST_USDC_ADDRESS,
+  USDC_ADDRESS,
   type ActivityRow,
   type PositionData,
   type RoundData,
@@ -126,7 +128,7 @@ export function WalletPage({
             Wallet
           </h1>
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            Base Sepolia · Chain ID 84532
+            Base · Chain ID 8453
           </p>
         </div>
 
@@ -152,7 +154,7 @@ export function WalletPage({
                 Sign in to view wallet
               </h2>
               <p className="text-xs text-slate-600 dark:text-slate-300">
-                Sign in with email via Privy to create or access your Base Sepolia wallet and bet history.
+                Sign in with email via Privy to create or access your Base wallet and bet history.
               </p>
             </div>
           </div>
@@ -183,7 +185,7 @@ export function WalletPage({
             <div className="rounded-2xl bg-amber-50 dark:bg-amber-500/15 border border-amber-300 dark:border-amber-500/40 p-3 flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 text-xs text-amber-900 dark:text-amber-200 font-semibold">
                 <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
-                <span>Switch your wallet to Base Sepolia.</span>
+                <span>Switch your wallet to Base.</span>
               </div>
               <button
                 type="button"
@@ -203,7 +205,7 @@ export function WalletPage({
               </span>
               <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
                 <ShieldCheck className="w-3.5 h-3.5" />
-                Base Sepolia
+                Base
               </span>
             </div>
 
@@ -228,7 +230,7 @@ export function WalletPage({
             <div className="grid grid-cols-2 gap-2.5">
               <div className="rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-3">
                 <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                  Test USDC
+                  USDC balance
                 </div>
                 <div className="font-display font-black text-lg text-slate-900 dark:text-white tabular-nums mt-0.5">
                   {formatUsdc(usdcBalance)}{' '}
@@ -252,7 +254,7 @@ export function WalletPage({
 
             <div className="flex items-center justify-between text-xs pt-1 border-t border-slate-100 dark:border-slate-800">
               <span className="text-slate-500 dark:text-slate-400">
-                Market USDC allowance
+                Ready-to-bet limit
               </span>
               <span className="font-mono font-bold text-slate-800 dark:text-slate-200 tabular-nums">
                 {formatUsdc(allowance)} USDC
@@ -261,7 +263,7 @@ export function WalletPage({
 
             <div className="grid grid-cols-2 gap-2 pt-1">
               <a
-                href={`https://sepolia.basescan.org/address/${address}`}
+                href={`${BASESCAN_ADDRESS_BASE_URL}${address}`}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="min-h-[40px] rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 text-xs font-semibold flex items-center justify-center gap-1.5"
@@ -453,20 +455,22 @@ export function WalletPage({
       {/* Contracts Reference */}
       <div className="rounded-2xl bg-white dark:bg-[#111822] border border-slate-200 dark:border-slate-800 p-4 flex flex-col gap-2 text-xs shadow-2xs">
         <h2 className="font-display font-bold text-sm text-slate-900 dark:text-white">
-          Testnet Contracts
+          Base Mainnet Contracts
         </h2>
         <div>
           <div className="text-slate-500 dark:text-slate-400">PredictionMarket</div>
           <div className="font-mono text-[11px] text-slate-800 dark:text-slate-200 break-all">
-            {PREDICTION_MARKET_ADDRESS}
+            {IS_MARKET_CONFIGURED
+              ? PREDICTION_MARKET_ADDRESS
+              : 'Set VITE_MARKET_ADDRESS in environment variables'}
           </div>
         </div>
         <div>
           <div className="text-slate-500 dark:text-slate-400">
-            Test USDC (6 decimals)
+            USDC (6 decimals)
           </div>
           <div className="font-mono text-[11px] text-slate-800 dark:text-slate-200 break-all">
-            {TEST_USDC_ADDRESS}
+            {USDC_ADDRESS}
           </div>
         </div>
         {assets.map((asset) => (

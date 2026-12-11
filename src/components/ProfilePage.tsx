@@ -18,6 +18,7 @@ import {
 } from '../lib/predictionMath';
 import { playClaimSound, playTapSound } from '../lib/soundEffects';
 import type { ThemeMode } from '../lib/theme';
+import type { LegalPageType } from './LegalPage';
 
 interface ProfilePageProps {
   assets: ReadonlyArray<MarketAsset>;
@@ -38,6 +39,7 @@ interface ProfilePageProps {
   onOpenAdmin: () => void;
   onShowOnboarding: () => void;
   onStartTour: () => void;
+  onOpenLegal: (page: LegalPageType) => void;
 }
 
 export function ProfilePage({
@@ -59,6 +61,7 @@ export function ProfilePage({
   onOpenAdmin,
   onShowOnboarding,
   onStartTour,
+  onOpenLegal,
 }: ProfilePageProps) {
   const playedEntries = rounds
     .map((round) => ({
@@ -358,23 +361,49 @@ export function ProfilePage({
         )}
       </div>
 
-      {/* Testnet & Market Info (kept here instead of cluttering the Play screen) */}
+      {/* Beta & Market Info (kept here instead of cluttering the Play screen) */}
       <div className="rounded-2xl bg-white dark:bg-[#111822] border border-slate-200 dark:border-slate-800 p-4 flex flex-col gap-2 shadow-2xs">
         <h2 className="font-display font-bold text-sm text-slate-900 dark:text-white">
-          Testnet & Market Info
+          Beta &amp; Market Info
         </h2>
         <ul className="text-xs text-slate-500 dark:text-slate-400 space-y-1.5 leading-relaxed">
-          <li>· Network: Base Sepolia testnet using test USDC only (no real funds).</li>
+          <li>· Network: Base mainnet using real USDC (beta stakes are capped).</li>
           <li>
             · Markets:{' '}
             {assets.length > 0
               ? assets.map((a) => `${a.ticker} (${a.name})`).join(', ')
               : 'Configured via VITE_ASSETS'}
-            , 60s rounds running 24/7.
+            , 60s rounds.
           </li>
           <li>· Chart vs Settlement: The chart shows pool price for display only; round settlement uses the signed worker TWAP from each market pool on Base.</li>
-          <li>· Stakes & Payouts: 1 to 100 test USDC per user per round, one side per round. 3% fee on total pool; ties or one-sided rounds refund in full.</li>
+          <li>· Stakes &amp; Payouts: Stakes are capped by the contract, one side per round. 3% fee on total pool; ties or one-sided rounds refund in full.</li>
         </ul>
+
+        <div className="flex items-center gap-3 pt-1 text-xs">
+          <button
+            type="button"
+            onClick={() => {
+              playTapSound();
+              onOpenLegal('terms');
+            }}
+            className="font-semibold text-emerald-700 hover:text-emerald-800 dark:text-emerald-400 dark:hover:text-emerald-300 underline cursor-pointer"
+          >
+            Terms
+          </button>
+          <span aria-hidden="true" className="text-slate-300 dark:text-slate-600">
+            ·
+          </span>
+          <button
+            type="button"
+            onClick={() => {
+              playTapSound();
+              onOpenLegal('risk');
+            }}
+            className="font-semibold text-emerald-700 hover:text-emerald-800 dark:text-emerald-400 dark:hover:text-emerald-300 underline cursor-pointer"
+          >
+            Risk
+          </button>
+        </div>
       </div>
     </main>
   );

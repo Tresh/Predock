@@ -8,6 +8,24 @@ export const PREDICTION_MARKET_ABI = [
   },
   {
     type: 'function',
+    name: 'roundCap',
+    stateMutability: 'view',
+    inputs: [],
+    outputs: [{ name: '', type: 'uint256' }],
+  },
+  {
+    type: 'function',
+    name: 'assets',
+    stateMutability: 'view',
+    inputs: [{ name: 'id', type: 'uint32' }],
+    outputs: [
+      { name: 'enabled', type: 'bool' },
+      { name: 'minStake', type: 'uint256' },
+      { name: 'maxStake', type: 'uint256' },
+    ],
+  },
+  {
+    type: 'function',
     name: 'getRound',
     stateMutability: 'view',
     inputs: [{ name: 'id', type: 'uint256' }],
@@ -94,6 +112,7 @@ export const PREDICTION_MARKET_ABI = [
   { type: 'error', name: 'OppositeSideBet', inputs: [] },
   { type: 'error', name: 'BettingClosed', inputs: [] },
   { type: 'error', name: 'StakeOutOfRange', inputs: [] },
+  { type: 'error', name: 'RoundCapExceeded', inputs: [] },
   { type: 'error', name: 'RoundNotOpen', inputs: [] },
   { type: 'error', name: 'AlreadyClaimed', inputs: [] },
   { type: 'error', name: 'NotAWinner', inputs: [] },

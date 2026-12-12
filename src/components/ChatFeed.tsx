@@ -36,6 +36,7 @@ interface ChatFeedProps {
   userAddress?: string;
   loading: boolean;
   error: string | null;
+  mode?: 'auto' | 'inline' | 'sidebar';
   showMobileAccordion?: boolean;
 }
 
@@ -48,21 +49,16 @@ export function ChatFeed({
   userAddress,
   loading,
   error,
+  mode = 'auto',
   showMobileAccordion = true,
 }: ChatFeedProps) {
   const [nowMs, setNowMs] = useState(() => Date.now());
-  const [mobileOpen, setMobileOpen] = useState(false);
+  const [inlineExpanded, setInlineExpanded] = useState(true);
 
   useEffect(() => {
     const id = window.setInterval(() => setNowMs(Date.now()), 15000);
     return () => window.clearInterval(id);
   }, []);
-
-  useEffect(() => {
-    if (!showMobileAccordion && mobileOpen) {
-      setMobileOpen(false);
-    }
-  }, [showMobileAccordion, mobileOpen]);
 
   const sessionRows = useMemo(
     () => getCurrentSessionActivityRows(rows, activeRound),
@@ -123,9 +119,9 @@ export function ChatFeed({
     return sessionRows;
   }, [activeRound, sessionRows, userAddress, entryMarker, activePosition]);
 
-  const toggleMobileAccordion = () => {
+  const toggleInline = () => {
     playTapSound();
-    setMobileOpen((prev) => !prev);
+    setInlineExpanded((prev) => !prev);
   };
 
   const renderFeedRows = () => {
@@ -262,98 +258,89 @@ export function ChatFeed({
     );
   };
 
+  const showSidebar = mode === 'auto' || mode === 'sidebar';
+  const showInline = (mode === 'auto' || mode === 'inline') && showMobileAccordion;
+
   return (
     <>
       {/* Desktop / Laptop Right Column: Full-height Current Session Live Bets */}
-      <aside
-        aria-label="Live bets feed"
-        data-tour="feed"
-        data-testid="live-bets-feed"
-        className="hidden md:flex md:flex-col h-full min-h-0 w-full rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111822] overflow-hidden"
-      >
-        <div className="shrink-0 px-3 lg:px-4 py-2.5 lg:py-3 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2 min-w-0">
-            <span className="w-7 h-7 rounded-lg bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
-              <Users className="w-4 h-4" />
-            </span>
-            <div className="min-w-0">
-              <h2 className="font-display font-extrabold text-sm tracking-tight text-slate-900 dark:text-white leading-none">
-                Live Bets
-              </h2>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
-                {displayRows.length > 0
-                  ? `${displayRows.length} ${displayRows.length === 1 ? 'pick' : 'picks'} in this ${assetTicker ? `${assetTicker} ` : ''}round`
-                  : activeRound
-                    ? `Everyone in this ${assetTicker ? `${assetTicker} ` : ''}round`
-                    : 'Waiting for next round'}
-              </p>
+      {showSidebar && (
+        <aside
+          aria-label="Live bets feed"
+          data-tour="feed"
+          data-testid="live-bets-feed"
+          className="hidden md:flex md:flex-col h-full min-h-0 w-full rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111822] overflow-hidden"
+        >
+          <div className="shrink-0 px-3 lg:px-4 py-2.5 lg:py-3 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="w-7 h-7 rounded-lg bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                <Users className="w-4 h-4" />
+              </span>
+              <div className="min-w-0">
+                <h2 className="font-display font-extrabold text-sm tracking-tight text-slate-900 dark:text-white leading-none">
+                  Live Bets
+                </h2>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                  {displayRows.length > 0
+                    ? `${displayRows.length} ${displayRows.length === 1 ? 'pick' : 'picks'} in this ${assetTicker ? `${assetTicker} ` : ''}round`
+                    : activeRound
+                      ? `Everyone in this ${assetTicker ? `${assetTicker} ` : ''}round`
+                      : 'Waiting for next round'}
+                </p>
+              </div>
             </div>
+
+            <span className="font-mono font-extrabold text-xs text-slate-900 dark:text-white tabular-nums shrink-0">
+              ${summary.potFormatted} Pot
+            </span>
           </div>
 
-          <span className="font-mono font-extrabold text-xs text-slate-900 dark:text-white tabular-nums shrink-0">
-            ${summary.potFormatted} Pot
-          </span>
-        </div>
+          <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain chat-scroll p-3 flex flex-col gap-2">
+            {renderFeedRows()}
+          </div>
+        </aside>
+      )}
 
-        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain chat-scroll p-3 flex flex-col gap-2">
-          {renderFeedRows()}
-        </div>
-      </aside>
-
-      {/* Mobile / Smaller Screens: Non-scrollable Gamified Accordion Bar + Pop-up Sheet */}
-      {showMobileAccordion && (
-        <div className="md:hidden shrink-0 w-full px-3 py-2 bg-[#F4F6F8] dark:bg-[#0B1117]">
+      {/* Mobile / Smaller Screens: Non-fixed inline Live Bets section under the page content */}
+      {showInline && (
+        <section
+          aria-label="Live bets feed"
+          data-tour="feed"
+          data-testid="live-bets-inline"
+          className="md:hidden shrink-0 w-full bg-white dark:bg-[#111822] border-b border-slate-200 dark:border-slate-800"
+        >
           <button
             type="button"
-            data-tour="feed"
             data-testid="live-bets-accordion-toggle"
-            aria-expanded={mobileOpen}
-            aria-controls="mobile-live-bets-sheet"
-            onClick={toggleMobileAccordion}
-            className={`w-full min-h-[46px] px-3.5 py-2 rounded-xl border-2 flex items-center justify-between gap-2 transition-all cursor-pointer active:scale-[0.99] shadow-2xs ${
-              mobileOpen
-                ? 'bg-slate-900 border-slate-900 text-white dark:bg-emerald-500 dark:border-emerald-400 dark:text-slate-950'
-                : 'bg-white hover:bg-slate-50 border-slate-200 text-slate-900 dark:bg-[#111822] dark:hover:bg-slate-800/90 dark:border-slate-700 dark:text-white'
-            }`}
+            aria-expanded={inlineExpanded}
+            aria-controls="mobile-live-bets-list"
+            onClick={toggleInline}
+            className="w-full px-3 py-2.5 flex items-center justify-between gap-2 bg-slate-50/70 dark:bg-slate-900/50 hover:bg-slate-100/80 dark:hover:bg-slate-800/70 transition-colors cursor-pointer"
           >
             <div className="flex items-center gap-2 min-w-0">
-              <span
-                className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${
-                  mobileOpen
-                    ? 'bg-white/15 text-emerald-300 dark:bg-slate-950/15 dark:text-slate-950'
-                    : 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
-                }`}
-              >
+              <span className="w-7 h-7 rounded-lg bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
                 <Users className="w-3.5 h-3.5" />
               </span>
 
               <div className="flex flex-col items-start min-w-0 text-left">
                 <div className="flex items-center gap-1.5">
-                  <span className="font-display font-extrabold text-xs tracking-tight whitespace-nowrap">
+                  <span className="font-display font-extrabold text-xs tracking-tight text-slate-900 dark:text-white whitespace-nowrap">
                     Live Bets
                   </span>
                   {summary.liveCount > 0 && (
-                    <span
-                      className={`font-mono text-[10px] font-bold tabular-nums ${
-                        mobileOpen
-                          ? 'text-emerald-300 dark:text-slate-900'
-                          : 'text-emerald-600 dark:text-emerald-400'
-                      }`}
-                    >
+                    <span className="font-mono text-[10px] font-bold text-emerald-600 dark:text-emerald-400 tabular-nums">
                       · {summary.liveCount} live
                     </span>
                   )}
                 </div>
                 <span
                   data-testid="live-bets-teaser"
-                  className={`font-mono text-[11px] truncate max-w-[185px] sm:max-w-[280px] ${
-                    mobileOpen
-                      ? 'text-slate-300 dark:text-slate-900'
-                      : summary.latestSide === 'UP'
-                        ? 'text-emerald-700 dark:text-emerald-300'
-                        : summary.latestSide === 'DOWN'
-                          ? 'text-rose-700 dark:text-rose-300'
-                          : 'text-slate-500 dark:text-slate-400'
+                  className={`font-mono text-[11px] truncate max-w-[190px] sm:max-w-[280px] ${
+                    summary.latestSide === 'UP'
+                      ? 'text-emerald-700 dark:text-emerald-300'
+                      : summary.latestSide === 'DOWN'
+                        ? 'text-rose-700 dark:text-rose-300'
+                        : 'text-slate-500 dark:text-slate-400'
                   }`}
                 >
                   {summary.teaserText}
@@ -362,83 +349,33 @@ export function ChatFeed({
             </div>
 
             <div className="flex items-center gap-2 shrink-0">
-              <span
-                className={`font-mono font-extrabold text-xs tabular-nums ${
-                  mobileOpen
-                    ? 'text-white dark:text-slate-950'
-                    : 'text-slate-800 dark:text-slate-200'
-                }`}
-              >
+              <span className="font-mono font-extrabold text-xs text-slate-800 dark:text-slate-200 tabular-nums">
                 ${summary.potFormatted} Pot
               </span>
 
               <span
                 aria-hidden="true"
-                className={`w-7 h-7 rounded-lg flex items-center justify-center transition-colors ${
-                  mobileOpen
-                    ? 'bg-white/15 text-white dark:bg-slate-950/15 dark:text-slate-950'
-                    : 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200'
-                }`}
+                className="w-7 h-7 rounded-lg bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200 flex items-center justify-center"
               >
                 <ChevronDown
                   className={`w-4 h-4 transition-transform duration-200 ${
-                    mobileOpen ? 'rotate-0' : 'rotate-180'
+                    inlineExpanded ? 'rotate-180' : 'rotate-0'
                   }`}
                 />
               </span>
             </div>
           </button>
 
-          {/* Pop-Up Accordion Sheet (keeps page 100% unscrollable) */}
-          {mobileOpen && (
-            <>
-              <button
-                type="button"
-                aria-label="Close live bets sheet"
-                onClick={toggleMobileAccordion}
-                className="fixed inset-x-0 top-0 bottom-[56px] z-30 bg-slate-950/45 backdrop-blur-[1.5px] cursor-default"
-              />
-              <section
-                id="mobile-live-bets-sheet"
-                role="region"
-                aria-label="Live bets list"
-                data-testid="live-bets-accordion-panel"
-                className="fixed inset-x-2 bottom-[64px] z-40 max-w-xl mx-auto rounded-2xl bg-white dark:bg-[#111822] border border-slate-200 dark:border-slate-700 shadow-2xl max-h-[60dvh] flex flex-col overflow-hidden animate-chat-in"
-              >
-                <button
-                  type="button"
-                  onClick={toggleMobileAccordion}
-                  aria-label="Collapse live bets"
-                  className="shrink-0 w-full px-3.5 py-2.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2 bg-slate-50/80 dark:bg-slate-900/60 hover:bg-slate-100 dark:hover:bg-slate-800/80 transition-colors cursor-pointer"
-                >
-                  <div className="flex items-center gap-2">
-                    <span className="w-6 h-6 rounded-lg bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
-                      <Users className="w-3.5 h-3.5" />
-                    </span>
-                    <span className="font-display font-extrabold text-sm text-slate-900 dark:text-white">
-                      Live Bets
-                    </span>
-                    <span className="font-mono text-xs font-bold text-slate-500 dark:text-slate-400 tabular-nums">
-                      · ${summary.potFormatted} Pot
-                    </span>
-                  </div>
-
-                  <span className="inline-flex items-center gap-1 text-xs font-bold text-slate-600 dark:text-slate-300">
-                    <span>Drop</span>
-                    <ChevronDown className="w-4 h-4" />
-                  </span>
-                </button>
-
-                <div
-                  data-testid="chat-feed-scroll"
-                  className="flex-1 min-h-0 overflow-y-auto overscroll-contain chat-scroll p-3 flex flex-col gap-1.5"
-                >
-                  {renderFeedRows()}
-                </div>
-              </section>
-            </>
+          {inlineExpanded && (
+            <div
+              id="mobile-live-bets-list"
+              data-testid="chat-feed-scroll"
+              className="px-3 pb-3 pt-2 border-t border-slate-100 dark:border-slate-800 flex flex-col gap-1.5"
+            >
+              {renderFeedRows()}
+            </div>
           )}
-        </div>
+        </section>
       )}
     </>
   );

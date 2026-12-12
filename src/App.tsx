@@ -363,13 +363,8 @@ function PredockGame({ theme, onToggleTheme }: PredockGameProps) {
 
   const handleTabChange = useCallback(
     (tab: AppTab) => {
-      if (!authenticated && tab !== 'play') {
-        const label =
-          tab === 'history'
-            ? 'History'
-            : tab === 'wallet'
-              ? 'Wallet'
-              : 'Profile';
+      if (!authenticated && tab !== 'play' && tab !== 'profile') {
+        const label = tab === 'history' ? 'History' : 'Wallet';
         openConnectChooser(
           `Sign in with Privy or connect your wallet to open ${label}.`,
         );
@@ -745,9 +740,7 @@ function PredockGame({ theme, onToggleTheme }: PredockGameProps) {
             authenticated={authenticated}
             isWrongNetwork={isWrongNetwork}
             isAdmin={isAdmin}
-            soundEnabled={soundOn}
             theme={theme}
-            onToggleSound={handleToggleSound}
             onToggleTheme={onToggleTheme}
             onConnectClick={() => openConnectChooser()}
             onWalletClick={() => handleTabChange('wallet')}
@@ -848,6 +841,19 @@ function PredockGame({ theme, onToggleTheme }: PredockGameProps) {
                         onPlaceBet={handlePlaceBet}
                         onClaim={handleClaim}
                       />
+
+                      <ChatFeed
+                        mode="inline"
+                        assetTicker={selectedAsset?.ticker}
+                        rows={activityRows}
+                        activeRound={activeRound}
+                        activePosition={activePosition}
+                        entryMarker={activeEntryMarker}
+                        userAddress={address}
+                        loading={activityLoading || (roundsLoading && rounds.length === 0)}
+                        error={activityError}
+                        showMobileAccordion={!mobileKeyboardOpen}
+                      />
                     </main>
                   )}
 
@@ -885,7 +891,7 @@ function PredockGame({ theme, onToggleTheme }: PredockGameProps) {
                     />
                   )}
 
-                  {authenticated && activeTab === 'profile' && (
+                  {activeTab === 'profile' && (
                     <ProfilePage
                       assets={configuredAssets}
                       authenticated={authenticated}
@@ -913,8 +919,9 @@ function PredockGame({ theme, onToggleTheme }: PredockGameProps) {
                   )}
                 </div>
 
-                {/* Right Column (Desktop full height) / Mobile Accordion Dock */}
+                {/* Right Column (Desktop full height) */}
                 <ChatFeed
+                  mode="sidebar"
                   assetTicker={selectedAsset?.ticker}
                   rows={activityRows}
                   activeRound={activeRound}
@@ -923,7 +930,6 @@ function PredockGame({ theme, onToggleTheme }: PredockGameProps) {
                   userAddress={address}
                   loading={activityLoading || (roundsLoading && rounds.length === 0)}
                   error={activityError}
-                  showMobileAccordion={activeTab === 'play' && !mobileKeyboardOpen}
                 />
               </div>
 

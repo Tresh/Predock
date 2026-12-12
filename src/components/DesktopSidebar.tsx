@@ -52,7 +52,7 @@ export function DesktopSidebar({
     { id: 'play', label: 'Play Arena', icon: Zap },
     { id: 'history', label: 'History', icon: History, requiresAuth: true },
     { id: 'wallet', label: 'Wallet', icon: Wallet, badge: claimableCount, requiresAuth: true },
-    { id: 'profile', label: 'Profile', icon: User, requiresAuth: true },
+    { id: 'profile', label: 'Profile', icon: User },
   ];
 
   const spotPrice = livePrice ?? priceSummary?.latestPrice ?? null;

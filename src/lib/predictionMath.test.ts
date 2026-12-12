@@ -486,10 +486,15 @@ test('mapContractError maps all custom contract errors to exact plain-language c
   );
 });
 
-test('shortenAddress and formatFeePercent format cleanly', () => {
+test('shortenAddress, formatCompactWalletLabel, and formatFeePercent format cleanly', async () => {
+  const { formatCompactWalletLabel } = await import('./predictionMath');
   assert.equal(
     shortenAddress('0x9266501763D23FF19d8Fe3975D0340097eCC6D7D'),
     '0x9266...6D7D',
+  );
+  assert.equal(
+    formatCompactWalletLabel('0x9266501763D23FF19d8Fe3975D0340097eCC6D7D'),
+    '0x92..D7D',
   );
   assert.equal(formatFeePercent(300), '3%');
   assert.equal(formatFeePercent(250), '2.5%');

@@ -26,7 +26,7 @@ export function BottomNav({
     { id: 'play', label: 'Play', icon: Zap },
     { id: 'history', label: 'History', icon: History, requiresAuth: true },
     { id: 'wallet', label: 'Wallet', icon: Wallet, badge: claimableCount, requiresAuth: true },
-    { id: 'profile', label: 'Profile', icon: User, requiresAuth: true },
+    { id: 'profile', label: 'Profile', icon: User },
   ];
 
   return (

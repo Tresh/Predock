@@ -235,10 +235,10 @@ export function ProfilePage({
         )}
       </div>
 
-      {/* Appearance, Audio & Guide */}
+      {/* Settings */}
       <div className="rounded-2xl bg-white dark:bg-[#111822] border border-slate-200 dark:border-slate-800 p-4 flex flex-col gap-3 shadow-2xs">
         <h2 className="font-display font-bold text-sm text-slate-900 dark:text-white">
-          Appearance, Audio & Guide
+          Settings
         </h2>
 
         <div className="flex items-center justify-between gap-2">

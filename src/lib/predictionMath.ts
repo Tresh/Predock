@@ -249,6 +249,11 @@ export function shortenAddress(address: string): string {
   return `${address.slice(0, 6)}...${address.slice(-4)}`;
 }
 
+export function formatCompactWalletLabel(address: string): string {
+  if (!address || address.length < 10) return address;
+  return `${address.slice(0, 4)}..${address.slice(-3)}`;
+}
+
 export function formatRelativeShortTime(
   isoDate: string,
   nowMs: number = Date.now(),

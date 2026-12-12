@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AdminModal } from './components/AdminModal';
 import { AssetSelectorBar } from './components/AssetSelectorBar';
-import { BetaBar } from './components/BetaBar';
 import { BottomNav, type AppTab } from './components/BottomNav';
 import { ChatFeed } from './components/ChatFeed';
 import { ConnectModal } from './components/ConnectModal';
@@ -704,7 +703,6 @@ function PredockGame({ theme, onToggleTheme }: PredockGameProps) {
   if (countryGate.blocked) {
     return (
       <div className="h-[100dvh] w-full overflow-hidden flex flex-col bg-[#F4F6F8] dark:bg-[#0B1117] text-slate-900 dark:text-slate-100">
-        <BetaBar />
         <div className="flex-1 min-h-0 flex flex-col items-center justify-center p-6 text-center">
           <div className="max-w-sm rounded-2xl bg-white dark:bg-[#111822] border border-slate-200 dark:border-slate-800 p-6 flex flex-col items-center gap-3 shadow-sm">
             <PredockLogo size={32} />
@@ -723,12 +721,9 @@ function PredockGame({ theme, onToggleTheme }: PredockGameProps) {
   return (
     <div className="h-[100dvh] w-full overflow-hidden flex flex-col bg-[#F4F6F8] dark:bg-[#0B1117] text-slate-900 dark:text-slate-100">
       {waitingForAuthRestore ? (
-        <>
-          <BetaBar />
-          <div className="flex-1 flex flex-col items-center justify-center gap-3">
-            <PredockLogo size={36} />
-          </div>
-        </>
+        <div className="flex-1 flex flex-col items-center justify-center gap-3">
+          <PredockLogo size={36} />
+        </div>
       ) : mustGateOnOnboarding ? (
         <OnboardingScreen
           primaryAsset={configuredAssets[0] ?? null}
@@ -758,8 +753,6 @@ function PredockGame({ theme, onToggleTheme }: PredockGameProps) {
             onWalletClick={() => handleTabChange('wallet')}
             onAdminClick={() => setAdminOpen(true)}
           />
-
-          <BetaBar />
 
           {legalPage ? (
             <LegalPage

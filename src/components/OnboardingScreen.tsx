@@ -13,7 +13,6 @@ import {
 import type { MarketAsset } from '../lib/assets';
 import { playTapSound } from '../lib/soundEffects';
 import type { ThemeMode } from '../lib/theme';
-import { BetaBar } from './BetaBar';
 import { PredockLogo } from './Logo';
 
 interface OnboardingScreenProps {
@@ -49,13 +48,11 @@ export function OnboardingScreen({
   const tickerLabel = primaryAsset?.ticker ?? 'Stock';
 
   return (
-    <div className="h-[100dvh] w-full overflow-hidden bg-[#F4F6F8] dark:bg-[#0B1117] text-slate-900 dark:text-slate-100 flex flex-col select-none">
-      <BetaBar />
-      <div className="flex-1 min-h-0 flex flex-col justify-between md:items-center md:justify-center px-4 py-3 sm:py-5 md:p-6 overflow-hidden">
-        <div
-          data-testid="onboarding-card"
-          className="max-w-md w-full mx-auto flex-1 min-h-0 flex flex-col justify-between gap-3 md:flex-none md:w-[min(456px,calc(100dvh-4.5rem))] md:max-w-none md:aspect-square md:rounded-3xl md:bg-white md:dark:bg-[#111822] md:border md:border-slate-200 md:dark:border-slate-800 md:shadow-xl md:p-6"
-        >
+    <div className="h-[100dvh] w-full overflow-hidden bg-[#F4F6F8] dark:bg-[#0B1117] text-slate-900 dark:text-slate-100 flex flex-col justify-between md:items-center md:justify-center px-4 py-4 sm:py-6 md:p-6 select-none">
+      <div
+        data-testid="onboarding-card"
+        className="max-w-md w-full mx-auto flex-1 min-h-0 flex flex-col justify-between gap-3 md:flex-none md:w-[min(472px,calc(100dvh-2.5rem))] md:max-w-none md:aspect-square md:rounded-3xl md:bg-white md:dark:bg-[#111822] md:border md:border-slate-200 md:dark:border-slate-800 md:shadow-xl md:p-6"
+      >
         {/* Top bar: Logo + Step bars + Theme & Skip */}
         <header className="shrink-0 flex items-center justify-between gap-2">
           <PredockLogo size={28} />
@@ -360,7 +357,6 @@ export function OnboardingScreen({
             </div>
           )}
         </footer>
-        </div>
       </div>
     </div>
   );

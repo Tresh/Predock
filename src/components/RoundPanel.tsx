@@ -9,6 +9,7 @@ import {
   X,
 } from 'lucide-react';
 import {
+  APPROVAL_AMOUNT_USDC,
   BASESCAN_ADDRESS_BASE_URL,
   BASESCAN_BASE_URL,
   IS_MARKET_CONFIGURED,
@@ -648,15 +649,20 @@ export function RoundPanel({
           data-testid="round-info-modal"
           className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-[2px] flex items-center justify-center p-4"
         >
-          <div className="w-full max-w-sm rounded-2xl bg-white dark:bg-[#111822] border border-slate-200 dark:border-slate-800 shadow-2xl p-4 flex flex-col gap-3">
+          <div className="w-full max-w-sm max-h-[88dvh] overflow-y-auto chat-scroll rounded-2xl bg-white dark:bg-[#111822] border border-slate-200 dark:border-slate-800 shadow-2xl p-4 flex flex-col gap-3">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <span className="w-7 h-7 rounded-lg bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
                   <Info className="w-4 h-4" />
                 </span>
-                <h2 className="font-display font-extrabold text-base text-slate-900 dark:text-white">
-                  How It Works
-                </h2>
+                <div className="flex items-center gap-1.5">
+                  <h2 className="font-display font-extrabold text-base text-slate-900 dark:text-white">
+                    How It Works
+                  </h2>
+                  <span className="px-1.5 py-0.5 rounded-md bg-amber-100 dark:bg-amber-500/20 border border-amber-300 dark:border-amber-500/40 text-amber-900 dark:text-amber-300 font-mono text-[10px] font-extrabold uppercase leading-none">
+                    BETA
+                  </span>
+                </div>
               </div>
               <button
                 type="button"
@@ -671,6 +677,10 @@ export function RoundPanel({
               </button>
             </div>
 
+            <div className="rounded-xl bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-700/60 px-3 py-2 text-[11px] font-semibold text-amber-950 dark:text-amber-100 leading-snug">
+              BETA. Real money. Stakes are capped. You can lose what you put in.
+            </div>
+
             <div className="rounded-xl bg-slate-50 dark:bg-slate-900/80 border border-slate-200/80 dark:border-slate-800 divide-y divide-slate-200/70 dark:divide-slate-800 text-xs">
               <div className="flex items-center justify-between px-3 py-2">
                 <span className="text-slate-500 dark:text-slate-400">Active Round</span>
@@ -682,6 +692,12 @@ export function RoundPanel({
                 <span className="text-slate-500 dark:text-slate-400">Market & Length</span>
                 <span className="font-mono font-bold text-slate-900 dark:text-white">
                   {assetTicker ? `${assetTicker} · 60s` : '60s'}
+                </span>
+              </div>
+              <div className="flex items-center justify-between px-3 py-2">
+                <span className="text-slate-500 dark:text-slate-400">Network & Asset</span>
+                <span className="font-mono font-bold text-slate-900 dark:text-white">
+                  Base · Real USDC
                 </span>
               </div>
               <div className="flex items-center justify-between px-3 py-2">
@@ -722,9 +738,25 @@ export function RoundPanel({
               )}
             </div>
 
-            <p className="text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed">
-              Pick UP or DOWN before the timer locks. If your side wins when the 60s round ends, you split the pot. Uses real USDC on Base.
-            </p>
+            <div className="rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200/80 dark:border-slate-800 p-3 flex flex-col gap-1.5 text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed">
+              <div className="font-display font-bold text-xs text-slate-900 dark:text-white">
+                Beta Rules &amp; Details
+              </div>
+              <ul className="space-y-1">
+                <li>
+                  · <strong>Pick a side:</strong> Choose UP or DOWN before the 60s lock timer runs out. You can only play one side per round.
+                </li>
+                <li>
+                  · <strong>Real USDC &amp; caps:</strong> Bets settle on Base mainnet (Chain ID 8453) with real USDC and a small amount of Base ETH for gas. Limits are read directly from the contract.
+                </li>
+                <li>
+                  · <strong>First-bet setup:</strong> Your first bet includes a one-time wallet setup capped at {formatUsdc(APPROVAL_AMOUNT_USDC)} USDC (never unlimited).
+                </li>
+                <li>
+                  · <strong>Payouts &amp; refunds:</strong> Signed pool prices decide the winning side. Winners split the pot minus the 3% fee; ties or one-sided rounds refund in full.
+                </li>
+              </ul>
+            </div>
 
             <div className="flex items-center justify-between pt-1">
               <a

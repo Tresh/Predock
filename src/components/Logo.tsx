@@ -1,4 +1,10 @@
-export function PredockLogo({ size = 28 }: { size?: number }) {
+export function PredockLogo({
+  size = 28,
+  showBeta = true,
+}: {
+  size?: number;
+  showBeta?: boolean;
+}) {
   return (
     <div className="inline-flex items-center gap-2 shrink-0 select-none">
       <svg
@@ -28,9 +34,19 @@ export function PredockLogo({ size = 28 }: { size?: number }) {
           strokeLinejoin="round"
         />
       </svg>
-      <span className="font-display font-black text-lg tracking-tight text-slate-900 dark:text-white whitespace-nowrap">
-        PREDOCK
-      </span>
+      <div className="inline-flex items-center gap-1.5">
+        <span className="font-display font-black text-lg tracking-tight text-slate-900 dark:text-white whitespace-nowrap">
+          PREDOCK
+        </span>
+        {showBeta && (
+          <span
+            data-testid="beta-tag"
+            className="px-1.5 py-0.5 rounded-md bg-amber-100 dark:bg-amber-500/20 border border-amber-300 dark:border-amber-500/40 text-amber-900 dark:text-amber-300 font-mono text-[10px] font-extrabold tracking-wider uppercase leading-none whitespace-nowrap"
+          >
+            BETA
+          </span>
+        )}
+      </div>
     </div>
   );
 }

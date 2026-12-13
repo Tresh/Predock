@@ -257,10 +257,24 @@ export function RoundPanel({
   const downPayoutDisplay =
     selectedSide === Side.Down && quotedPayout !== null ? quotedPayout : computedDownPayout;
 
+  const isBettingActive = Boolean(isBettingOpen && countdown.secondsLeft > 0);
+  const isLockedCounting = Boolean(
+    round && round.phase === RoundPhase.Locked && countdown.secondsLeft > 0,
+  );
+  const isLockTransition = Boolean(
+    round &&
+      round.phase === RoundPhase.Betting &&
+      countdown.secondsLeft <= 0 &&
+      nowSeconds < Number(round.endTime),
+  );
+  const isWaitingForNextRound =
+    !isBettingActive && !isLockedCounting && !isLockTransition;
+
   let actionLabel = 'Sign in to play';
   let actionDisabled = false;
   let actionTone: 'up' | 'down' | 'claim' | 'warn' | 'neutral' =
     selectedSide === Side.Down ? 'down' : 'up';
+  let actionLoading = isBusy;
 
   if (!authenticated) {
     actionLabel = 'Sign in to play';
@@ -273,10 +287,16 @@ export function RoundPanel({
     actionLabel = 'Claim winnings';
     actionDisabled = isBusy;
     actionTone = 'claim';
-  } else if (!round || !isBettingOpen) {
-    actionLabel = 'Round locked';
+  } else if (isWaitingForNextRound) {
+    actionLabel = 'Loading next round...';
     actionDisabled = true;
     actionTone = 'neutral';
+    actionLoading = true;
+  } else if (!round || !isBettingOpen || isLockTransition) {
+    actionLabel = isLockTransition ? 'Locking round...' : 'Round locked';
+    actionDisabled = true;
+    actionTone = 'neutral';
+    actionLoading = isLockTransition;
   } else {
     actionLabel = selectedSide === Side.Up ? 'Pick UP' : 'Pick DOWN';
     actionDisabled = isBusy || !stakeValidation.valid;
@@ -319,11 +339,17 @@ export function RoundPanel({
     countdown.secondsLeft > 0 &&
     countdown.secondsLeft <= 5;
 
+  const isMovingState = isWaitingForNextRound || isLockTransition;
+
   const statusText = !round && loading
     ? 'Loading...'
-    : isBettingOpen
+    : isBettingActive
       ? 'Betting open'
-      : 'Locked';
+      : isLockedCounting
+        ? 'Locked'
+        : isLockTransition
+          ? 'Locking round'
+          : 'Next round';
 
   return (
     <section
@@ -334,7 +360,7 @@ export function RoundPanel({
         key={`60-${round?.id?.toString() ?? 'empty'}`}
         className="w-full flex flex-col gap-2.5 sm:gap-3 animate-round-swap"
       >
-        {/* 1. One line: round length and Betting open / Locked. Nothing else. */}
+        {/* 1. One line: round length and Betting open / Locked / Next round. Nothing else. */}
         <div className="flex items-center justify-center gap-2 text-xs font-medium">
           <span className="font-mono text-slate-500 dark:text-slate-400">60s</span>
           <span aria-hidden="true" className="text-slate-400 dark:text-slate-600">
@@ -343,9 +369,11 @@ export function RoundPanel({
           <span
             data-testid="round-status-pill"
             className={
-              isBettingOpen
+              isBettingActive
                 ? 'text-green-600 dark:text-green-400 font-semibold'
-                : 'text-slate-500 dark:text-slate-400'
+                : isMovingState
+                  ? 'text-green-600 dark:text-green-400 font-medium'
+                  : 'text-slate-500 dark:text-slate-400'
             }
           >
             {statusText}
@@ -354,35 +382,53 @@ export function RoundPanel({
 
         {/* 2. Large centered countdown (focal point) + 3. Thin progress bar */}
         <div className="flex flex-col items-center gap-1.5 sm:gap-2">
-          <span
-            data-testid="round-countdown"
-            className={`font-display font-black text-[42px] min-[390px]:text-5xl lg:text-6xl leading-none tracking-tight tabular-nums text-center ${
-              !round
-                ? 'text-slate-400 dark:text-slate-500'
-                : isFinalFive
+          {isMovingState ? (
+            <div
+              data-testid="round-countdown"
+              aria-live="polite"
+              className="min-h-[42px] min-[390px]:min-h-[48px] lg:min-h-[60px] flex items-center justify-center gap-2.5 text-slate-700 dark:text-slate-200"
+            >
+              <Loader2 className="w-6 h-6 sm:w-7 sm:h-7 animate-spin text-[#22C55E] shrink-0" />
+              <span className="font-display font-bold text-lg sm:text-xl tracking-tight">
+                {isLockTransition ? 'Locking round...' : 'Loading...'}
+              </span>
+            </div>
+          ) : (
+            <span
+              data-testid="round-countdown"
+              className={`font-display font-black text-[42px] min-[390px]:text-5xl lg:text-6xl leading-none tracking-tight tabular-nums text-center ${
+                isFinalFive
                   ? 'text-red-500 dark:text-red-400'
                   : isUrgent
                     ? 'text-amber-500 dark:text-amber-400'
                     : 'text-slate-900 dark:text-white'
-            }`}
-          >
-            {round ? countdown.formatted : '--:--'}
-          </span>
+              }`}
+            >
+              {countdown.formatted}
+            </span>
+          )}
 
           <div
             aria-hidden="true"
             className="w-full h-1 rounded-full bg-slate-200/80 dark:bg-white/[0.08] overflow-hidden"
           >
-            <div
-              style={{ width: `${timerProgressPct}%` }}
-              className={`h-full rounded-full transition-all duration-700 ease-linear ${
-                isFinalFive
-                  ? 'bg-[#EF4444]'
-                  : isUrgent
-                    ? 'bg-amber-500'
-                    : 'bg-[#22C55E]'
-              }`}
-            />
+            {isMovingState ? (
+              <div
+                data-testid="round-loading-bar"
+                className="h-full rounded-full bg-[#22C55E] animate-progress-sweep"
+              />
+            ) : (
+              <div
+                style={{ width: `${timerProgressPct}%` }}
+                className={`h-full rounded-full transition-all duration-700 ease-linear ${
+                  isFinalFive
+                    ? 'bg-[#EF4444]'
+                    : isUrgent
+                      ? 'bg-amber-500'
+                      : 'bg-[#22C55E]'
+                }`}
+              />
+            )}
           </div>
         </div>
 
@@ -588,7 +634,7 @@ export function RoundPanel({
                       : 'bg-[#22C55E] hover:bg-green-400 text-[#04150B] cursor-pointer'
             }`}
           >
-            {isBusy && <Loader2 className="w-4 h-4 animate-spin" />}
+            {actionLoading && <Loader2 className="w-4 h-4 animate-spin" />}
             <span>{actionLabel}</span>
           </button>
         </div>

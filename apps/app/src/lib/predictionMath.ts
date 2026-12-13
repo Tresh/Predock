@@ -284,11 +284,13 @@ export function getCountdownInfo(
 }
 
 export function shortenAddress(address: string): string {
+  if (typeof address !== 'string') return '';
   if (!address || address.length < 10) return address;
   return `${address.slice(0, 6)}...${address.slice(-4)}`;
 }
 
 export function formatCompactWalletLabel(address: string): string {
+  if (typeof address !== 'string') return '';
   if (!address || address.length < 10) return address;
   return `${address.slice(0, 4)}..${address.slice(-3)}`;
 }
@@ -297,6 +299,7 @@ export function formatRelativeShortTime(
   isoDate: string,
   nowMs: number = Date.now(),
 ): string {
+  if (typeof isoDate !== 'string') return '';
   const ts = Date.parse(isoDate);
   if (Number.isNaN(ts)) return '';
   const diffSec = Math.max(0, Math.floor((nowMs - ts) / 1000));
@@ -580,21 +583,21 @@ export function mapContractError(err: unknown): string {
     parts.push(err);
   } else if (typeof err === 'object') {
     const anyErr = err as {
-      shortMessage?: string;
-      message?: string;
-      reason?: string;
-      data?: { errorName?: string };
+      shortMessage?: unknown;
+      message?: unknown;
+      reason?: unknown;
+      data?: { errorName?: unknown };
       cause?: unknown;
     };
-    if (anyErr.data?.errorName) parts.push(anyErr.data.errorName);
-    if (anyErr.reason) parts.push(anyErr.reason);
-    if (anyErr.shortMessage) parts.push(anyErr.shortMessage);
-    if (anyErr.message) parts.push(anyErr.message);
+    if (typeof anyErr.data?.errorName === 'string') parts.push(anyErr.data.errorName);
+    if (typeof anyErr.reason === 'string') parts.push(anyErr.reason);
+    if (typeof anyErr.shortMessage === 'string') parts.push(anyErr.shortMessage);
+    if (typeof anyErr.message === 'string') parts.push(anyErr.message);
     if (anyErr.cause && typeof anyErr.cause === 'object') {
-      const c = anyErr.cause as { shortMessage?: string; message?: string; reason?: string };
-      if (c.reason) parts.push(c.reason);
-      if (c.shortMessage) parts.push(c.shortMessage);
-      if (c.message) parts.push(c.message);
+      const c = anyErr.cause as { shortMessage?: unknown; message?: unknown; reason?: unknown };
+      if (typeof c.reason === 'string') parts.push(c.reason);
+      if (typeof c.shortMessage === 'string') parts.push(c.shortMessage);
+      if (typeof c.message === 'string') parts.push(c.message);
     }
   }
 
@@ -621,11 +624,12 @@ export function mapContractError(err: unknown): string {
     return 'Insufficient USDC or Base ETH for gas.';
   }
 
-  const shortMsg =
+  const rawShortMsg =
     typeof err === 'object' && err !== null && 'shortMessage' in err
-      ? String((err as { shortMessage?: string }).shortMessage || '')
-      : '';
-  if (shortMsg && shortMsg.length <= 110) {
+      ? (err as { shortMessage?: unknown }).shortMessage
+      : undefined;
+  const shortMsg = typeof rawShortMsg === 'string' ? rawShortMsg.trim() : '';
+  if (shortMsg && shortMsg !== '[object Object]' && shortMsg.length <= 110) {
     return shortMsg;
   }
 

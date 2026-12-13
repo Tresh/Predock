@@ -617,21 +617,29 @@ function PredockGame({
         walletActivity.prependRow(optimisticRow);
 
         if (amount > 0n) {
-          try {
-            const inserted = await postConfirmedBet({
-              wallet: address,
-              assetId: assetIdForBet,
-              roundId: Number(round.id),
-              side: side === Side.Up ? 'UP' : 'DOWN',
-              amount: confirmedAmountStr,
-              txHash: betHash,
-            });
-            if (inserted) {
-              appendRow(inserted);
-              walletActivity.prependRow(inserted);
+          const payload = {
+            wallet: address,
+            assetId: assetIdForBet,
+            roundId: Number(round.id),
+            side: (side === Side.Up ? 'UP' : 'DOWN') as 'UP' | 'DOWN',
+            amount: confirmedAmountStr,
+            txHash: betHash,
+          };
+          for (let attempt = 0; attempt < 2; attempt += 1) {
+            try {
+              const inserted = await postConfirmedBet(payload);
+              if (inserted) {
+                appendRow(inserted);
+                walletActivity.prependRow(inserted);
+              }
+              break;
+            } catch (activityErr) {
+              if (attempt === 0) {
+                await new Promise((resolve) => setTimeout(resolve, 1200));
+                continue;
+              }
+              console.warn('[PREDOCK] Failed to record bet activity:', activityErr);
             }
-          } catch {
-            // Chain transaction succeeded; do not mask confirmation on activity log error
           }
         }
 

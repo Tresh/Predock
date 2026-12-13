@@ -55,7 +55,10 @@ export function useActivityFeed() {
 
       setError(null);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to load activity feed.');
+      const msg = err instanceof Error ? err.message.trim() : '';
+      setError(
+        msg && msg !== '[object Object]' ? msg : 'Unable to load activity feed.',
+      );
     } finally {
       inFlightRef.current = false;
       setLoading(false);

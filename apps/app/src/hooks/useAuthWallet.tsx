@@ -94,13 +94,26 @@ const queryClient = new QueryClient({
 });
 
 function formatAuthError(err: unknown, fallback: string): string {
+  if (typeof err === 'string') {
+    const trimmed = err.trim();
+    if (trimmed && trimmed !== '[object Object]') {
+      return trimmed.length > 140 ? `${trimmed.slice(0, 140)}...` : trimmed;
+    }
+    return fallback;
+  }
   if (err && typeof err === 'object') {
-    const rec = err as { shortMessage?: string; message?: string; code?: number | string };
-    if (rec.code === 4001 || rec.message?.toLowerCase().includes('user rejected')) {
+    const rec = err as { shortMessage?: unknown; message?: unknown; code?: number | string };
+    const msg =
+      typeof rec.message === 'string' && rec.message.trim() !== '[object Object]'
+        ? rec.message.trim()
+        : typeof rec.shortMessage === 'string' && rec.shortMessage.trim() !== '[object Object]'
+          ? rec.shortMessage.trim()
+          : '';
+    if (rec.code === 4001 || msg.toLowerCase().includes('user rejected')) {
       return 'Request canceled in your wallet.';
     }
-    if (rec.message) {
-      return rec.message.length > 140 ? `${rec.message.slice(0, 140)}...` : rec.message;
+    if (msg) {
+      return msg.length > 140 ? `${msg.slice(0, 140)}...` : msg;
     }
   }
   return fallback;

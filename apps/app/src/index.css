@@ -93,10 +93,25 @@ html.dark .chat-scroll::-webkit-scrollbar-thumb:hover {
   animation-play-state: paused;
 }
 
+@keyframes progressSweep {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(310%);
+  }
+}
+
+.animate-progress-sweep {
+  width: 35%;
+  animation: progressSweep 1.35s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-round-swap,
   .animate-chat-in,
-  .animate-marquee {
+  .animate-marquee,
+  .animate-progress-sweep {
     animation: none;
   }
 }

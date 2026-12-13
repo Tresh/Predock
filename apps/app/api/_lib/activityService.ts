@@ -8,6 +8,41 @@ export const BASE_CHAIN_ID = 8453 as const;
 export const PREDICTION_MARKET_ADDRESS =
   '0x1a7b020d888184Cc46Ae8897084867fF144AEc0A' as const;
 
+const DEFAULT_BASE_RPC_URLS = [
+  'https://mainnet.base.org',
+  'https://base-rpc.publicnode.com',
+] as const;
+
+export function resolveNeonDatabaseUrl(override?: string): string {
+  const candidates = [
+    override,
+    process.env.NEON_APP_URL,
+    process.env.NEON_DATABASE_URL,
+    process.env.DATABASE_URL,
+    process.env.POSTGRES_URL,
+  ];
+  for (const candidate of candidates) {
+    const trimmed = candidate?.trim();
+    if (trimmed) return trimmed;
+  }
+  return '';
+}
+
+export function resolvePredictionMarketAddress(override?: string): string {
+  const candidates = [
+    override,
+    process.env.MARKET_ADDRESS,
+    process.env.VITE_MARKET_ADDRESS,
+  ];
+  for (const candidate of candidates) {
+    const trimmed = candidate?.trim();
+    if (trimmed && /^0x[a-fA-F0-9]{40}$/.test(trimmed)) {
+      return trimmed;
+    }
+  }
+  return PREDICTION_MARKET_ADDRESS;
+}
+
 export interface ActivityDbRow {
   id: string;
   chain_id: number;
@@ -85,47 +120,133 @@ export function parseActivityCursor(raw: string | null | undefined): ParsedCurso
   };
 }
 
+function safeScalarText(val: unknown, fallback = ''): string {
+  if (typeof val === 'string') {
+    const trimmed = val.trim();
+    return trimmed === '[object Object]' ? fallback : trimmed;
+  }
+  if (typeof val === 'number' || typeof val === 'bigint') {
+    return String(val);
+  }
+  if (val instanceof Date) {
+    return Number.isNaN(val.getTime()) ? fallback : val.toISOString();
+  }
+  return fallback;
+}
+
 export function formatActivityCursor(
   row: Pick<ActivityDbRow, 'created_at' | 'id'> | undefined,
 ): string | null {
   if (!row) return null;
-  const parsedMs = Date.parse(row.created_at);
-  const ts = Number.isNaN(parsedMs) ? row.created_at : new Date(parsedMs).toISOString();
-  return `${ts}_${String(row.id)}`;
+  const rawCreated = safeScalarText(row.created_at);
+  const id = safeScalarText(row.id);
+  if (!rawCreated || !id) return null;
+  const parsedMs = Date.parse(rawCreated);
+  const ts = Number.isNaN(parsedMs) ? rawCreated : new Date(parsedMs).toISOString();
+  return `${ts}_${id}`;
 }
 
 function normalizeDbRow(raw: Record<string, unknown>): ActivityDbRow {
   const createdRaw = raw.created_at;
+  const createdStr = safeScalarText(createdRaw);
   const createdIso =
-    createdRaw instanceof Date
+    createdRaw instanceof Date && !Number.isNaN(createdRaw.getTime())
       ? createdRaw.toISOString()
-      : typeof createdRaw === 'string' && !Number.isNaN(Date.parse(createdRaw))
-        ? new Date(Date.parse(createdRaw)).toISOString()
-        : String(createdRaw ?? new Date().toISOString());
+      : createdStr && !Number.isNaN(Date.parse(createdStr))
+        ? new Date(Date.parse(createdStr)).toISOString()
+        : new Date().toISOString();
+
+  const sideRaw = safeScalarText(raw.side).toUpperCase();
 
   return {
-    id: String(raw.id),
-    chain_id: Number(raw.chain_id ?? BASE_CHAIN_ID),
-    wallet: String(raw.wallet).toLowerCase(),
-    asset_id: Number(raw.asset_id),
-    round_id: Number(raw.round_id),
-    side: String(raw.side).toUpperCase() === 'DOWN' ? 'DOWN' : 'UP',
-    amount: String(raw.amount),
-    tx_hash: String(raw.tx_hash).toLowerCase(),
+    id: safeScalarText(raw.id),
+    chain_id: Number(raw.chain_id ?? BASE_CHAIN_ID) || BASE_CHAIN_ID,
+    wallet: safeScalarText(raw.wallet).toLowerCase(),
+    asset_id: Number(raw.asset_id ?? 1) || 1,
+    round_id: Number(raw.round_id ?? 0) || 0,
+    side: sideRaw === 'DOWN' ? 'DOWN' : 'UP',
+    amount: safeScalarText(raw.amount, '0') || '0',
+    tx_hash: safeScalarText(raw.tx_hash).toLowerCase(),
     created_at: createdIso,
   };
 }
 
+const neonSchemaReadyByUrl = new Map<string, Promise<void>>();
+
+async function ensureNeonActivitySchema(
+  sql: { query: (text: string, params?: unknown[]) => Promise<unknown> },
+  url: string,
+): Promise<void> {
+  let pending = neonSchemaReadyByUrl.get(url);
+  if (!pending) {
+    pending = (async () => {
+      const ddlStatements = [
+        `CREATE TABLE IF NOT EXISTS activity (
+           id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+           chain_id INT NOT NULL DEFAULT 8453,
+           wallet TEXT NOT NULL,
+           asset_id INT NOT NULL DEFAULT 1,
+           round_id BIGINT NOT NULL,
+           side TEXT NOT NULL CHECK (side IN ('UP', 'DOWN')),
+           amount NUMERIC(18, 6) NOT NULL,
+           tx_hash TEXT NOT NULL UNIQUE,
+           created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+         )`,
+        `ALTER TABLE activity ADD COLUMN IF NOT EXISTS asset_id INT NOT NULL DEFAULT 1`,
+        `CREATE INDEX IF NOT EXISTS activity_chain_created_idx ON activity (chain_id, created_at DESC, id DESC)`,
+        `CREATE INDEX IF NOT EXISTS activity_chain_wallet_created_idx ON activity (chain_id, lower(wallet), created_at DESC, id DESC)`,
+        `CREATE UNIQUE INDEX IF NOT EXISTS activity_lower_tx_hash_idx ON activity (lower(tx_hash))`,
+      ];
+
+      for (const stmt of ddlStatements) {
+        try {
+          await sql.query(stmt);
+        } catch (err) {
+          const pgCode =
+            typeof err === 'object' && err !== null && 'code' in err
+              ? String((err as { code?: unknown }).code)
+              : '';
+          // Least-privilege app roles (e.g. predock_app) lack DDL privileges when schema already exists.
+          if (pgCode === '42501' || pgCode === '42P07' || pgCode === '23505') {
+            continue;
+          }
+          throw err;
+        }
+      }
+    })();
+
+    neonSchemaReadyByUrl.set(
+      url,
+      pending.catch((err) => {
+        neonSchemaReadyByUrl.delete(url);
+        throw err;
+      }),
+    );
+    pending = neonSchemaReadyByUrl.get(url)!;
+  }
+
+  await pending;
+}
+
 export function createNeonActivityDb(connectionString?: string): ActivityDbClient {
-  const url = (connectionString ?? process.env.NEON_APP_URL ?? '').trim();
+  const url = resolveNeonDatabaseUrl(connectionString);
   if (!url) {
-    throw new Error('NEON_APP_URL is not configured');
+    throw new Error('NEON_APP_URL or NEON_DATABASE_URL is not configured');
   }
   const sql = neon(url);
   return {
     async query(text: string, params: unknown[] = []) {
-      const rows = await sql.query(text, params);
-      return rows as Record<string, unknown>[];
+      await ensureNeonActivitySchema(sql, url);
+      const result = (await sql.query(text, params)) as
+        | Record<string, unknown>[]
+        | { rows?: Record<string, unknown>[] };
+      if (Array.isArray(result)) {
+        return result;
+      }
+      if (result && Array.isArray(result.rows)) {
+        return result.rows;
+      }
+      return [];
     },
   };
 }
@@ -243,33 +364,60 @@ export function createInMemoryActivityDb(): ActivityDbClient {
   };
 }
 
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
 export function createBaseChainVerifier(rpcUrl?: string): ChainBetVerifier {
-  const endpoint = (rpcUrl ?? process.env.BASE_MAINNET_RPC_URL ?? '').trim();
-  if (!endpoint) {
+  const candidates = [
+    rpcUrl,
+    process.env.BASE_MAINNET_RPC_URL,
+    process.env.VITE_BASE_MAINNET_RPC_URL,
+    ...DEFAULT_BASE_RPC_URLS,
+  ]
+    .map((u) => u?.trim() ?? '')
+    .filter(Boolean);
+
+  const endpoints = Array.from(new Set(candidates));
+  if (endpoints.length === 0) {
     throw new Error('BASE_MAINNET_RPC_URL is not configured');
   }
-  const client = createPublicClient({
-    chain: base,
-    transport: http(endpoint),
-  });
+
+  const clients = endpoints.map((endpoint) =>
+    createPublicClient({
+      chain: base,
+      transport: http(endpoint, { timeout: 8_000 }),
+    }),
+  );
 
   return {
     async getBetTransaction(txHash: `0x${string}`): Promise<OnChainBetInfo | null> {
-      try {
-        const [receipt, tx] = await Promise.all([
-          client.getTransactionReceipt({ hash: txHash }),
-          client.getTransaction({ hash: txHash }),
-        ]);
-        return {
-          receiptExists: Boolean(receipt),
-          receiptSuccess: receipt?.status === 'success',
-          to: (receipt?.to ?? tx?.to ?? null) as string | null,
-          from: tx.from,
-          input: tx.input,
-        };
-      } catch {
-        return null;
+      const maxAttempts = 3;
+      for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
+        for (const client of clients) {
+          try {
+            const [receipt, tx] = await Promise.all([
+              client.getTransactionReceipt({ hash: txHash }),
+              client.getTransaction({ hash: txHash }),
+            ]);
+            if (receipt && tx) {
+              return {
+                receiptExists: true,
+                receiptSuccess: receipt.status === 'success',
+                to: (receipt.to ?? tx.to ?? null) as string | null,
+                from: tx.from,
+                input: tx.input,
+              };
+            }
+          } catch {
+            // Try next RPC endpoint or retry after short indexing delay
+          }
+        }
+        if (attempt < maxAttempts - 1) {
+          await sleep(750);
+        }
       }
+      return null;
     },
   };
 }
@@ -281,6 +429,7 @@ export function verifyBetTransactionDetails(
     roundId: number;
     side: 'UP' | 'DOWN';
     amountUnits: bigint;
+    expectedMarketAddress?: string;
   },
 ): { ok: true } | { ok: false; reason: string } {
   if (!txInfo || !txInfo.receiptExists) {
@@ -289,9 +438,10 @@ export function verifyBetTransactionDetails(
   if (!txInfo.receiptSuccess) {
     return { ok: false, reason: 'Transaction failed on Base mainnet' };
   }
+  const targetMarketAddress = resolvePredictionMarketAddress(expected.expectedMarketAddress);
   if (
     !txInfo.to ||
-    txInfo.to.toLowerCase() !== PREDICTION_MARKET_ADDRESS.toLowerCase()
+    txInfo.to.toLowerCase() !== targetMarketAddress.toLowerCase()
   ) {
     return { ok: false, reason: 'Transaction was not sent to PredictionMarket' };
   }
@@ -381,7 +531,7 @@ export async function handleActivityPost(
     const inserted = await deps.db.query(
       `INSERT INTO activity (chain_id, wallet, asset_id, round_id, side, amount, tx_hash)
        VALUES ($1, $2, $3, $4, $5, $6, $7)
-       ON CONFLICT (tx_hash) DO NOTHING
+       ON CONFLICT DO NOTHING
        RETURNING id, chain_id, wallet, asset_id, round_id, side, amount, tx_hash, created_at`,
       [BASE_CHAIN_ID, normalizedWallet, assetId, roundId, side, amount, normalizedTxHash],
     );
@@ -542,14 +692,17 @@ export async function handleActivityGetWallet(
 
   const summary = summaryRows[0] ?? {};
 
+  const totalCountNum = Number(summary.total_count ?? pageRows.length);
+  const totalAmountStr = safeScalarText(summary.total_amount, '0') || '0';
+
   return {
     status: 200,
     body: {
       rows: pageRows,
       nextCursor,
       hasMore,
-      totalCount: Number(summary.total_count ?? pageRows.length),
-      totalAmount: String(summary.total_amount ?? '0'),
+      totalCount: Number.isFinite(totalCountNum) ? totalCountNum : pageRows.length,
+      totalAmount: totalAmountStr,
     },
   };
 }

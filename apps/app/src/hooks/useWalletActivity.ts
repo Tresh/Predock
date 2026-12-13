@@ -37,7 +37,10 @@ export function useWalletActivity(walletAddress?: `0x${string}`) {
       setTotalAmount(res.totalAmount);
       setError(null);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to load wallet bets.');
+      const msg = err instanceof Error ? err.message.trim() : '';
+      setError(
+        msg && msg !== '[object Object]' ? msg : 'Unable to load wallet bets.',
+      );
     } finally {
       setLoading(false);
     }
@@ -69,7 +72,10 @@ export function useWalletActivity(walletAddress?: `0x${string}`) {
       setTotalAmount(res.totalAmount);
       setError(null);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to load more bets.');
+      const msg = err instanceof Error ? err.message.trim() : '';
+      setError(
+        msg && msg !== '[object Object]' ? msg : 'Unable to load more bets.',
+      );
     } finally {
       setLoadingMore(false);
     }

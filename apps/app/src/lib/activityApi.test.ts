@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 import {
   POLL_IDLE_STOP_MS,
   POLL_INTERVAL_MS,
+  extractApiErrorMessage,
   mergeFeedRows,
+  normalizeClientActivityRow,
   prependWalletRows,
 } from './activityApi';
 import {
@@ -120,4 +122,44 @@ test('computeWalletActivityStats gives matching stats for History and Profile fr
   assert.equal(stats.pending, 1);
   assert.equal(stats.totalWagered, 4_500_000n);
   assert.equal(stats.netPnl, 940_000n - 2_000_000n);
+});
+
+test('extractApiErrorMessage never turns object errors into [object Object]', () => {
+  assert.equal(
+    extractApiErrorMessage(
+      { error: { code: 'FUNCTION_INVOCATION_FAILED', message: 'Database connection failed' } },
+      'Fallback message',
+    ),
+    'Database connection failed',
+  );
+  assert.equal(
+    extractApiErrorMessage({ error: {} }, 'Unable to load activity feed.'),
+    'Unable to load activity feed.',
+  );
+  assert.equal(
+    extractApiErrorMessage({ error: '[object Object]' }, 'Unable to load wallet bets.'),
+    'Unable to load wallet bets.',
+  );
+  assert.equal(
+    extractApiErrorMessage({ error: 'Transaction failed' }, 'Fallback'),
+    'Transaction failed',
+  );
+});
+
+test('normalizeClientActivityRow strips unexpected object values cleanly', () => {
+  const row = normalizeClientActivityRow({
+    id: 'row-1',
+    wallet: { bad: true },
+    round_id: 99,
+    asset_id: 1,
+    side: 'DOWN',
+    amount: '1.5',
+    tx_hash: '0x' + 'd'.repeat(64),
+    created_at: { nested: 'object' },
+  });
+
+  assert.ok(row);
+  assert.equal(row.wallet, '');
+  assert.equal(Number.isNaN(Date.parse(row.created_at)), false);
+  assert.equal(JSON.stringify(row).includes('[object Object]'), false);
 });

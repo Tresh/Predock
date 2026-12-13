@@ -2,7 +2,7 @@ import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import fs from 'fs';
 import path from 'path';
-import { defineConfig, type Plugin } from 'vite';
+import { defineConfig, loadEnv, type Plugin } from 'vite';
 
 const crossFetchShim = path.resolve(__dirname, 'src/lib/shims/cross-fetch.ts');
 const baseInjectedShim = path.resolve(
@@ -85,7 +85,29 @@ function localActivityApiPlugin(): Plugin {
   };
 }
 
-export default defineConfig(() => {
+const SERVER_ENV_KEYS = [
+  'NEON_APP_URL',
+  'NEON_DATABASE_URL',
+  'DATABASE_URL',
+  'POSTGRES_URL',
+  'BASE_MAINNET_RPC_URL',
+  'VITE_BASE_MAINNET_RPC_URL',
+  'MARKET_ADDRESS',
+  'VITE_MARKET_ADDRESS',
+] as const;
+
+export default defineConfig(({ mode }) => {
+  const rootEnv = loadEnv(mode, path.resolve(__dirname, '../..'), '');
+  const appEnv = loadEnv(mode, __dirname, '');
+  for (const key of SERVER_ENV_KEYS) {
+    if (!process.env[key]?.trim()) {
+      const candidate = appEnv[key]?.trim() || rootEnv[key]?.trim();
+      if (candidate) {
+        process.env[key] = candidate;
+      }
+    }
+  }
+
   return {
     plugins: [
       react(),

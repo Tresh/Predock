@@ -9,6 +9,8 @@ import {
   handleActivityGetFeed,
   handleActivityGetWallet,
   handleActivityPost,
+  resolveNeonDatabaseUrl,
+  verifyBetTransactionDetails,
   type ActivityDbClient,
   type ActivityDbRow,
   type ChainBetVerifier,
@@ -447,4 +449,83 @@ test('7. Wallet query filters to chain_id 8453, paginates with before cursor, an
     () => db.query('DELETE FROM activity WHERE id = $1', ['1']),
     /permission denied/i,
   );
+});
+
+test('8. resolveNeonDatabaseUrl falls back cleanly from NEON_APP_URL to NEON_DATABASE_URL / DATABASE_URL', () => {
+  const prevApp = process.env.NEON_APP_URL;
+  const prevDb = process.env.NEON_DATABASE_URL;
+  const prevDatabase = process.env.DATABASE_URL;
+  const prevPostgres = process.env.POSTGRES_URL;
+
+  try {
+    delete process.env.NEON_APP_URL;
+    process.env.NEON_DATABASE_URL = 'postgres://user:pass@ep-db.neon.tech/predock';
+    delete process.env.DATABASE_URL;
+    delete process.env.POSTGRES_URL;
+
+    assert.equal(
+      resolveNeonDatabaseUrl(),
+      'postgres://user:pass@ep-db.neon.tech/predock',
+    );
+
+    process.env.NEON_APP_URL = 'postgres://user:pass@ep-app.neon.tech/predock';
+    assert.equal(
+      resolveNeonDatabaseUrl(),
+      'postgres://user:pass@ep-app.neon.tech/predock',
+    );
+  } finally {
+    if (prevApp === undefined) delete process.env.NEON_APP_URL;
+    else process.env.NEON_APP_URL = prevApp;
+    if (prevDb === undefined) delete process.env.NEON_DATABASE_URL;
+    else process.env.NEON_DATABASE_URL = prevDb;
+    if (prevDatabase === undefined) delete process.env.DATABASE_URL;
+    else process.env.DATABASE_URL = prevDatabase;
+    if (prevPostgres === undefined) delete process.env.POSTGRES_URL;
+    else process.env.POSTGRES_URL = prevPostgres;
+  }
+});
+
+test('9. verifyBetTransactionDetails respects configured market address and feed sanitizes non-string row values', async () => {
+  const customMarket = '0x2222222222222222222222222222222222222222';
+  const check = verifyBetTransactionDetails(
+    {
+      receiptExists: true,
+      receiptSuccess: true,
+      to: customMarket,
+      from: WALLET_A,
+      input: encodeBetInput(42, 'UP', '1'),
+    },
+    {
+      wallet: WALLET_A,
+      roundId: 42,
+      side: 'UP',
+      amountUnits: parseUnits('1', 6),
+      expectedMarketAddress: customMarket,
+    },
+  );
+  assert.deepEqual(check, { ok: true });
+
+  const mockDb: ActivityDbClient = {
+    async query() {
+      return [
+        {
+          id: 'row-1',
+          chain_id: 8453,
+          wallet: { broken: true },
+          asset_id: 1,
+          round_id: 42,
+          side: 'UP',
+          amount: '1.00',
+          tx_hash: TX_1,
+          created_at: { nested: true },
+        },
+      ];
+    },
+  };
+
+  const feed = await handleActivityGetFeed({ limit: '10' }, { db: mockDb });
+  assert.equal(feed.status, 200);
+  const rows = feed.body.rows as ActivityDbRow[];
+  assert.equal(rows[0].wallet, '');
+  assert.equal(JSON.stringify(feed.body).includes('[object Object]'), false);
 });

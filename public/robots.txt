@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://predock.ai.studio/sitemap.xml
+Sitemap: https://predock.xyz/sitemap.xml

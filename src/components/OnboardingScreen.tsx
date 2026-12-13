@@ -212,15 +212,15 @@ export function OnboardingScreen({
                 <p className="text-sm md:text-[13px] text-slate-600 dark:text-slate-300 leading-relaxed">
                   {authenticated
                     ? 'Your Base wallet is ready. Jump into the live table.'
-                    : 'Sign up with email via Privy for an instant Base wallet, or connect your existing wallet.'}
+                    : 'Sign in with email for an instant Base wallet, or connect your existing wallet.'}
                 </p>
               </div>
 
               {(!isPrivyConfigured || privyError) && !authenticated && (
                 <div className="rounded-xl bg-rose-50 dark:bg-rose-500/15 border border-rose-200 dark:border-rose-500/35 px-3 py-2 text-xs text-rose-800 dark:text-rose-200">
                   {privyError
-                    ? `Wallet login error: ${privyError}`
-                    : 'Set VITE_PRIVY_APP_ID to enable Privy email and wallet login.'}
+                    ? `Sign-in error: ${privyError}`
+                    : 'Set VITE_PRIVY_APP_ID to enable email and wallet login.'}
                 </div>
               )}
             </>
@@ -291,7 +291,7 @@ export function OnboardingScreen({
                 className="w-full min-h-[46px] md:min-h-[44px] px-4 rounded-2xl bg-slate-900 hover:bg-slate-800 dark:bg-emerald-500 dark:hover:bg-emerald-400 active:scale-[0.99] text-white dark:text-slate-950 font-display font-bold text-sm flex items-center justify-center gap-2 transition-transform cursor-pointer"
               >
                 <Mail className="w-4 h-4 text-emerald-400 dark:text-slate-950" />
-                <span>Continue with Privy (Email)</span>
+                <span>Continue with Email</span>
               </button>
 
               <button

@@ -3,10 +3,11 @@ import { AdminModal } from './components/AdminModal';
 import { AssetSelectorBar } from './components/AssetSelectorBar';
 import { BottomNav, type AppTab } from './components/BottomNav';
 import { ChatFeed } from './components/ChatFeed';
-import { ConnectModal } from './components/ConnectModal';
+import { ConnectModal, type AuthModalTab } from './components/ConnectModal';
 import { DesktopSidebar } from './components/DesktopSidebar';
 import { GuidedTour } from './components/GuidedTour';
 import { HistoryPage } from './components/HistoryPage';
+import { LandingPage } from './components/LandingPage';
 import { LegalPage, type LegalPageType } from './components/LegalPage';
 import { PredockLogo } from './components/Logo';
 import { OnboardingScreen } from './components/OnboardingScreen';
@@ -61,6 +62,8 @@ import {
   unlockAudio,
 } from './lib/soundEffects';
 import { insertActivityRow, isSupabaseConfigured } from './lib/supabase';
+import { resolveRouteMode, type RouteMode } from './lib/domainRouting';
+import { applyDomainSeo } from './lib/seo';
 import { applyTheme, getInitialTheme, type ThemeMode } from './lib/theme';
 import { baseMainnetClient } from './lib/wagmiConfig';
 import {
@@ -102,8 +105,10 @@ function PredockGame({ theme, onToggleTheme }: PredockGameProps) {
     isAdmin,
     isPrivyConfigured,
     privyError,
-    connectWithEmail,
-    connectExternalWallet,
+    sendEmailCode,
+    verifyEmailCode,
+    connectInjectedWallet,
+    connectWalletConnectFallback,
     disconnectWallet,
     switchToBase,
     setupNoticeOpen,
@@ -191,6 +196,7 @@ function PredockGame({ theme, onToggleTheme }: PredockGameProps) {
     () => initialFlags.autostart && initialFlags.tour,
   );
   const [connectModalOpen, setConnectModalOpen] = useState(false);
+  const [connectTab, setConnectTab] = useState<AuthModalTab>('email');
   const [connectReason, setConnectReason] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<AppTab>('play');
   const duration: RoundDuration = 60;
@@ -357,7 +363,8 @@ function PredockGame({ theme, onToggleTheme }: PredockGameProps) {
     markTourCompleted(address);
   }, [address]);
 
-  const openConnectChooser = useCallback((reason?: string) => {
+  const openConnectChooser = useCallback((reason?: string, tab: AuthModalTab = 'email') => {
+    setConnectTab(tab);
     setConnectReason(reason ?? null);
     setConnectModalOpen(true);
   }, []);
@@ -367,7 +374,7 @@ function PredockGame({ theme, onToggleTheme }: PredockGameProps) {
       if (!authenticated && tab !== 'play' && tab !== 'profile') {
         const label = tab === 'history' ? 'History' : 'Wallet';
         openConnectChooser(
-          `Sign in with Privy or connect your wallet to open ${label}.`,
+          `Sign in or connect your wallet to open ${label}.`,
         );
         return;
       }
@@ -729,8 +736,8 @@ function PredockGame({ theme, onToggleTheme }: PredockGameProps) {
           onContinueSignedIn={dismissOnboarding}
           onCompleteOnboarding={persistOnboardingSeen}
           onBrowseMarket={dismissOnboarding}
-          onConnectEmail={connectWithEmail}
-          onConnectExternalWallet={connectExternalWallet}
+          onConnectEmail={() => openConnectChooser(undefined, 'email')}
+          onConnectExternalWallet={() => openConnectChooser(undefined, 'wallet')}
         />
       ) : (
         <>
@@ -989,6 +996,7 @@ function PredockGame({ theme, onToggleTheme }: PredockGameProps) {
 
       <ConnectModal
         open={connectModalOpen}
+        initialTab={connectTab}
         reason={connectReason}
         isPrivyConfigured={isPrivyConfigured}
         privyError={privyError}
@@ -996,8 +1004,10 @@ function PredockGame({ theme, onToggleTheme }: PredockGameProps) {
           setConnectModalOpen(false);
           setConnectReason(null);
         }}
-        onConnectEmail={connectWithEmail}
-        onConnectExternalWallet={connectExternalWallet}
+        onSendEmailCode={sendEmailCode}
+        onVerifyEmailCode={verifyEmailCode}
+        onConnectInjectedWallet={connectInjectedWallet}
+        onOpenWalletConnectFallback={connectWalletConnectFallback}
       />
 
       <WalletModal
@@ -1032,15 +1042,63 @@ function PredockGame({ theme, onToggleTheme }: PredockGameProps) {
 
 export default function App() {
   const [theme, setTheme] = useState<ThemeMode>(() => getInitialTheme());
+  const [routeMode, setRouteMode] = useState<RouteMode>(() => {
+    if (typeof window === 'undefined') return 'landing';
+    return resolveRouteMode({
+      hostname: window.location.hostname,
+      pathname: window.location.pathname,
+      search: window.location.search,
+    });
+  });
+
+  const landingAssets = useMemo(() => getConfiguredAssets(), []);
 
   useEffect(() => {
     applyTheme(theme);
   }, [theme]);
 
+  useEffect(() => {
+    if (typeof document === 'undefined' || typeof window === 'undefined') return;
+    document.documentElement.classList.toggle('app-shell', routeMode === 'app');
+    applyDomainSeo(routeMode, window.location.hostname);
+  }, [routeMode]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const onPopState = () => {
+      setRouteMode(
+        resolveRouteMode({
+          hostname: window.location.hostname,
+          pathname: window.location.pathname,
+          search: window.location.search,
+        }),
+      );
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
+
+  const handleEnterLocalApp = useCallback(() => {
+    if (typeof window !== 'undefined') {
+      window.history.pushState({}, '', '/app');
+      window.scrollTo({ top: 0 });
+    }
+    setRouteMode('app');
+  }, []);
+
   const handleToggleTheme = useCallback(() => {
     playTapSound();
     setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
   }, []);
+
+  if (routeMode === 'landing') {
+    return (
+      <LandingPage
+        assets={landingAssets}
+        onEnterLocalApp={handleEnterLocalApp}
+      />
+    );
+  }
 
   return (
     <AppProviders theme={theme}>

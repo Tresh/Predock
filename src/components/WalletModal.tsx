@@ -59,11 +59,11 @@ export function WalletModal({
         {!isPrivyConfigured ? (
           <div className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed space-y-2">
             <p>
-              Privy login is waiting for your App ID. Set{' '}
+              Sign-in is waiting for your App ID. Set{' '}
               <code className="font-mono text-emerald-700 dark:text-emerald-400 font-semibold">
                 VITE_PRIVY_APP_ID
               </code>{' '}
-              in your environment variables to enable email login and embedded wallets on Base.
+              in your environment variables to enable email login and Base wallets.
             </p>
           </div>
         ) : (

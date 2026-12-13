@@ -10,16 +10,23 @@
 html,
 body,
 #root {
-  height: 100%;
-  height: 100dvh;
+  min-height: 100%;
   width: 100%;
   margin: 0;
   padding: 0;
-  overflow: hidden;
-  overscroll-behavior: none;
+  overflow-x: hidden;
   background-color: #f4f6f8;
   color: #0f172a;
   font-family: var(--font-sans);
+}
+
+html.app-shell,
+html.app-shell body,
+html.app-shell #root {
+  height: 100%;
+  height: 100dvh;
+  overflow: hidden;
+  overscroll-behavior: none;
 }
 
 html.dark,

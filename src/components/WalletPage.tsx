@@ -155,7 +155,7 @@ export function WalletPage({
                 Sign in to view wallet
               </h2>
               <p className="text-xs text-slate-600 dark:text-slate-300">
-                Sign in with email via Privy to create or access your Base wallet and bet history.
+                Sign in with email to create or access your Base wallet and bet history.
               </p>
             </div>
           </div>
@@ -164,7 +164,7 @@ export function WalletPage({
             <p className="text-xs text-amber-800 dark:text-amber-200 bg-amber-50 dark:bg-amber-500/15 border border-amber-200 dark:border-amber-500/35 rounded-xl p-2.5">
               {privyError
                 ? privyError
-                : 'Set VITE_PRIVY_APP_ID in your environment variables to enable Privy email login.'}
+                : 'Set VITE_PRIVY_APP_ID in your environment variables to enable email and wallet login.'}
             </p>
           )}
 

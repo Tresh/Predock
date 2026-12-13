@@ -145,9 +145,9 @@ export function ConnectModal({
       aria-modal="true"
       aria-label="Sign in to PREDOCK"
       data-testid="custom-auth-modal"
-      className="fixed inset-0 z-50 bg-slate-900/60 dark:bg-black/75 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4"
+      className="fixed inset-0 z-50 bg-black/60 flex items-end sm:items-center justify-center p-0 sm:p-4"
     >
-      <div className="w-full sm:max-w-sm bg-white dark:bg-[#111822] border border-slate-200 dark:border-white/10 rounded-t-3xl sm:rounded-2xl p-5 flex flex-col gap-4">
+      <div className="w-full sm:max-w-sm bg-white dark:bg-[#111822] rounded-t-3xl sm:rounded-2xl p-5 flex flex-col gap-4">
         <div className="flex items-center justify-between">
           <PredockLogo size={24} />
           <button
@@ -157,7 +157,7 @@ export function ConnectModal({
               onClose();
             }}
             aria-label="Close sign in dialog"
-            className="min-h-[36px] min-w-[36px] rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-white/[0.06] dark:hover:bg-white/[0.1] text-slate-600 dark:text-slate-300 flex items-center justify-center cursor-pointer"
+            className="min-h-[44px] min-w-[44px] rounded-xl hover:bg-slate-100 dark:hover:bg-white/[0.06] text-slate-600 dark:text-slate-300 flex items-center justify-center cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
@@ -174,7 +174,7 @@ export function ConnectModal({
         </div>
 
         {/* Custom segmented switcher */}
-        <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-slate-100 dark:bg-white/[0.05]">
+        <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-slate-100 dark:bg-[#0B1117]">
           <button
             type="button"
             onClick={() => {
@@ -182,9 +182,9 @@ export function ConnectModal({
               setTab('email');
               setErrorMsg(null);
             }}
-            className={`h-9 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
+            className={`min-h-[40px] rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
               tab === 'email'
-                ? 'bg-white text-slate-900 dark:bg-[#182230] dark:text-white'
+                ? 'bg-white text-slate-900 dark:bg-white/10 dark:text-white'
                 : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
             }`}
           >
@@ -198,9 +198,9 @@ export function ConnectModal({
               setTab('wallet');
               setErrorMsg(null);
             }}
-            className={`h-9 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
+            className={`min-h-[40px] rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
               tab === 'wallet'
-                ? 'bg-white text-slate-900 dark:bg-[#182230] dark:text-white'
+                ? 'bg-white text-slate-900 dark:bg-white/10 dark:text-white'
                 : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
             }`}
           >
@@ -286,7 +286,7 @@ export function ConnectModal({
                     setCode('');
                     setErrorMsg(null);
                   }}
-                  className="inline-flex items-center gap-1 text-xs font-semibold text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white cursor-pointer"
+                  className="min-h-[44px] inline-flex items-center gap-1 text-xs font-semibold text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white cursor-pointer"
                 >
                   <ArrowLeft className="w-3.5 h-3.5" />
                   <span>Change email</span>
@@ -339,7 +339,7 @@ export function ConnectModal({
                 type="button"
                 disabled={resendCooldown > 0 || isBusy}
                 onClick={() => void handleResend()}
-                className="text-xs font-semibold text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white disabled:opacity-50 py-1 cursor-pointer"
+                className="min-h-[44px] text-xs font-semibold text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white disabled:opacity-50 py-1 cursor-pointer"
               >
                 {resendCooldown > 0 ? `Resend code in ${resendCooldown}s` : 'Resend code'}
               </button>

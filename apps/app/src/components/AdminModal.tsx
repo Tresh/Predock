@@ -37,10 +37,10 @@ export function AdminModal({
       role="dialog"
       aria-modal="true"
       aria-label="Admin panel"
-      className="fixed inset-0 z-50 bg-slate-900/50 dark:bg-black/70 backdrop-blur-xs flex items-center justify-center p-3"
+      className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-3"
     >
-      <div className="w-full max-w-lg max-h-[85dvh] bg-white dark:bg-[#111822] border border-slate-200 dark:border-slate-800 rounded-2xl flex flex-col overflow-hidden shadow-xl">
-        <div className="flex items-center justify-between px-4 py-3 border-b border-slate-200 dark:border-slate-800">
+      <div className="w-full max-w-lg max-h-[85dvh] bg-white dark:bg-[#111822] rounded-2xl flex flex-col overflow-hidden">
+        <div className="flex items-center justify-between px-5 py-3.5">
           <h2 className="font-display font-bold text-base text-slate-900 dark:text-white">
             Admin Overview
           </h2>
@@ -48,25 +48,25 @@ export function AdminModal({
             type="button"
             onClick={onClose}
             aria-label="Close admin panel"
-            className="min-h-[36px] min-w-[36px] flex items-center justify-center rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-100 dark:text-slate-400 dark:hover:text-white dark:hover:bg-slate-800"
+            className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-slate-500 hover:text-slate-900 hover:bg-slate-100 dark:text-slate-400 dark:hover:text-white dark:hover:bg-white/[0.06] cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        <div className="p-4 overflow-y-auto flex flex-col gap-4 text-xs">
-          <div className="flex flex-col gap-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-3">
+        <div className="px-5 pb-5 overflow-y-auto flex flex-col gap-4 text-xs">
+          <div className="flex flex-col gap-2.5 bg-[#F4F6F8] dark:bg-[#0B1117] rounded-xl p-3.5">
             <div>
               <div className="text-slate-500 dark:text-slate-400">PredictionMarket</div>
-              <div className="font-mono text-slate-900 dark:text-white break-all">
+              <div className="font-mono text-slate-900 dark:text-white break-all mt-0.5">
                 {PREDICTION_MARKET_ADDRESS}
               </div>
             </div>
             <div>
               <div className="text-slate-500 dark:text-slate-400">
-                Price Adapter (priceAdapter())
+                Price Adapter
               </div>
-              <div className="font-mono text-slate-900 dark:text-white break-all">
+              <div className="font-mono text-slate-900 dark:text-white break-all mt-0.5">
                 {priceAdapterAddress || 'Loading...'}
               </div>
             </div>
@@ -81,22 +81,22 @@ export function AdminModal({
                 No rounds recorded yet.
               </p>
             ) : (
-              <div className="flex flex-col gap-1.5">
+              <div className="flex flex-col gap-2">
                 {recent10.map((r) => (
                   <div
                     key={r.id.toString()}
-                    className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2"
+                    className="p-3 rounded-xl bg-[#F4F6F8] dark:bg-[#0B1117] flex items-center justify-between gap-2"
                   >
-                    <div className="flex flex-col">
+                    <div className="flex flex-col gap-0.5">
                       <span className="font-mono font-bold text-slate-900 dark:text-white">
                         #{r.id.toString()} · {r.duration}s · {formatFeePercent(r.feeBps)}
                       </span>
-                      <span className="font-mono text-[11px] text-slate-500 dark:text-slate-400">
+                      <span className="font-mono text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
                         Open {formatContractPrice(r.openPrice)} / Close{' '}
                         {formatContractPrice(r.closePrice)}
                       </span>
                     </div>
-                    <span className="font-semibold text-emerald-700 dark:text-emerald-400 shrink-0">
+                    <span className="font-semibold text-emerald-600 dark:text-emerald-400 shrink-0">
                       {describeOutcome(r.outcome)}
                     </span>
                   </div>

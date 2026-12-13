@@ -266,7 +266,7 @@ export function LandingPage({ assets }: LandingPageProps) {
             data-testid="landing-nav-launch"
             className="min-h-[40px] px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-display font-bold text-sm inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
-            <span>Launch App</span>
+            <span>Start Playing</span>
             <ArrowUpRight className="w-4 h-4 shrink-0" />
           </a>
         </div>
@@ -287,11 +287,11 @@ export function LandingPage({ assets }: LandingPageProps) {
 
           <div className="relative max-w-5xl mx-auto px-4 sm:px-6 pt-12 pb-10 sm:pt-16 sm:pb-12 flex flex-col items-center text-center">
             <div className="flex items-center justify-center gap-2 text-xs font-medium text-slate-600 dark:text-slate-400">
-              <span>Base Mainnet</span>
+              <span>Tokenized Stocks &amp; Markets</span>
               <span aria-hidden="true">·</span>
-              <span>60s Rounds</span>
+              <span>60s USDC Rounds</span>
               <span aria-hidden="true">·</span>
-              <span>USDC</span>
+              <span>Base</span>
             </div>
 
             <h1
@@ -301,11 +301,11 @@ export function LandingPage({ assets }: LandingPageProps) {
                 textWrap: 'balance',
               }}
             >
-              Predict UP or DOWN in 60 seconds.
+              Call the next 60 seconds. Win the pot.
             </h1>
 
             <p className="mt-4 text-base sm:text-lg text-slate-600 dark:text-slate-300 leading-relaxed max-w-xl">
-              Call where the market finishes in one minute using USDC. No order books, no leverage—just fast rounds settled on Base.
+              Pick UP or DOWN on live markets using USDC. No leverage, no charts to manage, and no liquidations—winners split the pot every minute on Base.
             </p>
 
             <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
@@ -314,7 +314,7 @@ export function LandingPage({ assets }: LandingPageProps) {
                 data-testid="landing-hero-launch"
                 className="min-h-[48px] px-7 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-display font-bold text-base inline-flex items-center justify-center gap-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               >
-                <span>Open App</span>
+                <span>Start Playing</span>
                 <ArrowUpRight className="w-4 h-4 shrink-0" />
               </a>
 
@@ -322,7 +322,7 @@ export function LandingPage({ assets }: LandingPageProps) {
                 href="#how-it-works"
                 className="min-h-[48px] px-6 rounded-xl bg-white hover:bg-slate-50 dark:bg-[#111822] dark:hover:bg-white/[0.06] border border-slate-200 dark:border-white/10 text-sm font-semibold text-slate-800 dark:text-slate-100 inline-flex items-center justify-center transition-colors whitespace-nowrap shrink-0"
               >
-                How it works
+                See how it works
               </a>
             </div>
 
@@ -348,38 +348,38 @@ export function LandingPage({ assets }: LandingPageProps) {
           <div className="max-w-6xl mx-auto px-4 sm:px-6 space-y-10">
             <div className="max-w-2xl space-y-2">
               <h2 className="font-display font-black text-2xl sm:text-3xl tracking-tight text-slate-900 dark:text-white">
-                How every round works
+                How a 60-second round works
               </h2>
               <p className="text-sm sm:text-base text-slate-600 dark:text-slate-400">
-                Three steps from pick to payout in one minute.
+                Three quick steps from your prediction to a USDC payout.
               </p>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
               <div className="rounded-2xl border border-slate-200/80 dark:border-white/[0.08] bg-white dark:bg-[#111822] p-6 space-y-2">
                 <h3 className="font-display font-bold text-lg text-slate-900 dark:text-white">
-                  01. Pick a side
+                  01. Pick UP or DOWN
                 </h3>
                 <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
-                  Choose UP or DOWN with USDC during the first 30 seconds while betting is open.
+                  Back your call with USDC during the 30-second entry window. Your stake is always your maximum risk.
                 </p>
               </div>
 
               <div className="rounded-2xl border border-slate-200/80 dark:border-white/[0.08] bg-white dark:bg-[#111822] p-6 space-y-2">
                 <h3 className="font-display font-bold text-lg text-slate-900 dark:text-white">
-                  02. Watch the lock
+                  02. Pool locks at 00:30
                 </h3>
                 <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
-                  At 30 seconds the pool locks and live odds finalize as the chart tracks the final 30 seconds.
+                  Entries close halfway through so live odds reflect the real USDC on each side for the final 30 seconds.
                 </p>
               </div>
 
               <div className="rounded-2xl border border-slate-200/80 dark:border-white/[0.08] bg-white dark:bg-[#111822] p-6 space-y-2">
                 <h3 className="font-display font-bold text-lg text-slate-900 dark:text-white">
-                  03. Claim or refund
+                  03. Split the pot at 01:00
                 </h3>
                 <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
-                  Winning picks split the round pot at 60 seconds. Ties and one-sided rounds refund 100%.
+                  Correct callers claim their share of the pot in USDC. Ties and one-sided rounds refund 100%.
                 </p>
               </div>
             </div>
@@ -395,10 +395,10 @@ export function LandingPage({ assets }: LandingPageProps) {
             <div className="lg:col-span-6 space-y-6">
               <div className="space-y-2">
                 <h2 className="font-display font-black text-2xl sm:text-3xl tracking-tight text-slate-900 dark:text-white">
-                  Simple markets, on-chain settlement
+                  Built for fast conviction, not complex terminals
                 </h2>
                 <p className="text-sm sm:text-base text-slate-600 dark:text-slate-400 leading-relaxed">
-                  Every round settles transparently against Base on-chain prices with payouts you claim directly to your wallet.
+                  Skip margin calls, funding rates, and order books. Make one clear call and settle transparently on Base.
                 </p>
               </div>
 
@@ -409,10 +409,10 @@ export function LandingPage({ assets }: LandingPageProps) {
                   </div>
                   <div>
                     <h3 className="font-display font-bold text-sm text-slate-900 dark:text-white">
-                      Email or wallet entry
+                      Start with email in seconds
                     </h3>
                     <p className="text-sm text-slate-600 dark:text-slate-400 mt-0.5">
-                      Sign in with email for an instant Base wallet or connect your own wallet in seconds.
+                      Sign in with your email for an instant self-custodial Base wallet, or connect your own wallet.
                     </p>
                   </div>
                 </div>
@@ -423,10 +423,10 @@ export function LandingPage({ assets }: LandingPageProps) {
                   </div>
                   <div>
                     <h3 className="font-display font-bold text-sm text-slate-900 dark:text-white">
-                      Always-on 60-second cadence
+                      Zero liquidation risk
                     </h3>
                     <p className="text-sm text-slate-600 dark:text-slate-400 mt-0.5">
-                      New rounds roll continuously without waiting for expiry dates or complex option strikes.
+                      No leverage, no stop-outs, and new 60-second rounds rolling back to back.
                     </p>
                   </div>
                 </div>
@@ -437,10 +437,10 @@ export function LandingPage({ assets }: LandingPageProps) {
                   </div>
                   <div>
                     <h3 className="font-display font-bold text-sm text-slate-900 dark:text-white">
-                      Self-custodial USDC payouts
+                      Direct on-chain payouts
                     </h3>
                     <p className="text-sm text-slate-600 dark:text-slate-400 mt-0.5">
-                      Stakes stay in the smart contract until settlement, then winners claim straight to their address.
+                      Stakes stay inside the smart contract until settlement, then winners claim USDC straight to their wallet.
                     </p>
                   </div>
                 </div>
@@ -450,7 +450,7 @@ export function LandingPage({ assets }: LandingPageProps) {
             <div className="lg:col-span-6 rounded-2xl border border-slate-200/80 dark:border-white/[0.08] bg-white dark:bg-[#111822] p-6 space-y-4">
               <div className="flex items-center justify-between gap-2">
                 <h3 className="font-display font-bold text-base text-slate-900 dark:text-white">
-                  Live Markets on Base
+                  Markets running now
                 </h3>
                 <span className="text-xs font-mono text-slate-500 dark:text-slate-400 tabular-nums">
                   {assets.length > 0 ? `${assets.length} active` : '60s USDC'}
@@ -485,7 +485,7 @@ export function LandingPage({ assets }: LandingPageProps) {
                   data-testid="landing-markets-launch"
                   className="w-full min-h-[44px] rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-display font-bold text-sm inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
                 >
-                  <span>Explore live rounds</span>
+                  <span>Trade live rounds</span>
                   <ArrowUpRight className="w-4 h-4 shrink-0" />
                 </a>
               </div>
@@ -539,17 +539,20 @@ export function LandingPage({ assets }: LandingPageProps) {
             </div>
 
             {/* Final CTA */}
-            <div className="pt-6 text-center space-y-4">
+            <div className="pt-6 text-center space-y-3">
               <h2 className="font-display font-black text-2xl sm:text-3xl tracking-tight text-slate-900 dark:text-white">
-                Ready for the next round?
+                Make your call on the next round.
               </h2>
-              <div>
+              <p className="text-sm text-slate-600 dark:text-slate-400">
+                Fast 60-second rounds in USDC, settled on Base.
+              </p>
+              <div className="pt-2">
                 <a
                   href={appHref}
                   data-testid="landing-footer-launch"
                   className="min-h-[48px] px-7 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-display font-bold text-base inline-flex items-center justify-center gap-2 transition-colors whitespace-nowrap cursor-pointer"
                 >
-                  <span>Open App</span>
+                  <span>Start Playing</span>
                   <ArrowUpRight className="w-4 h-4 shrink-0" />
                 </a>
               </div>

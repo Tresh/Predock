@@ -6,6 +6,7 @@ import {
   BookOpen,
   ChevronDown,
   Compass,
+  Monitor,
   Moon,
   Shield,
   Sun,
@@ -81,8 +82,6 @@ export function ProfilePage({
     const pos = positions[r.id.toString()];
     if (pos) totalWagered += pos.amount;
   }
-
-  const isLightTheme = theme === 'light';
 
   return (
     <main className="flex-1 min-h-0 h-full w-full overflow-y-auto overflow-x-hidden overscroll-contain chat-scroll md:rounded-2xl bg-[#F4F6F8] dark:bg-[#0B1117] px-4 py-4 md:p-6 flex flex-col gap-5">
@@ -204,13 +203,15 @@ export function ProfilePage({
           Settings
         </h2>
 
-        {/* Theme: Dark / Light toggle */}
+        {/* Theme: System / Dark / Light toggle */}
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 text-xs text-slate-800 dark:text-slate-200 font-medium">
-            {isLightTheme ? (
-              <Sun className="w-4 h-4 text-slate-600 dark:text-slate-300" />
-            ) : (
+            {theme === 'system' ? (
+              <Monitor className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+            ) : theme === 'dark' ? (
               <Moon className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+            ) : (
+              <Sun className="w-4 h-4 text-slate-600 dark:text-slate-300" />
             )}
             <span>Theme</span>
           </div>
@@ -222,11 +223,12 @@ export function ProfilePage({
           >
             {(
               [
+                { id: 'system', label: 'System' },
                 { id: 'dark', label: 'Dark' },
                 { id: 'light', label: 'Light' },
               ] as const
             ).map((opt) => {
-              const active = opt.id === 'light' ? isLightTheme : !isLightTheme;
+              const active = theme === opt.id;
               return (
                 <button
                   key={opt.id}
@@ -234,7 +236,7 @@ export function ProfilePage({
                   data-testid={`theme-option-${opt.id}`}
                   aria-pressed={active}
                   onClick={() => onChangeTheme(opt.id)}
-                  className={`min-h-[36px] px-3 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
+                  className={`min-h-[36px] px-2.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
                     active
                       ? 'bg-white text-slate-900 dark:bg-white/10 dark:text-white'
                       : 'text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'

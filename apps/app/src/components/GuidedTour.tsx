@@ -160,10 +160,10 @@ export function GuidedTour({ open, onFinish }: GuidedTourProps) {
           </div>
         )}
 
-        <div className="rounded-xl bg-white dark:bg-[#111822] border-2 border-slate-900 dark:border-emerald-400 shadow-2xl p-3.5 flex flex-col gap-2.5">
+        <div className="rounded-2xl bg-white dark:bg-[#111822] border border-slate-200 dark:border-white/15 p-4 flex flex-col gap-3">
           <div className="flex items-center justify-between gap-2">
-            <span className="font-mono text-[11px] font-bold text-emerald-700 dark:text-emerald-400">
-              Step {stepIndex + 1} of {TOUR_STEPS.length}
+            <span className="font-mono text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
+              {stepIndex + 1} of {TOUR_STEPS.length}
             </span>
             <button
               type="button"
@@ -171,7 +171,7 @@ export function GuidedTour({ open, onFinish }: GuidedTourProps) {
                 playTapSound();
                 onFinish();
               }}
-              className="text-[11px] font-semibold text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white cursor-pointer"
+              className="min-h-[44px] px-2 text-xs font-semibold text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white cursor-pointer"
             >
               Skip tour
             </button>
@@ -210,7 +210,7 @@ export function GuidedTour({ open, onFinish }: GuidedTourProps) {
                   setStepIndex((i) => i + 1);
                 }
               }}
-              className="min-h-[34px] px-3.5 rounded-lg bg-slate-900 hover:bg-slate-800 dark:bg-emerald-500 dark:hover:bg-emerald-400 text-white dark:text-slate-950 font-display font-bold text-xs flex items-center gap-1 cursor-pointer"
+              className="min-h-[44px] px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 dark:bg-emerald-500 dark:hover:bg-emerald-400 text-white dark:text-slate-950 font-display font-bold text-xs flex items-center gap-1 cursor-pointer"
             >
               <span>{isLast ? 'Got it' : 'Next'}</span>
               {!isLast && <ArrowRight className="w-3.5 h-3.5" />}

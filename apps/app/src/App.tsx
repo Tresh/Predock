@@ -1069,10 +1069,7 @@ function PredockGame({
 }
 
 export default function App() {
-  const [theme, setTheme] = useState<ThemePreference>(() => {
-    const initial = getInitialTheme();
-    return initial === 'light' ? 'light' : 'dark';
-  });
+  const [theme, setTheme] = useState<ThemePreference>(() => getInitialTheme());
   const [systemPrefersDark, setSystemPrefersDark] = useState<boolean>(() =>
     getSystemPrefersDark(),
   );

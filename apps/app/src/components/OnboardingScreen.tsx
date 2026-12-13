@@ -37,17 +37,17 @@ export function OnboardingScreen({
   onConnectExternalWallet,
 }: OnboardingScreenProps) {
   const [step, setStep] = useState(0);
-  const tickerLabel = primaryAsset?.ticker ?? 'Stock';
+  const tickerLabel = primaryAsset?.ticker ?? 'Market';
 
   return (
     <div className="h-[100dvh] w-full overflow-hidden bg-[#F4F6F8] dark:bg-[#0B1117] text-slate-900 dark:text-slate-100 flex flex-col justify-between md:items-center md:justify-center px-4 py-4 sm:py-6 md:p-6 select-none">
       <div
         data-testid="onboarding-card"
-        className="max-w-md w-full mx-auto flex-1 min-h-0 flex flex-col justify-between gap-3 md:flex-none md:w-[min(472px,calc(100dvh-2.5rem))] md:max-w-none md:aspect-square md:rounded-3xl md:bg-white md:dark:bg-[#111822] md:border md:border-slate-200 md:dark:border-white/10 md:p-6"
+        className="max-w-md w-full mx-auto flex-1 min-h-0 flex flex-col justify-between gap-6 md:flex-none md:rounded-2xl md:bg-white md:dark:bg-[#111822] md:p-7"
       >
         {/* Top bar: Logo + Step bars + Skip */}
         <header className="shrink-0 flex items-center justify-between gap-2">
-          <PredockLogo size={26} />
+          <PredockLogo size={24} />
 
           <div
             className="flex items-center gap-1.5"
@@ -76,7 +76,7 @@ export function OnboardingScreen({
                   onCompleteOnboarding?.();
                   setStep(TOTAL_STEPS - 1);
                 }}
-                className="text-xs font-semibold text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white px-2 py-1 rounded-lg cursor-pointer"
+                className="min-h-[44px] px-2.5 text-xs font-semibold text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white rounded-xl cursor-pointer"
               >
                 Skip
               </button>
@@ -85,55 +85,46 @@ export function OnboardingScreen({
         </header>
 
         {/* Center Slide Stage */}
-        <main className="flex-1 min-h-0 flex flex-col justify-center gap-3.5 md:gap-3 overflow-y-auto chat-scroll">
+        <main className="flex-1 min-h-0 flex flex-col justify-center gap-6 overflow-y-auto chat-scroll">
           {step === 0 && (
             <>
               <div
                 aria-hidden="true"
-                className="rounded-2xl bg-white md:bg-slate-50/90 dark:bg-[#111822] md:dark:bg-[#0B1117] border border-slate-200 dark:border-slate-800 p-3.5 md:p-3 shadow-2xs flex flex-col gap-2.5"
+                className="rounded-2xl bg-white md:bg-[#F4F6F8] dark:bg-[#111822] md:dark:bg-[#0B1117] p-4 flex flex-col gap-3"
               >
                 <div className="flex items-center justify-between text-xs">
-                  <span className="font-mono font-bold text-slate-800 dark:text-slate-200">
-                    {tickerLabel} · 60s round
+                  <span className="font-semibold text-slate-600 dark:text-slate-300">
+                    {tickerLabel} · 60s
                   </span>
-                  <span className="font-display font-black text-lg text-slate-900 dark:text-white tabular-nums">
+                  <span className="font-mono font-bold text-base text-slate-900 dark:text-white tabular-nums">
                     00:24
                   </span>
                 </div>
+
                 <div className="grid grid-cols-2 gap-2.5">
-                  <div className="h-20 md:h-[68px] rounded-xl bg-emerald-600 text-white flex flex-col items-center justify-center">
-                    <div className="flex items-center gap-1">
-                      <ArrowUp className="w-5 h-5 stroke-[3]" />
-                      <span className="font-display font-black text-xl">UP</span>
-                    </div>
-                    <span className="font-mono text-[11px] opacity-90">
-                      Pool builds live
-                    </span>
+                  <div className="h-16 rounded-xl bg-emerald-600 text-white flex items-center justify-center gap-1.5">
+                    <ArrowUp className="w-5 h-5 stroke-[2.6]" />
+                    <span className="font-display font-bold text-lg">UP</span>
                   </div>
-                  <div className="h-20 md:h-[68px] rounded-xl bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 flex flex-col items-center justify-center">
-                    <div className="flex items-center gap-1">
-                      <ArrowDown className="w-5 h-5 stroke-[3]" />
-                      <span className="font-display font-black text-xl">DOWN</span>
-                    </div>
-                    <span className="font-mono text-[11px] opacity-80">
-                      One side per round
-                    </span>
+                  <div className="h-16 rounded-xl bg-rose-500/15 text-rose-700 dark:text-rose-300 flex items-center justify-center gap-1.5">
+                    <ArrowDown className="w-5 h-5 stroke-[2.6]" />
+                    <span className="font-display font-bold text-lg">DOWN</span>
                   </div>
                 </div>
               </div>
 
-              <div className="space-y-1.5">
-                <p className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">
-                  Step 1 of 3 · Pick direction
+              <div className="space-y-2">
+                <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                  1 of 3
                 </p>
                 <h1
-                  className="font-display font-black text-2xl sm:text-[26px] tracking-tight text-slate-900 dark:text-white leading-[1.12]"
+                  className="font-display font-bold text-2xl tracking-tight text-slate-900 dark:text-white leading-[1.15]"
                   style={{ textWrap: 'balance' }}
                 >
-                  Predict {tickerLabel} UP or DOWN in 60 seconds.
+                  Pick UP or DOWN.
                 </h1>
-                <p className="text-sm md:text-[13px] text-slate-600 dark:text-slate-300 leading-relaxed">
-                  Tokenized stocks trade on Base mainnet. Pick a 60s round, enter a capped USDC stake, and lock your call before the timer ends.
+                <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+                  Call where {tickerLabel} finishes in 60 seconds using USDC.
                 </p>
               </div>
             </>
@@ -143,47 +134,48 @@ export function OnboardingScreen({
             <>
               <div
                 aria-hidden="true"
-                className="rounded-2xl bg-white md:bg-slate-50/90 dark:bg-[#111822] md:dark:bg-[#0B1117] border border-slate-200 dark:border-slate-800 p-3.5 md:p-3 shadow-2xs flex flex-col gap-2.5"
+                className="rounded-2xl bg-white md:bg-[#F4F6F8] dark:bg-[#111822] md:dark:bg-[#0B1117] p-4 flex flex-col gap-3 text-xs"
               >
-                <div className="flex items-center justify-between text-xs">
-                  <span className="font-mono text-slate-500 dark:text-slate-400">
-                    Aerodrome {primaryAsset ? `${primaryAsset.ticker}/USDC` : 'Market'} pool
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-semibold text-emerald-600 dark:text-emerald-400">
+                    Win
                   </span>
-                  <span className="font-mono font-bold text-emerald-700 dark:text-emerald-400">
-                    Settled
-                  </span>
-                </div>
-                <div className="rounded-xl bg-slate-50 md:bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-2.5 flex items-center justify-between">
-                  <div>
-                    <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                      Open → Close
-                    </div>
-                    <div className="font-mono font-bold text-sm text-slate-900 dark:text-white tabular-nums mt-0.5">
-                      Price compared on-chain
-                    </div>
-                  </div>
-                  <span className="px-2.5 py-1 rounded-lg bg-emerald-100 dark:bg-emerald-500/20 text-emerald-800 dark:text-emerald-300 font-display font-black text-xs">
-                    WINNERS CLAIM
+                  <span className="font-mono font-semibold text-slate-900 dark:text-white text-right">
+                    Split the pot
                   </span>
                 </div>
-                <div className="flex items-center justify-between text-xs text-slate-600 dark:text-slate-400 font-mono">
-                  <span>Fee: 3%</span>
-                  <span>Tie / 1-sided: Full refund</span>
+
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-semibold text-rose-600 dark:text-rose-400">
+                    Miss
+                  </span>
+                  <span className="font-mono font-semibold text-slate-900 dark:text-white text-right">
+                    Stake lost
+                  </span>
+                </div>
+
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-semibold text-slate-500 dark:text-slate-400">
+                    Tie or 1 side
+                  </span>
+                  <span className="font-mono font-semibold text-slate-900 dark:text-white text-right">
+                    Full refund
+                  </span>
                 </div>
               </div>
 
-              <div className="space-y-1.5">
-                <p className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">
-                  Step 2 of 3 · Payout rules
+              <div className="space-y-2">
+                <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                  2 of 3
                 </p>
                 <h1
-                  className="font-display font-black text-2xl sm:text-[26px] tracking-tight text-slate-900 dark:text-white leading-[1.12]"
+                  className="font-display font-bold text-2xl tracking-tight text-slate-900 dark:text-white leading-[1.15]"
                   style={{ textWrap: 'balance' }}
                 >
                   Winners share the pot.
                 </h1>
-                <p className="text-sm md:text-[13px] text-slate-600 dark:text-slate-300 leading-relaxed">
-                  When the round ends, signed time-weighted prices from the Base pool decide the winning side. Claim payouts straight to your wallet.
+                <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+                  Correct calls split the round pot at 60 seconds, minus a 3% fee. Ties refund 100%.
                 </p>
               </div>
             </>
@@ -191,28 +183,28 @@ export function OnboardingScreen({
 
           {step === 2 && (
             <>
-              <div className="space-y-1.5">
-                <p className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">
-                  Step 3 of 3 · Sign up to enter
+              <div className="space-y-2">
+                <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                  3 of 3
                 </p>
                 <h1
-                  className="font-display font-black text-2xl sm:text-[26px] tracking-tight text-slate-900 dark:text-white leading-[1.12]"
+                  className="font-display font-bold text-2xl tracking-tight text-slate-900 dark:text-white leading-[1.15]"
                   style={{ textWrap: 'balance' }}
                 >
-                  {authenticated ? 'You are signed in.' : 'Choose how to sign in.'}
+                  {authenticated ? 'You are ready.' : 'Sign in to play.'}
                 </h1>
-                <p className="text-sm md:text-[13px] text-slate-600 dark:text-slate-300 leading-relaxed">
+                <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
                   {authenticated
-                    ? 'Your Base wallet is ready. Jump into the live table.'
-                    : 'Sign in with email for an instant Base wallet, or connect your existing wallet.'}
+                    ? 'Your Base wallet is connected.'
+                    : 'Use your email for an instant Base wallet, or connect your own.'}
                 </p>
                 <p className="text-xs text-slate-500 dark:text-slate-400 pt-1">
-                  Mainnet Beta · Real USDC on Base · Stakes are capped.
+                  Base mainnet · Real USDC · Capped stakes
                 </p>
               </div>
 
               {(!isPrivyConfigured || privyError) && !authenticated && (
-                <div className="rounded-xl bg-rose-50 dark:bg-rose-500/15 border border-rose-200 dark:border-rose-500/35 px-3 py-2 text-xs text-rose-800 dark:text-rose-200">
+                <div className="rounded-xl bg-rose-500/10 px-3.5 py-2.5 text-xs text-rose-700 dark:text-rose-300">
                   {privyError
                     ? `Sign-in error: ${privyError}`
                     : 'Set VITE_PRIVY_APP_ID to enable email and wallet login.'}
@@ -225,7 +217,7 @@ export function OnboardingScreen({
         {/* Bottom Controls */}
         <footer className="shrink-0 flex flex-col gap-2">
           {step < TOTAL_STEPS - 1 ? (
-            <div key="step-nav" className="flex items-center gap-2">
+            <div key="step-nav" className="flex items-center gap-2.5">
               {step > 0 && (
                 <button
                   key="step-back"
@@ -235,7 +227,7 @@ export function OnboardingScreen({
                     setStep((s) => Math.max(0, s - 1));
                   }}
                   aria-label="Previous step"
-                  className="min-h-[48px] px-4 rounded-2xl bg-white hover:bg-slate-50 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-100 font-display font-bold text-sm flex items-center justify-center gap-1.5 cursor-pointer"
+                  className="min-h-[48px] px-4 rounded-xl bg-white hover:bg-slate-100 dark:bg-[#111822] md:dark:bg-[#0B1117] dark:hover:bg-white/[0.06] text-slate-800 dark:text-slate-100 font-display font-bold text-sm flex items-center justify-center gap-1.5 cursor-pointer"
                 >
                   <ArrowLeft className="w-4 h-4" />
                   <span>Back</span>
@@ -253,7 +245,7 @@ export function OnboardingScreen({
                   }
                   setStep(nextStep);
                 }}
-                className="flex-1 min-h-[48px] rounded-2xl bg-slate-900 hover:bg-slate-800 dark:bg-emerald-500 dark:hover:bg-emerald-400 active:scale-[0.99] text-white dark:text-slate-950 font-display font-black text-base flex items-center justify-center gap-2 transition-transform cursor-pointer"
+                className="flex-1 min-h-[48px] rounded-xl bg-emerald-600 hover:bg-emerald-500 dark:bg-emerald-500 dark:hover:bg-emerald-400 text-white dark:text-slate-950 font-display font-bold text-sm flex items-center justify-center gap-2 transition-colors cursor-pointer"
               >
                 <span>Next</span>
                 <ArrowRight className="w-4 h-4" />
@@ -268,7 +260,7 @@ export function OnboardingScreen({
                 onCompleteOnboarding?.();
                 onContinueSignedIn();
               }}
-              className="w-full min-h-[48px] rounded-2xl bg-slate-900 hover:bg-slate-800 dark:bg-emerald-500 dark:hover:bg-emerald-400 text-white dark:text-slate-950 font-display font-black text-base flex items-center justify-center gap-2 cursor-pointer"
+              className="w-full min-h-[48px] rounded-xl bg-emerald-600 hover:bg-emerald-500 dark:bg-emerald-500 dark:hover:bg-emerald-400 text-white dark:text-slate-950 font-display font-bold text-sm flex items-center justify-center gap-2 cursor-pointer"
             >
               <span>Enter PREDOCK</span>
               <ArrowRight className="w-4 h-4" />
@@ -283,9 +275,9 @@ export function OnboardingScreen({
                   onCompleteOnboarding?.();
                   onConnectEmail();
                 }}
-                className="w-full min-h-[46px] md:min-h-[44px] px-4 rounded-2xl bg-slate-900 hover:bg-slate-800 dark:bg-emerald-500 dark:hover:bg-emerald-400 active:scale-[0.99] text-white dark:text-slate-950 font-display font-bold text-sm flex items-center justify-center gap-2 transition-transform cursor-pointer"
+                className="w-full min-h-[48px] px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 dark:bg-emerald-500 dark:hover:bg-emerald-400 text-white dark:text-slate-950 font-display font-bold text-sm flex items-center justify-center gap-2 transition-colors cursor-pointer"
               >
-                <Mail className="w-4 h-4 text-emerald-400 dark:text-slate-950" />
+                <Mail className="w-4 h-4" />
                 <span>Continue with Email</span>
               </button>
 
@@ -297,13 +289,13 @@ export function OnboardingScreen({
                   onCompleteOnboarding?.();
                   onConnectExternalWallet();
                 }}
-                className="w-full min-h-[44px] md:min-h-[42px] px-4 rounded-2xl bg-white hover:bg-slate-50 dark:bg-[#111822] md:dark:bg-[#0B1117] dark:hover:bg-slate-800 active:scale-[0.99] border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white font-display font-bold text-sm flex items-center justify-center gap-2 transition-transform cursor-pointer"
+                className="w-full min-h-[48px] px-4 rounded-xl bg-white hover:bg-slate-100 dark:bg-[#111822] md:dark:bg-[#0B1117] dark:hover:bg-white/[0.06] text-slate-900 dark:text-white font-display font-bold text-sm flex items-center justify-center gap-2 transition-colors cursor-pointer"
               >
-                <Wallet className="w-4 h-4 text-slate-700 dark:text-slate-300" />
+                <Wallet className="w-4 h-4 text-slate-600 dark:text-slate-300" />
                 <span>Connect Wallet</span>
               </button>
 
-              <div className="flex items-center justify-center gap-4 pt-1">
+              <div className="flex items-center justify-between gap-4 pt-1">
                 <button
                   key="auth-back"
                   type="button"
@@ -311,9 +303,9 @@ export function OnboardingScreen({
                     playTapSound();
                     setStep(1);
                   }}
-                  className="text-xs font-semibold text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white py-1 cursor-pointer"
+                  className="min-h-[44px] px-2 text-xs font-medium text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white cursor-pointer"
                 >
-                  ← Back
+                  Back
                 </button>
                 {onBrowseMarket && (
                   <button
@@ -323,9 +315,9 @@ export function OnboardingScreen({
                       playTapSound();
                       onBrowseMarket();
                     }}
-                    className="text-xs font-semibold text-emerald-700 hover:text-emerald-800 dark:text-emerald-400 dark:hover:text-emerald-300 py-1 cursor-pointer"
+                    className="min-h-[44px] px-2 text-xs font-semibold text-emerald-600 hover:text-emerald-700 dark:text-emerald-400 dark:hover:text-emerald-300 cursor-pointer"
                   >
-                    View live market →
+                    View live market
                   </button>
                 )}
               </div>

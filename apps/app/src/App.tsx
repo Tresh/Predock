@@ -725,9 +725,9 @@ function PredockGame({
 
   if (countryGate.blocked) {
     return (
-      <div className="h-[100dvh] w-full overflow-hidden flex flex-col bg-[#F4F6F8] dark:bg-[#0B1117] text-slate-900 dark:text-slate-100">
+      <div className="h-full w-full overflow-hidden flex flex-col bg-[#F4F6F8] dark:bg-[#08090A] text-slate-900 dark:text-slate-100">
         <div className="flex-1 min-h-0 flex flex-col items-center justify-center p-6 text-center">
-          <div className="max-w-sm rounded-2xl bg-white dark:bg-[#111822] border border-slate-200 dark:border-slate-800 p-6 flex flex-col items-center gap-3 shadow-sm">
+          <div className="max-w-sm rounded-2xl bg-white dark:bg-[#141517] border border-slate-200/80 dark:border-white/[0.06] p-6 flex flex-col items-center gap-3 shadow-sm">
             <PredockLogo size={32} />
             <h1
               data-testid="country-blocked-message"
@@ -742,7 +742,7 @@ function PredockGame({
   }
 
   return (
-    <div className="h-[100dvh] w-full overflow-hidden flex flex-col bg-[#F4F6F8] dark:bg-[#0B1117] text-slate-900 dark:text-slate-100">
+    <div className="h-full w-full overflow-hidden flex flex-col bg-[#F4F6F8] dark:bg-[#08090A] text-slate-900 dark:text-slate-100">
       {waitingForAuthRestore ? (
         <div className="flex-1 flex flex-col items-center justify-center gap-3">
           <PredockLogo size={36} />

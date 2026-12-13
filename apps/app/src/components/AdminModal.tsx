@@ -39,7 +39,7 @@ export function AdminModal({
       aria-label="Admin panel"
       className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-3"
     >
-      <div className="w-full max-w-lg max-h-[85dvh] bg-white dark:bg-[#111822] rounded-2xl flex flex-col overflow-hidden">
+      <div className="w-full max-w-lg max-h-[85dvh] bg-white dark:bg-[#141517] border border-slate-200/80 dark:border-white/[0.06] rounded-2xl flex flex-col overflow-hidden">
         <div className="flex items-center justify-between px-5 py-3.5">
           <h2 className="font-display font-bold text-base text-slate-900 dark:text-white">
             Admin Overview
@@ -55,7 +55,7 @@ export function AdminModal({
         </div>
 
         <div className="px-5 pb-5 overflow-y-auto flex flex-col gap-4 text-xs">
-          <div className="flex flex-col gap-2.5 bg-[#F4F6F8] dark:bg-[#0B1117] rounded-xl p-3.5">
+          <div className="flex flex-col gap-2.5 bg-[#F4F6F8] dark:bg-[#0D0E10] rounded-xl p-3.5">
             <div>
               <div className="text-slate-500 dark:text-slate-400">PredictionMarket</div>
               <div className="font-mono text-slate-900 dark:text-white break-all mt-0.5">
@@ -85,7 +85,7 @@ export function AdminModal({
                 {recent10.map((r) => (
                   <div
                     key={r.id.toString()}
-                    className="p-3 rounded-xl bg-[#F4F6F8] dark:bg-[#0B1117] flex items-center justify-between gap-2"
+                    className="p-3 rounded-xl bg-[#F4F6F8] dark:bg-[#0D0E10] flex items-center justify-between gap-2"
                   >
                     <div className="flex flex-col gap-0.5">
                       <span className="font-mono font-bold text-slate-900 dark:text-white">
@@ -96,7 +96,7 @@ export function AdminModal({
                         {formatContractPrice(r.closePrice)}
                       </span>
                     </div>
-                    <span className="font-semibold text-emerald-600 dark:text-emerald-400 shrink-0">
+                    <span className="font-semibold text-green-600 dark:text-green-400 shrink-0">
                       {describeOutcome(r.outcome)}
                     </span>
                   </div>

@@ -40,10 +40,10 @@ export function OnboardingScreen({
   const tickerLabel = primaryAsset?.ticker ?? 'Market';
 
   return (
-    <div className="h-[100dvh] w-full overflow-hidden bg-[#F4F6F8] dark:bg-[#0B1117] text-slate-900 dark:text-slate-100 flex flex-col justify-between md:items-center md:justify-center px-4 py-4 sm:py-6 md:p-6 select-none">
+    <div className="h-full w-full overflow-hidden bg-[#F4F6F8] dark:bg-[#08090A] text-slate-900 dark:text-slate-100 flex flex-col justify-between md:items-center md:justify-center px-4 py-4 sm:py-6 md:p-6 select-none">
       <div
         data-testid="onboarding-card"
-        className="max-w-md w-full mx-auto flex-1 min-h-0 flex flex-col justify-between gap-6 md:flex-none md:rounded-2xl md:bg-white md:dark:bg-[#111822] md:p-7"
+        className="max-w-md w-full mx-auto flex-1 min-h-0 flex flex-col justify-between gap-6 md:flex-none md:rounded-2xl md:bg-white md:dark:bg-[#141517] md:border md:border-slate-200/75 md:dark:border-white/[0.06] md:p-7"
       >
         {/* Top bar: Logo + Step bars + Skip */}
         <header className="shrink-0 flex items-center justify-between gap-2">
@@ -60,7 +60,7 @@ export function OnboardingScreen({
                   idx === step
                     ? 'w-6 bg-slate-900 dark:bg-white'
                     : idx < step
-                      ? 'w-3 bg-emerald-500'
+                      ? 'w-3 bg-[#22C55E]'
                       : 'w-3 bg-slate-300 dark:bg-slate-700'
                 }`}
               />
@@ -90,7 +90,7 @@ export function OnboardingScreen({
             <>
               <div
                 aria-hidden="true"
-                className="rounded-2xl bg-white md:bg-[#F4F6F8] dark:bg-[#111822] md:dark:bg-[#0B1117] p-4 flex flex-col gap-3"
+                className="rounded-2xl bg-white md:bg-[#F4F6F8] dark:bg-[#141517] md:dark:bg-[#0D0E10] border border-slate-200/75 dark:border-white/[0.06] p-4 flex flex-col gap-3"
               >
                 <div className="flex items-center justify-between text-xs">
                   <span className="font-semibold text-slate-600 dark:text-slate-300">
@@ -102,11 +102,11 @@ export function OnboardingScreen({
                 </div>
 
                 <div className="grid grid-cols-2 gap-2.5">
-                  <div className="h-16 rounded-xl bg-emerald-600 text-white flex items-center justify-center gap-1.5">
+                  <div className="h-16 rounded-xl bg-[#22C55E] text-[#04150B] flex items-center justify-center gap-1.5">
                     <ArrowUp className="w-5 h-5 stroke-[2.6]" />
                     <span className="font-display font-bold text-lg">UP</span>
                   </div>
-                  <div className="h-16 rounded-xl bg-rose-500/15 text-rose-700 dark:text-rose-300 flex items-center justify-center gap-1.5">
+                  <div className="h-16 rounded-xl bg-red-500/15 text-red-700 dark:text-red-400 flex items-center justify-center gap-1.5">
                     <ArrowDown className="w-5 h-5 stroke-[2.6]" />
                     <span className="font-display font-bold text-lg">DOWN</span>
                   </div>
@@ -134,10 +134,10 @@ export function OnboardingScreen({
             <>
               <div
                 aria-hidden="true"
-                className="rounded-2xl bg-white md:bg-[#F4F6F8] dark:bg-[#111822] md:dark:bg-[#0B1117] p-4 flex flex-col gap-3 text-xs"
+                className="rounded-2xl bg-white md:bg-[#F4F6F8] dark:bg-[#141517] md:dark:bg-[#0D0E10] border border-slate-200/75 dark:border-white/[0.06] p-4 flex flex-col gap-3 text-xs"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-semibold text-emerald-600 dark:text-emerald-400">
+                  <span className="font-semibold text-green-600 dark:text-green-400">
                     Win
                   </span>
                   <span className="font-mono font-semibold text-slate-900 dark:text-white text-right">
@@ -146,7 +146,7 @@ export function OnboardingScreen({
                 </div>
 
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-semibold text-rose-600 dark:text-rose-400">
+                  <span className="font-semibold text-red-600 dark:text-red-400">
                     Miss
                   </span>
                   <span className="font-mono font-semibold text-slate-900 dark:text-white text-right">
@@ -204,7 +204,7 @@ export function OnboardingScreen({
               </div>
 
               {(!isPrivyConfigured || privyError) && !authenticated && (
-                <div className="rounded-xl bg-rose-500/10 px-3.5 py-2.5 text-xs text-rose-700 dark:text-rose-300">
+                <div className="rounded-xl bg-red-500/10 px-3.5 py-2.5 text-xs text-red-700 dark:text-red-300">
                   {privyError
                     ? `Sign-in error: ${privyError}`
                     : 'Set VITE_PRIVY_APP_ID to enable email and wallet login.'}
@@ -227,7 +227,7 @@ export function OnboardingScreen({
                     setStep((s) => Math.max(0, s - 1));
                   }}
                   aria-label="Previous step"
-                  className="min-h-[48px] px-4 rounded-xl bg-white hover:bg-slate-100 dark:bg-[#111822] md:dark:bg-[#0B1117] dark:hover:bg-white/[0.06] text-slate-800 dark:text-slate-100 font-display font-bold text-sm flex items-center justify-center gap-1.5 cursor-pointer"
+                  className="min-h-[48px] px-4 rounded-xl bg-white hover:bg-slate-100 dark:bg-[#141517] md:dark:bg-[#0D0E10] dark:hover:bg-white/[0.06] border border-slate-200/75 dark:border-white/[0.06] text-slate-800 dark:text-slate-100 font-display font-bold text-sm flex items-center justify-center gap-1.5 cursor-pointer"
                 >
                   <ArrowLeft className="w-4 h-4" />
                   <span>Back</span>
@@ -245,7 +245,7 @@ export function OnboardingScreen({
                   }
                   setStep(nextStep);
                 }}
-                className="flex-1 min-h-[48px] rounded-xl bg-emerald-600 hover:bg-emerald-500 dark:bg-emerald-500 dark:hover:bg-emerald-400 text-white dark:text-slate-950 font-display font-bold text-sm flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                className="flex-1 min-h-[48px] rounded-xl bg-[#22C55E] hover:bg-green-400 text-[#04150B] font-display font-bold text-sm flex items-center justify-center gap-2 transition-colors cursor-pointer"
               >
                 <span>Next</span>
                 <ArrowRight className="w-4 h-4" />
@@ -260,7 +260,7 @@ export function OnboardingScreen({
                 onCompleteOnboarding?.();
                 onContinueSignedIn();
               }}
-              className="w-full min-h-[48px] rounded-xl bg-emerald-600 hover:bg-emerald-500 dark:bg-emerald-500 dark:hover:bg-emerald-400 text-white dark:text-slate-950 font-display font-bold text-sm flex items-center justify-center gap-2 cursor-pointer"
+              className="w-full min-h-[48px] rounded-xl bg-[#22C55E] hover:bg-green-400 text-[#04150B] font-display font-bold text-sm flex items-center justify-center gap-2 cursor-pointer"
             >
               <span>Enter PREDOCK</span>
               <ArrowRight className="w-4 h-4" />
@@ -275,7 +275,7 @@ export function OnboardingScreen({
                   onCompleteOnboarding?.();
                   onConnectEmail();
                 }}
-                className="w-full min-h-[48px] px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 dark:bg-emerald-500 dark:hover:bg-emerald-400 text-white dark:text-slate-950 font-display font-bold text-sm flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                className="w-full min-h-[48px] px-4 rounded-xl bg-[#22C55E] hover:bg-green-400 text-[#04150B] font-display font-bold text-sm flex items-center justify-center gap-2 transition-colors cursor-pointer"
               >
                 <Mail className="w-4 h-4" />
                 <span>Continue with Email</span>
@@ -289,7 +289,7 @@ export function OnboardingScreen({
                   onCompleteOnboarding?.();
                   onConnectExternalWallet();
                 }}
-                className="w-full min-h-[48px] px-4 rounded-xl bg-white hover:bg-slate-100 dark:bg-[#111822] md:dark:bg-[#0B1117] dark:hover:bg-white/[0.06] text-slate-900 dark:text-white font-display font-bold text-sm flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                className="w-full min-h-[48px] px-4 rounded-xl bg-white hover:bg-slate-100 dark:bg-[#141517] md:dark:bg-[#0D0E10] dark:hover:bg-white/[0.06] border border-slate-200/75 dark:border-white/[0.06] text-slate-900 dark:text-white font-display font-bold text-sm flex items-center justify-center gap-2 transition-colors cursor-pointer"
               >
                 <Wallet className="w-4 h-4 text-slate-600 dark:text-slate-300" />
                 <span>Connect Wallet</span>
@@ -315,7 +315,7 @@ export function OnboardingScreen({
                       playTapSound();
                       onBrowseMarket();
                     }}
-                    className="min-h-[44px] px-2 text-xs font-semibold text-emerald-600 hover:text-emerald-700 dark:text-emerald-400 dark:hover:text-emerald-300 cursor-pointer"
+                    className="min-h-[44px] px-2 text-xs font-semibold text-green-600 hover:text-green-700 dark:text-green-400 dark:hover:text-green-300 cursor-pointer"
                   >
                     View live market
                   </button>

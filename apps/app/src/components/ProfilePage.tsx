@@ -84,16 +84,16 @@ export function ProfilePage({
   }
 
   return (
-    <main className="flex-1 min-h-0 h-full w-full overflow-y-auto overflow-x-hidden overscroll-contain chat-scroll md:rounded-2xl bg-[#F4F6F8] dark:bg-[#0B1117] px-3 sm:px-4 py-4 md:p-6 flex flex-col gap-5">
+    <main className="flex-1 min-h-0 h-full w-full overflow-y-auto overflow-x-hidden overscroll-contain chat-scroll md:rounded-2xl bg-[#F4F6F8] dark:bg-[#08090A] px-3 sm:px-4 py-4 md:p-6 flex flex-col gap-5">
       <div className="w-full max-w-3xl mx-auto flex flex-col gap-5">
       {/* Account Block */}
       <section
         aria-label="Account"
-        className="rounded-2xl bg-white dark:bg-[#111822] p-4 flex items-center justify-between gap-3"
+        className="rounded-2xl bg-white dark:bg-[#141517] border border-slate-200/75 dark:border-white/[0.06] p-4 flex items-center justify-between gap-3"
       >
         <div className="flex items-center gap-3 min-w-0">
-          <div className="w-11 h-11 rounded-2xl bg-emerald-500/10 flex items-center justify-center shrink-0">
-            <User className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
+          <div className="w-11 h-11 rounded-2xl bg-green-500/10 flex items-center justify-center shrink-0">
+            <User className="w-5 h-5 text-green-600 dark:text-green-400" />
           </div>
 
           <div className="min-w-0">
@@ -139,7 +139,7 @@ export function ProfilePage({
             }}
             className="min-h-[44px] px-3.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-white/[0.06] dark:hover:bg-white/[0.1] text-slate-900 dark:text-white font-semibold text-xs flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
           >
-            <Wallet className="w-3.5 h-3.5 text-emerald-500" />
+            <Wallet className="w-3.5 h-3.5 text-[#22C55E]" />
             <span>Connect</span>
           </button>
         )}
@@ -148,7 +148,7 @@ export function ProfilePage({
       {/* Stats: Rounds, Wins, Wagered (matching History) */}
       <section aria-label="Account stats" className="flex flex-col gap-2">
         <div className="grid grid-cols-3 gap-2 sm:gap-2.5">
-          <div className="rounded-2xl bg-white dark:bg-[#111822] p-2.5 sm:p-3.5 min-w-0">
+          <div className="rounded-2xl bg-white dark:bg-[#141517] border border-slate-200/75 dark:border-white/[0.06] p-2.5 sm:p-3.5 min-w-0">
             <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
               Rounds
             </div>
@@ -157,14 +157,14 @@ export function ProfilePage({
             </div>
           </div>
 
-          <div className="rounded-2xl bg-white dark:bg-[#111822] p-2.5 sm:p-3.5 min-w-0">
+          <div className="rounded-2xl bg-white dark:bg-[#141517] border border-slate-200/75 dark:border-white/[0.06] p-2.5 sm:p-3.5 min-w-0">
             <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
               Wins
             </div>
             <div
               className={`font-display font-bold text-base min-[390px]:text-lg sm:text-xl tabular-nums text-right mt-1 whitespace-nowrap ${
                 summary.wins > 0
-                  ? 'text-emerald-600 dark:text-emerald-400'
+                  ? 'text-green-600 dark:text-green-400'
                   : 'text-slate-900 dark:text-white'
               }`}
             >
@@ -172,7 +172,7 @@ export function ProfilePage({
             </div>
           </div>
 
-          <div className="rounded-2xl bg-white dark:bg-[#111822] p-2.5 sm:p-3.5 min-w-0">
+          <div className="rounded-2xl bg-white dark:bg-[#141517] border border-slate-200/75 dark:border-white/[0.06] p-2.5 sm:p-3.5 min-w-0">
             <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
               Wagered
             </div>
@@ -188,7 +188,7 @@ export function ProfilePage({
             playTapSound();
             onNavigateHistory();
           }}
-          className="min-h-[44px] px-4 rounded-2xl bg-white hover:bg-slate-100 dark:bg-[#111822] dark:hover:bg-white/[0.06] text-slate-800 dark:text-slate-100 text-xs font-semibold flex items-center justify-between gap-2 cursor-pointer"
+          className="min-h-[44px] px-4 rounded-2xl bg-white hover:bg-slate-100 dark:bg-[#141517] dark:hover:bg-[#1B1D20] border border-slate-200/75 dark:border-white/[0.06] text-slate-800 dark:text-slate-100 text-xs font-semibold flex items-center justify-between gap-2 cursor-pointer"
         >
           <span>See history</span>
           <ArrowRight className="w-4 h-4 text-slate-400" aria-hidden="true" />
@@ -198,7 +198,7 @@ export function ProfilePage({
       {/* Settings */}
       <section
         aria-label="Settings"
-        className="rounded-2xl bg-white dark:bg-[#111822] p-4 flex flex-col gap-3.5"
+        className="rounded-2xl bg-white dark:bg-[#141517] border border-slate-200/75 dark:border-white/[0.06] p-4 flex flex-col gap-3.5"
       >
         <h2 className="font-display font-bold text-sm text-slate-900 dark:text-white">
           Settings
@@ -208,9 +208,9 @@ export function ProfilePage({
         <div className="flex items-center justify-between gap-2 flex-wrap">
           <div className="flex items-center gap-2 text-xs text-slate-800 dark:text-slate-200 font-medium">
             {theme === 'system' ? (
-              <Monitor className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+              <Monitor className="w-4 h-4 text-green-600 dark:text-green-400" />
             ) : theme === 'dark' ? (
-              <Moon className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+              <Moon className="w-4 h-4 text-green-600 dark:text-green-400" />
             ) : (
               <Sun className="w-4 h-4 text-slate-600 dark:text-slate-300" />
             )}
@@ -220,7 +220,7 @@ export function ProfilePage({
           <div
             role="group"
             aria-label="Theme preference"
-            className="inline-flex items-center gap-1 p-1 rounded-xl bg-slate-100 dark:bg-[#0B1117]"
+            className="inline-flex items-center gap-1 p-1 rounded-xl bg-slate-100 dark:bg-[#0D0E10]"
           >
             {(
               [
@@ -254,7 +254,7 @@ export function ProfilePage({
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 text-xs text-slate-800 dark:text-slate-200 font-medium">
             {soundEnabled ? (
-              <Volume2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+              <Volume2 className="w-4 h-4 text-green-600 dark:text-green-400" />
             ) : (
               <VolumeX className="w-4 h-4 text-slate-400 dark:text-slate-500" />
             )}
@@ -267,8 +267,8 @@ export function ProfilePage({
               onClick={onToggleSound}
               className={`min-h-[44px] px-3.5 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
                 soundEnabled
-                  ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
-                  : 'bg-slate-100 text-slate-500 dark:bg-[#0B1117] dark:text-slate-400'
+                  ? 'bg-green-500/15 text-green-700 dark:text-green-400'
+                  : 'bg-slate-100 text-slate-500 dark:bg-[#0D0E10] dark:text-slate-400'
               }`}
             >
               {soundEnabled ? 'On' : 'Off'}
@@ -276,7 +276,7 @@ export function ProfilePage({
             <button
               type="button"
               onClick={() => playClaimSound()}
-              className="min-h-[44px] px-3.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-[#0B1117] dark:hover:bg-white/[0.06] text-slate-800 dark:text-slate-200 text-xs font-semibold whitespace-nowrap cursor-pointer"
+              className="min-h-[44px] px-3.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-[#0D0E10] dark:hover:bg-white/[0.06] text-slate-800 dark:text-slate-200 text-xs font-semibold whitespace-nowrap cursor-pointer"
             >
               Test
             </button>
@@ -287,7 +287,7 @@ export function ProfilePage({
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 text-xs text-slate-800 dark:text-slate-200 font-medium">
             {winCelebrationEnabled ? (
-              <Bell className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+              <Bell className="w-4 h-4 text-green-600 dark:text-green-400" />
             ) : (
               <BellOff className="w-4 h-4 text-slate-400 dark:text-slate-500" />
             )}
@@ -302,8 +302,8 @@ export function ProfilePage({
             }}
             className={`min-h-[44px] px-3.5 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
               winCelebrationEnabled
-                ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
-                : 'bg-slate-100 text-slate-500 dark:bg-[#0B1117] dark:text-slate-400'
+                ? 'bg-green-500/15 text-green-700 dark:text-green-400'
+                : 'bg-slate-100 text-slate-500 dark:bg-[#0D0E10] dark:text-slate-400'
             }`}
           >
             {winCelebrationEnabled ? 'On' : 'Off'}
@@ -318,7 +318,7 @@ export function ProfilePage({
               playTapSound();
               onShowOnboarding();
             }}
-            className="min-h-[44px] px-3 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-[#0B1117] dark:hover:bg-white/[0.06] text-slate-800 dark:text-slate-100 text-xs font-semibold flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer"
+            className="min-h-[44px] px-3 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-[#0D0E10] dark:hover:bg-white/[0.06] text-slate-800 dark:text-slate-100 text-xs font-semibold flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer"
           >
             <BookOpen className="w-3.5 h-3.5 shrink-0" />
             <span>How to Play</span>
@@ -330,9 +330,9 @@ export function ProfilePage({
               playTapSound();
               onStartTour();
             }}
-            className="min-h-[44px] px-3 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-[#0B1117] dark:hover:bg-white/[0.06] text-slate-800 dark:text-slate-100 text-xs font-semibold flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer"
+            className="min-h-[44px] px-3 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-[#0D0E10] dark:hover:bg-white/[0.06] text-slate-800 dark:text-slate-100 text-xs font-semibold flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer"
           >
-            <Compass className="w-3.5 h-3.5 shrink-0 text-emerald-500" />
+            <Compass className="w-3.5 h-3.5 shrink-0 text-[#22C55E]" />
             <span>App Tour</span>
           </button>
         </div>
@@ -344,7 +344,7 @@ export function ProfilePage({
               playTapSound();
               onOpenAdmin();
             }}
-            className="w-full min-h-[44px] rounded-xl bg-emerald-600 hover:bg-emerald-500 dark:bg-emerald-500 dark:hover:bg-emerald-400 text-white dark:text-slate-950 text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+            className="w-full min-h-[44px] rounded-xl bg-[#22C55E] hover:bg-green-400 text-[#04150B] text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
           >
             <Shield className="w-3.5 h-3.5" />
             <span>Open Admin Overview</span>
@@ -355,7 +355,7 @@ export function ProfilePage({
       {/* Expandable Beta details (closed by default) */}
       <section
         aria-label="Beta details"
-        className="rounded-2xl bg-white dark:bg-[#111822] overflow-hidden"
+        className="rounded-2xl bg-white dark:bg-[#141517] border border-slate-200/75 dark:border-white/[0.06] overflow-hidden"
       >
         <button
           type="button"
@@ -403,7 +403,7 @@ export function ProfilePage({
                   playTapSound();
                   onOpenLegal('terms');
                 }}
-                className="min-h-[44px] font-semibold text-emerald-700 hover:text-emerald-800 dark:text-emerald-400 dark:hover:text-emerald-300 underline cursor-pointer"
+                className="min-h-[44px] font-semibold text-green-700 hover:text-green-800 dark:text-green-400 dark:hover:text-green-300 underline cursor-pointer"
               >
                 Terms
               </button>
@@ -413,7 +413,7 @@ export function ProfilePage({
                   playTapSound();
                   onOpenLegal('risk');
                 }}
-                className="min-h-[44px] font-semibold text-emerald-700 hover:text-emerald-800 dark:text-emerald-400 dark:hover:text-emerald-300 underline cursor-pointer"
+                className="min-h-[44px] font-semibold text-green-700 hover:text-green-800 dark:text-green-400 dark:hover:text-green-300 underline cursor-pointer"
               >
                 Risk
               </button>

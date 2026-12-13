@@ -33,9 +33,9 @@ export function BottomNav({
     <nav
       aria-label="Main navigation"
       data-tour="nav"
-      className="md:hidden shrink-0 w-full bg-[#F4F6F8] dark:bg-[#0B1117] pb-[env(safe-area-inset-bottom)]"
+      className="md:hidden shrink-0 w-full bg-white dark:bg-[#141517] border-t border-slate-200/75 dark:border-white/[0.06] pb-[min(env(safe-area-inset-bottom,0px),24px)]"
     >
-      <div className="max-w-2xl mx-auto grid grid-cols-4 h-[58px] px-1.5 bg-white dark:bg-[#111822]">
+      <div className="max-w-2xl mx-auto grid grid-cols-4 h-[58px] px-1.5">
         {tabs.map((tab) => {
           const Icon = tab.icon;
           const active = activeTab === tab.id;
@@ -81,7 +81,7 @@ export function BottomNav({
                     className="w-2.5 h-2.5 text-slate-400 dark:text-slate-500 absolute top-1 right-2"
                   />
                 ) : tab.badge && tab.badge > 0 ? (
-                  <span className="absolute top-0.5 right-1.5 min-w-[16px] h-4 px-1 rounded-full bg-emerald-500 text-slate-950 font-mono text-[10px] font-bold flex items-center justify-center tabular-nums">
+                  <span className="absolute top-0.5 right-1.5 min-w-[16px] h-4 px-1 rounded-full bg-[#22C55E] text-[#04150B] font-mono text-[10px] font-bold flex items-center justify-center tabular-nums">
                     {tab.badge}
                   </span>
                 ) : null}

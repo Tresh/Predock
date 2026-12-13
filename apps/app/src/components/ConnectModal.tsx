@@ -147,7 +147,7 @@ export function ConnectModal({
       data-testid="custom-auth-modal"
       className="fixed inset-0 z-50 bg-black/60 flex items-end sm:items-center justify-center p-0 sm:p-4"
     >
-      <div className="w-full sm:max-w-sm bg-white dark:bg-[#111822] rounded-t-3xl sm:rounded-2xl p-5 flex flex-col gap-4">
+      <div className="w-full sm:max-w-sm bg-white dark:bg-[#141517] border border-slate-200/80 dark:border-white/[0.06] rounded-t-3xl sm:rounded-2xl p-5 flex flex-col gap-4">
         <div className="flex items-center justify-between">
           <PredockLogo size={24} />
           <button
@@ -174,7 +174,7 @@ export function ConnectModal({
         </div>
 
         {/* Custom segmented switcher */}
-        <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-slate-100 dark:bg-[#0B1117]">
+        <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-slate-100 dark:bg-[#0D0E10]">
           <button
             type="button"
             onClick={() => {
@@ -213,7 +213,7 @@ export function ConnectModal({
           <div
             className={`rounded-xl px-3 py-2 text-xs border ${
               privyError
-                ? 'bg-rose-50 dark:bg-rose-500/10 border-rose-200 dark:border-rose-500/30 text-rose-700 dark:text-rose-300'
+                ? 'bg-red-50 dark:bg-red-500/10 border-red-200 dark:border-red-500/30 text-red-700 dark:text-red-300'
                 : 'bg-slate-100 dark:bg-white/[0.04] border-slate-200 dark:border-white/10 text-slate-600 dark:text-slate-300'
             }`}
           >
@@ -226,7 +226,7 @@ export function ConnectModal({
         {errorMsg && (
           <div
             data-testid="auth-modal-error"
-            className="rounded-xl bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/30 px-3 py-2 text-xs text-rose-700 dark:text-rose-300"
+            className="rounded-xl bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/30 px-3 py-2 text-xs text-red-700 dark:text-red-300"
           >
             {errorMsg}
           </div>
@@ -253,14 +253,14 @@ export function ConnectModal({
                   }}
                   placeholder="you@domain.com"
                   disabled={isBusy}
-                  className="w-full h-11 px-3.5 rounded-xl bg-slate-50 dark:bg-white/[0.05] border border-slate-300 dark:border-white/15 focus:border-emerald-500 focus:outline-none text-sm text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500"
+                  className="w-full h-11 px-3.5 rounded-xl bg-slate-50 dark:bg-[#0D0E10] border border-slate-300 dark:border-white/15 focus:border-green-500 focus:outline-none text-sm text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500"
                 />
               </div>
 
               <button
                 type="submit"
                 disabled={isBusy}
-                className="w-full h-11 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-60 text-white font-display font-bold text-sm flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                className="w-full h-11 rounded-xl bg-green-600 hover:bg-green-500 dark:bg-[#22C55E] dark:hover:bg-[#36D36F] disabled:opacity-60 text-white dark:text-[#04150B] font-display font-bold text-sm flex items-center justify-center gap-2 transition-colors cursor-pointer"
               >
                 {isBusy ? (
                   <>
@@ -316,14 +316,14 @@ export function ConnectModal({
                   }}
                   placeholder="000000"
                   disabled={isBusy}
-                  className="w-full h-11 px-3.5 rounded-xl bg-slate-50 dark:bg-white/[0.05] border border-slate-300 dark:border-white/15 focus:border-emerald-500 focus:outline-none font-mono text-base tracking-[0.35em] text-center text-slate-900 dark:text-white"
+                  className="w-full h-11 px-3.5 rounded-xl bg-slate-50 dark:bg-[#0D0E10] border border-slate-300 dark:border-white/15 focus:border-green-500 focus:outline-none font-mono text-base tracking-[0.35em] text-center text-slate-900 dark:text-white"
                 />
               </div>
 
               <button
                 type="submit"
                 disabled={isBusy || code.length < 6}
-                className="w-full h-11 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white font-display font-bold text-sm flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                className="w-full h-11 rounded-xl bg-green-600 hover:bg-green-500 dark:bg-[#22C55E] dark:hover:bg-[#36D36F] disabled:opacity-50 text-white dark:text-[#04150B] font-display font-bold text-sm flex items-center justify-center gap-2 transition-colors cursor-pointer"
               >
                 {isBusy ? (
                   <>
@@ -373,7 +373,7 @@ export function ConnectModal({
                       {wallet.name}
                     </span>
                   </div>
-                  <span className="text-[11px] font-medium text-emerald-600 dark:text-emerald-400 shrink-0">
+                  <span className="text-[11px] font-medium text-green-600 dark:text-green-400 shrink-0">
                     {busyLabel?.includes(wallet.name) ? 'Signing...' : 'Detected'}
                   </span>
                 </button>

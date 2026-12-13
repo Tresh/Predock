@@ -328,7 +328,7 @@ export function RoundPanel({
   return (
     <section
       aria-label="Prediction round panel"
-      className="shrink-0 w-full rounded-2xl bg-white dark:bg-[#111822] px-3 py-2.5 sm:p-4"
+      className="shrink-0 w-full rounded-2xl bg-white dark:bg-[#141517] border border-slate-200/75 dark:border-white/[0.06] px-3 py-2.5 sm:p-4"
     >
       <div
         key={`60-${round?.id?.toString() ?? 'empty'}`}
@@ -344,7 +344,7 @@ export function RoundPanel({
             data-testid="round-status-pill"
             className={
               isBettingOpen
-                ? 'text-emerald-600 dark:text-emerald-400 font-semibold'
+                ? 'text-green-600 dark:text-green-400 font-semibold'
                 : 'text-slate-500 dark:text-slate-400'
             }
           >
@@ -360,7 +360,7 @@ export function RoundPanel({
               !round
                 ? 'text-slate-400 dark:text-slate-500'
                 : isFinalFive
-                  ? 'text-rose-500 dark:text-rose-400'
+                  ? 'text-red-500 dark:text-red-400'
                   : isUrgent
                     ? 'text-amber-500 dark:text-amber-400'
                     : 'text-slate-900 dark:text-white'
@@ -377,10 +377,10 @@ export function RoundPanel({
               style={{ width: `${timerProgressPct}%` }}
               className={`h-full rounded-full transition-all duration-700 ease-linear ${
                 isFinalFive
-                  ? 'bg-rose-500'
+                  ? 'bg-[#EF4444]'
                   : isUrgent
                     ? 'bg-amber-500'
-                    : 'bg-emerald-500'
+                    : 'bg-[#22C55E]'
               }`}
             />
           </div>
@@ -400,10 +400,10 @@ export function RoundPanel({
             }}
             className={`min-h-[68px] sm:min-h-[82px] rounded-2xl px-2.5 sm:px-3 py-2 sm:py-2.5 flex flex-col items-center justify-center gap-1 border transition-colors ${
               upDisabled
-                ? 'opacity-45 cursor-not-allowed bg-emerald-500/[0.04] border-emerald-500/20 text-emerald-700 dark:text-emerald-400'
+                ? 'opacity-45 cursor-not-allowed bg-green-500/[0.04] border-green-500/20 text-green-700 dark:text-green-400'
                 : selectedSide === Side.Up
-                  ? 'cursor-pointer bg-emerald-500/15 border-emerald-500/70 text-emerald-700 dark:text-emerald-400'
-                  : 'cursor-pointer bg-emerald-500/[0.04] hover:bg-emerald-500/10 border-emerald-500/25 text-emerald-700 dark:text-emerald-400'
+                  ? 'cursor-pointer bg-green-500/15 border-green-500/70 text-green-700 dark:text-green-400'
+                  : 'cursor-pointer bg-green-500/[0.04] hover:bg-green-500/10 border-green-500/25 text-green-700 dark:text-green-400'
             }`}
           >
             <div className="flex items-center gap-1.5">
@@ -415,7 +415,7 @@ export function RoundPanel({
 
             <span
               data-testid="up-payout-amount"
-              className="text-[11px] sm:text-xs font-mono font-semibold tabular-nums text-emerald-700 dark:text-emerald-300 text-center"
+              className="text-[11px] sm:text-xs font-mono font-semibold tabular-nums text-green-700 dark:text-green-300 text-center"
             >
               {upPayoutDisplay !== null
                 ? `Win ~${formatDollarUsdc(upPayoutDisplay)} USDC`
@@ -444,10 +444,10 @@ export function RoundPanel({
             }}
             className={`min-h-[68px] sm:min-h-[82px] rounded-2xl px-2.5 sm:px-3 py-2 sm:py-2.5 flex flex-col items-center justify-center gap-1 border transition-colors ${
               downDisabled
-                ? 'opacity-45 cursor-not-allowed bg-rose-500/[0.04] border-rose-500/20 text-rose-700 dark:text-rose-400'
+                ? 'opacity-45 cursor-not-allowed bg-red-500/[0.04] border-red-500/20 text-red-700 dark:text-red-400'
                 : selectedSide === Side.Down
-                  ? 'cursor-pointer bg-rose-500/15 border-rose-500/70 text-rose-700 dark:text-rose-400'
-                  : 'cursor-pointer bg-rose-500/[0.04] hover:bg-rose-500/10 border-rose-500/25 text-rose-700 dark:text-rose-400'
+                  ? 'cursor-pointer bg-red-500/15 border-red-500/70 text-red-700 dark:text-red-400'
+                  : 'cursor-pointer bg-red-500/[0.04] hover:bg-red-500/10 border-red-500/25 text-red-700 dark:text-red-400'
             }`}
           >
             <div className="flex items-center gap-1.5">
@@ -459,7 +459,7 @@ export function RoundPanel({
 
             <span
               data-testid="down-payout-amount"
-              className="text-[11px] sm:text-xs font-mono font-semibold tabular-nums text-rose-700 dark:text-rose-300 text-center"
+              className="text-[11px] sm:text-xs font-mono font-semibold tabular-nums text-red-700 dark:text-red-300 text-center"
             >
               {downPayoutDisplay !== null
                 ? `Win ~${formatDollarUsdc(downPayoutDisplay)} USDC`
@@ -499,8 +499,8 @@ export function RoundPanel({
                       }}
                       className={`h-9 sm:h-10 px-1 rounded-xl font-mono text-[10px] min-[360px]:text-[11px] sm:text-xs font-semibold tabular-nums border transition-colors cursor-pointer whitespace-nowrap overflow-hidden ${
                         isSelected
-                          ? 'bg-emerald-500/15 border-emerald-500/60 text-emerald-700 dark:text-emerald-300'
-                          : 'bg-slate-100/80 hover:bg-slate-100 border-slate-200/80 text-slate-700 dark:bg-white/[0.04] dark:hover:bg-white/[0.08] dark:border-white/[0.08] dark:text-slate-300'
+                          ? 'bg-green-500/15 border-green-500/60 text-green-700 dark:text-green-300'
+                          : 'bg-slate-100/80 hover:bg-slate-100 border-slate-200/80 text-slate-700 dark:bg-[#0D0E10] dark:hover:bg-white/[0.07] dark:border-white/[0.08] dark:text-slate-300'
                       }`}
                     >
                       {formatDollarNumber(preset)}
@@ -543,7 +543,7 @@ export function RoundPanel({
                   }}
                   placeholder={formatDollarUsdc(effectiveMaxStake).slice(1)}
                   disabled={isBusy}
-                  className="w-full h-9 pl-7 pr-3 rounded-xl bg-slate-50 dark:bg-white/[0.05] border border-slate-300 dark:border-white/15 focus:border-emerald-500 focus:outline-none font-mono text-sm font-semibold text-slate-900 dark:text-white tabular-nums text-right"
+                  className="w-full h-9 pl-7 pr-3 rounded-xl bg-slate-50 dark:bg-[#0D0E10] border border-slate-300 dark:border-white/15 focus:border-green-500 focus:outline-none font-mono text-sm font-semibold text-slate-900 dark:text-white tabular-nums text-right"
                 />
               </div>
 
@@ -564,7 +564,7 @@ export function RoundPanel({
           {!stakeValidation.valid && stakeValidation.error && (
             <p
               data-testid="stake-error"
-              className="text-[11px] font-medium text-rose-500 dark:text-rose-400 leading-tight"
+              className="text-[11px] font-medium text-red-500 dark:text-red-400 leading-tight"
             >
               {stakeValidation.error}
             </p>
@@ -582,10 +582,10 @@ export function RoundPanel({
                 : actionTone === 'claim'
                   ? 'bg-amber-400 hover:bg-amber-300 text-slate-950 cursor-pointer'
                   : actionTone === 'warn'
-                    ? 'bg-rose-500 hover:bg-rose-400 text-white cursor-pointer'
+                    ? 'bg-[#EF4444] hover:bg-red-400 text-white cursor-pointer'
                     : actionTone === 'down'
-                      ? 'bg-rose-500 hover:bg-rose-400 text-white cursor-pointer'
-                      : 'bg-emerald-500 hover:bg-emerald-400 text-slate-950 cursor-pointer'
+                      ? 'bg-[#EF4444] hover:bg-red-400 text-white cursor-pointer'
+                      : 'bg-[#22C55E] hover:bg-green-400 text-[#04150B] cursor-pointer'
             }`}
           >
             {isBusy && <Loader2 className="w-4 h-4 animate-spin" />}
@@ -603,10 +603,10 @@ export function RoundPanel({
           data-testid="round-info-modal"
           className="fixed inset-0 z-50 bg-black/65 flex items-end sm:items-center justify-center p-0 sm:p-4"
         >
-          <div className="w-full sm:max-w-sm max-h-[88dvh] overflow-y-auto chat-scroll rounded-t-3xl sm:rounded-2xl bg-white dark:bg-[#131B26] border border-slate-200 dark:border-white/10 p-5 flex flex-col gap-3.5">
+          <div className="w-full sm:max-w-sm max-h-[88dvh] overflow-y-auto chat-scroll rounded-t-3xl sm:rounded-2xl bg-white dark:bg-[#141517] border border-slate-200 dark:border-white/[0.08] p-5 flex flex-col gap-3.5">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <Info className="w-4 h-4 text-emerald-500 shrink-0" />
+                <Info className="w-4 h-4 text-[#22C55E] shrink-0" />
                 <h2 className="font-display font-bold text-base text-slate-900 dark:text-white">
                   Round Rules &amp; Limits
                 </h2>
@@ -704,7 +704,7 @@ export function RoundPanel({
                 }
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 text-xs font-mono font-semibold text-emerald-600 dark:text-emerald-400 hover:underline"
+                className="inline-flex items-center gap-1 text-xs font-mono font-semibold text-green-600 dark:text-green-400 hover:underline"
               >
                 <span>Base Contract</span>
                 <ExternalLink className="w-3 h-3" />

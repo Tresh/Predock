@@ -83,7 +83,7 @@ export function WinCelebrationModal({
         className="fixed inset-0 cursor-default"
       />
 
-      <div className="relative z-10 w-full sm:max-w-sm bg-white dark:bg-[#111822] rounded-t-3xl sm:rounded-2xl px-5 pt-4 pb-5 flex flex-col gap-4 animate-round-swap">
+      <div className="relative z-10 w-full sm:max-w-sm bg-white dark:bg-[#141517] border border-slate-200/75 dark:border-white/[0.08] rounded-t-3xl sm:rounded-2xl px-5 pt-4 pb-5 flex flex-col gap-4 animate-round-swap">
         {/* Top row: market & round context + close */}
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
@@ -117,8 +117,8 @@ export function WinCelebrationModal({
               <span
                 className={`inline-flex items-center gap-0.5 font-display font-bold ${
                   isUp
-                    ? 'text-emerald-600 dark:text-emerald-400'
-                    : 'text-rose-600 dark:text-rose-400'
+                    ? 'text-green-600 dark:text-green-400'
+                    : 'text-red-600 dark:text-red-400'
                 }`}
               >
                 {isUp ? (
@@ -140,9 +140,9 @@ export function WinCelebrationModal({
           <div
             className={`font-display font-bold text-2xl tabular-nums text-right whitespace-nowrap ${
               isWin
-                ? 'text-emerald-600 dark:text-emerald-400'
+                ? 'text-green-600 dark:text-green-400'
                 : isLoss
-                  ? 'text-rose-600 dark:text-rose-400'
+                  ? 'text-red-600 dark:text-red-400'
                   : 'text-slate-900 dark:text-white'
             }`}
           >
@@ -152,7 +152,7 @@ export function WinCelebrationModal({
 
         {/* Price summary */}
         {hasPrices && (
-          <div className="rounded-xl bg-[#F4F6F8] dark:bg-[#0B1117] px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs">
+          <div className="rounded-xl bg-[#F4F6F8] dark:bg-[#0D0E10] px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs">
             <span className="text-slate-500 dark:text-slate-400">Price</span>
             <span className="font-mono font-semibold text-slate-900 dark:text-white tabular-nums text-right whitespace-nowrap">
               {openPriceText} → {closePriceText}
@@ -170,7 +170,7 @@ export function WinCelebrationModal({
                 onClose();
                 void onClaim(round.id);
               }}
-              className="w-full min-h-[48px] rounded-xl bg-emerald-600 hover:bg-emerald-500 dark:bg-emerald-500 dark:hover:bg-emerald-400 text-white dark:text-slate-950 font-display font-bold text-sm cursor-pointer transition-colors"
+              className="w-full min-h-[48px] rounded-xl bg-[#22C55E] hover:bg-green-400 text-[#04150B] font-display font-bold text-sm cursor-pointer transition-colors"
             >
               Claim {payoutText}
             </button>

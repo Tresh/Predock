@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" class="dark">
+<html lang="en">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
@@ -21,7 +21,23 @@
     <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png" />
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/site.webmanifest" />
-    <meta name="theme-color" content="#08090A" />
+    <meta name="theme-color" content="#F4F6F8" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#08090A" media="(prefers-color-scheme: dark)" />
+    <script>
+      (function () {
+        try {
+          var t = localStorage.getItem('predock_theme');
+          var sysDark =
+            typeof window.matchMedia === 'function'
+              ? window.matchMedia('(prefers-color-scheme: dark)').matches
+              : true;
+          var isDark = t === 'dark' || (t !== 'light' && sysDark);
+          document.documentElement.classList.toggle('dark', isDark);
+        } catch (e) {
+          document.documentElement.classList.add('dark');
+        }
+      })();
+    </script>
 
     <!-- OpenGraph -->
     <meta property="og:type" content="website" />
@@ -116,7 +132,7 @@
       rel="stylesheet"
     />
   </head>
-  <body class="bg-[#08090A] text-slate-100 antialiased selection:bg-[#38F249]/25 selection:text-white">
+  <body class="bg-[#F4F6F8] dark:bg-[#08090A] text-slate-900 dark:text-slate-100 antialiased selection:bg-[#22C55E]/25 selection:text-green-900 dark:selection:text-white">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

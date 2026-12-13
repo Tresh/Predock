@@ -7,9 +7,12 @@ import {
   ChevronDown,
   ChevronRight,
   Clock,
+  Lock,
   Menu,
+  Moon,
   ShieldCheck,
   Smartphone,
+  Sun,
   Wallet,
   X,
 } from 'lucide-react';
@@ -20,6 +23,8 @@ import { LegalPage, type LegalPageType } from './LegalPage';
 
 interface LandingPageProps {
   assets: LandingMarketAsset[];
+  isDark: boolean;
+  onToggleTheme: () => void;
 }
 
 const FAQ_ITEMS = [
@@ -60,7 +65,7 @@ const FAQ_ITEMS = [
   },
 ] as const;
 
-const FEATURE_PILLS = [
+const CORE_HIGHLIGHTS = [
   { icon: Clock, label: '60-second rounds' },
   { icon: Wallet, label: 'Start from $1 USDC' },
   { icon: Smartphone, label: 'Phone and desktop' },
@@ -77,184 +82,229 @@ const BASE_MARQUEE_ITEMS = [
   { ticker: 'ETH', name: 'Ethereum', tag: 'Base Gas' },
 ] as const;
 
-function CoinOneIllustration() {
-  return (
-    <svg
-      viewBox="0 0 240 190"
-      className="w-44 sm:w-52 h-auto mx-auto drop-shadow-[0_18px_28px_rgba(0,0,0,0.6)]"
-      aria-hidden="true"
-    >
-      <defs>
-        <linearGradient id="coinFace" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%" stopColor="#F1F5F9" />
-          <stop offset="48%" stopColor="#CBD5E1" />
-          <stop offset="100%" stopColor="#64748B" />
-        </linearGradient>
-        <linearGradient id="coinRim" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="#475569" />
-          <stop offset="100%" stopColor="#0F172A" />
-        </linearGradient>
-      </defs>
-      {/* Lower stacked discs */}
-      <ellipse cx="120" cy="158" rx="66" ry="18" fill="#181B20" stroke="#2D333B" strokeWidth="1.5" />
-      <ellipse cx="120" cy="144" rx="66" ry="18" fill="#1F242B" stroke="#363D47" strokeWidth="1.5" />
-      <ellipse cx="120" cy="128" rx="66" ry="19" fill="#272D36" stroke="#475569" strokeWidth="1.5" />
-      {/* Tilted top $1 coin */}
-      <g transform="translate(120 78) rotate(-14)">
-        <ellipse cx="0" cy="14" rx="68" ry="52" fill="url(#coinRim)" />
-        <ellipse cx="0" cy="0" rx="68" ry="52" fill="url(#coinFace)" />
-        <ellipse
-          cx="0"
-          cy="0"
-          rx="57"
-          ry="42"
-          fill="none"
-          stroke="#94A3B8"
-          strokeWidth="2"
-          opacity="0.7"
-        />
-        <text
-          x="0"
-          y="15"
-          textAnchor="middle"
-          fill="#0B0F14"
-          fontFamily="Outfit, sans-serif"
-          fontWeight="900"
-          fontSize="44"
-          letterSpacing="-1.5"
-        >
-          $1
-        </text>
-      </g>
-    </svg>
-  );
-}
+function LaptopMockup({
+  src,
+  alt,
+  maxWidthClass = 'max-w-[760px]',
+}: {
+  src: string;
+  alt: string;
+  maxWidthClass?: string;
+}) {
+  const [imgFailed, setImgFailed] = useState(false);
 
-function ClockDialIllustration() {
   return (
-    <svg
-      viewBox="0 0 220 190"
-      className="w-40 sm:w-44 h-auto mx-auto"
-      aria-hidden="true"
-    >
-      <g transform="translate(110 95)">
-        {Array.from({ length: 48 }).map((_, idx) => {
-          const angleDeg = idx * 7.5 - 90;
-          const isGreen = idx >= 28 && idx <= 39;
-          const isMajor = idx % 4 === 0;
-          return (
-            <line
-              key={idx}
-              x1="0"
-              y1={isMajor ? -72 : -68}
-              x2="0"
-              y2="-58"
-              transform={`rotate(${angleDeg})`}
-              stroke={isGreen ? '#38F249' : '#3F444D'}
-              strokeWidth={isGreen || isMajor ? '3' : '2'}
-              strokeLinecap="round"
+    <div className={`w-full ${maxWidthClass} mx-auto select-none`}>
+      {/* Laptop Lid & Display */}
+      <div className="rounded-t-[20px] sm:rounded-t-[26px] bg-[#141517] border border-slate-300/80 dark:border-white/12 p-2 sm:p-3 shadow-[0_24px_64px_rgba(0,0,0,0.22)] dark:shadow-[0_28px_72px_rgba(0,0,0,0.75)]">
+        <div className="flex justify-center pb-1.5 sm:pb-2">
+          <span className="w-1.5 h-1.5 rounded-full bg-slate-600/80 dark:bg-white/20" />
+        </div>
+        <div className="rounded-xl sm:rounded-2xl overflow-hidden bg-[#F4F6F8] dark:bg-[#08090A] border border-black/10 dark:border-white/[0.06]">
+          {!imgFailed ? (
+            <img
+              src={src}
+              alt={alt}
+              onError={() => setImgFailed(true)}
+              className="w-full h-auto block object-cover"
             />
-          );
-        })}
-        <line
-          x1="0"
-          y1="0"
-          x2="-26"
-          y2="-14"
-          stroke="#64748B"
-          strokeWidth="4.5"
-          strokeLinecap="round"
-        />
-        <line
-          x1="0"
-          y1="0"
-          x2="-42"
-          y2="4"
-          stroke="#38F249"
-          strokeWidth="4.5"
-          strokeLinecap="round"
-        />
-        <circle cx="0" cy="0" r="4" fill="#38F249" />
-      </g>
-    </svg>
+          ) : (
+            <div className="aspect-[16/10] flex flex-col items-center justify-center p-6 text-center gap-3">
+              <PredockLogo size={32} showBeta={false} />
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                PREDOCK 60-second USDC rounds on Base
+              </p>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Laptop Base Hinge & Lip */}
+      <div className="relative mx-auto w-[104%] -ml-[2%] h-3 sm:h-4 rounded-b-xl bg-gradient-to-b from-slate-300 to-slate-400 dark:from-[#26282D] dark:to-[#18191D] border-t border-white/40 dark:border-white/10 shadow-lg flex items-start justify-center">
+        <span className="w-16 sm:w-24 h-1 rounded-b-md bg-slate-400/90 dark:bg-[#101114]" />
+      </div>
+    </div>
   );
 }
 
-function ShieldProtectionIllustration() {
+function PhoneMockup({
+  src,
+  alt,
+  maxWidthClass = 'max-w-[300px]',
+}: {
+  src: string;
+  alt: string;
+  maxWidthClass?: string;
+}) {
+  const [imgFailed, setImgFailed] = useState(false);
+
   return (
-    <svg viewBox="0 0 260 170" className="w-56 sm:w-64 h-auto mx-auto" aria-hidden="true">
-      <defs>
-        <linearGradient id="shieldMetal" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%" stopColor="#E2E8F0" />
-          <stop offset="50%" stopColor="#64748B" />
-          <stop offset="100%" stopColor="#1E293B" />
-        </linearGradient>
-        <linearGradient id="greenBand" x1="0" y1="0" x2="1" y2="0">
-          <stop offset="0%" stopColor="#15803D" stopOpacity="0.1" />
-          <stop offset="25%" stopColor="#38F249" />
-          <stop offset="75%" stopColor="#22C55E" />
-          <stop offset="100%" stopColor="#15803D" stopOpacity="0.1" />
-        </linearGradient>
-      </defs>
-      <path
-        d="M130 22 L182 40 V88 C182 122 157 146 130 156 C103 146 78 122 78 88 V40 Z"
-        fill="url(#shieldMetal)"
-        stroke="#94A3B8"
-        strokeWidth="2"
-      />
-      <path
-        d="M130 34 L170 48 V87 C170 115 150 135 130 143 C110 135 90 115 90 87 V48 Z"
-        fill="#1E242D"
-      />
-      <path
-        d="M18 46 Q130 108 242 46"
-        fill="none"
-        stroke="url(#greenBand)"
-        strokeWidth="12"
-        strokeLinecap="round"
-      />
-    </svg>
+    <div className={`w-full ${maxWidthClass} mx-auto select-none`}>
+      <div className="rounded-[34px] border border-slate-300/90 dark:border-white/12 bg-[#141517] p-2.5 shadow-[0_22px_54px_rgba(0,0,0,0.2)] dark:shadow-[0_24px_60px_rgba(0,0,0,0.75)]">
+        <div className="rounded-[25px] overflow-hidden bg-[#F4F6F8] dark:bg-[#08090A] relative">
+          {!imgFailed ? (
+            <img
+              src={src}
+              alt={alt}
+              onError={() => setImgFailed(true)}
+              className="w-full h-auto block object-cover"
+            />
+          ) : (
+            <div className="aspect-[9/16] flex flex-col items-center justify-center p-6 text-center gap-3">
+              <PredockLogo size={28} showBeta={false} />
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                PREDOCK mobile view
+              </p>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
   );
 }
 
-function LinkContractsIllustration() {
+function PredockTokenIllustration() {
   return (
-    <svg viewBox="0 0 280 150" className="w-60 sm:w-64 h-auto mx-auto" aria-hidden="true">
-      <defs>
-        <linearGradient id="linkMetal" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%" stopColor="#F1F5F9" />
-          <stop offset="45%" stopColor="#94A3B8" />
-          <stop offset="100%" stopColor="#334155" />
-        </linearGradient>
-      </defs>
-      <path
-        d="M8 52 C42 52 54 78 82 78"
-        fill="none"
-        stroke="#38F249"
-        strokeWidth="12"
-        strokeLinecap="round"
-      />
-      <path
-        d="M198 78 C226 78 238 98 272 98"
-        fill="none"
-        stroke="#22C55E"
-        strokeWidth="12"
-        strokeLinecap="round"
-      />
-      <rect
-        x="74"
-        y="34"
-        width="132"
-        height="82"
-        rx="22"
-        fill="none"
-        stroke="url(#linkMetal)"
-        strokeWidth="18"
-      />
-      <line x1="126" y1="36" x2="152" y2="114" stroke="url(#linkMetal)" strokeWidth="14" />
-      <circle cx="90" cy="48" r="3" fill="#0F172A" />
-      <circle cx="190" cy="102" r="3" fill="#0F172A" />
-    </svg>
+    <div className="w-full max-w-[260px] mx-auto py-2 flex flex-col items-center gap-3" aria-hidden="true">
+      <div className="relative w-32 h-32 rounded-3xl bg-gradient-to-br from-slate-100 to-slate-200 dark:from-[#1D1F24] dark:to-[#0D0E10] border border-slate-300/80 dark:border-white/10 shadow-lg flex flex-col items-center justify-center gap-1">
+        <div className="flex items-center gap-1">
+          <ArrowUp className="w-3.5 h-3.5 text-[#22C55E] stroke-[2.75]" />
+          <ArrowDown className="w-3.5 h-3.5 text-[#EF4444] stroke-[2.75]" />
+        </div>
+        <span className="font-mono font-extrabold text-4xl tracking-tight text-slate-900 dark:text-white leading-none tabular-nums">
+          $1
+        </span>
+        <span className="font-mono text-[10px] font-bold uppercase tracking-widest text-green-600 dark:text-[#22C55E]">
+          USDC Min
+        </span>
+      </div>
+      <div className="w-36 h-2 rounded-full bg-slate-200 dark:bg-white/[0.06]" />
+    </div>
+  );
+}
+
+function SplitRoundTimelineIllustration() {
+  return (
+    <div
+      className="w-full max-w-md mx-auto rounded-2xl bg-[#F8FAFC] dark:bg-[#0D0E10] border border-slate-200/80 dark:border-white/[0.06] p-4 sm:p-5 flex flex-col gap-4"
+      aria-hidden="true"
+    >
+      <div className="flex items-center justify-between text-xs font-mono">
+        <span className="font-bold text-slate-900 dark:text-white tabular-nums">
+          ROUND #418
+        </span>
+        <span className="font-bold text-green-600 dark:text-[#22C55E] tabular-nums">
+          00:42 LEFT
+        </span>
+      </div>
+
+      {/* Dual-phase 30s / 30s timeline bar */}
+      <div className="space-y-2">
+        <div className="grid grid-cols-2 gap-1.5 h-3">
+          <div className="rounded-l-full bg-[#22C55E]" />
+          <div className="rounded-r-full bg-slate-200 dark:bg-white/[0.08] overflow-hidden flex">
+            <div className="w-1/2 bg-[#EF4444]/85" />
+          </div>
+        </div>
+        <div className="grid grid-cols-2 text-[11px] font-mono">
+          <div className="text-left text-green-700 dark:text-[#22C55E] font-semibold">
+            00s to 30s · Open
+          </div>
+          <div className="text-right text-slate-500 dark:text-slate-400 font-semibold">
+            30s to 60s · Lock &amp; Settle
+          </div>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-3 gap-2 pt-1 text-center font-mono">
+        <div className="rounded-xl bg-white dark:bg-[#141517] border border-slate-200/70 dark:border-white/[0.05] py-2 px-2">
+          <div className="text-[10px] text-slate-400 uppercase">Step 1</div>
+          <div className="text-xs font-bold text-slate-900 dark:text-white mt-0.5">Pick Side</div>
+        </div>
+        <div className="rounded-xl bg-white dark:bg-[#141517] border border-slate-200/70 dark:border-white/[0.05] py-2 px-2">
+          <div className="text-[10px] text-slate-400 uppercase">Step 2</div>
+          <div className="text-xs font-bold text-slate-900 dark:text-white mt-0.5">Price Locks</div>
+        </div>
+        <div className="rounded-xl bg-white dark:bg-[#141517] border border-green-500/30 py-2 px-2">
+          <div className="text-[10px] text-green-600 dark:text-[#22C55E] uppercase">60s</div>
+          <div className="text-xs font-bold text-slate-900 dark:text-white mt-0.5">Claim USDC</div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function CappedPayoffIllustration() {
+  return (
+    <div
+      className="w-full max-w-md mx-auto rounded-2xl bg-[#F8FAFC] dark:bg-[#0D0E10] border border-slate-200/80 dark:border-white/[0.06] p-4 sm:p-5 space-y-2.5"
+      aria-hidden="true"
+    >
+      <div className="flex items-center justify-between gap-3 rounded-xl bg-white dark:bg-[#141517] border border-slate-200/70 dark:border-white/[0.05] px-3.5 py-2.5">
+        <div className="flex items-center gap-2">
+          <ArrowUp className="w-4 h-4 text-[#22C55E]" />
+          <span className="text-xs font-semibold text-slate-800 dark:text-slate-200">
+            Correct Direction
+          </span>
+        </div>
+        <span className="font-mono text-xs font-bold text-green-600 dark:text-[#22C55E] tabular-nums">
+          Share Win Pool
+        </span>
+      </div>
+
+      <div className="flex items-center justify-between gap-3 rounded-xl bg-white dark:bg-[#141517] border border-slate-200/70 dark:border-white/[0.05] px-3.5 py-2.5">
+        <div className="flex items-center gap-2">
+          <CheckCircle2 className="w-4 h-4 text-slate-400" />
+          <span className="text-xs font-semibold text-slate-800 dark:text-slate-200">
+            Flat Price / Tie
+          </span>
+        </div>
+        <span className="font-mono text-xs font-bold text-slate-700 dark:text-slate-200 tabular-nums">
+          100% Refunded
+        </span>
+      </div>
+
+      <div className="flex items-center justify-between gap-3 rounded-xl bg-white dark:bg-[#141517] border border-red-500/25 px-3.5 py-2.5">
+        <div className="flex items-center gap-2">
+          <Lock className="w-4 h-4 text-[#EF4444]" />
+          <span className="text-xs font-semibold text-slate-800 dark:text-slate-200">
+            Max Downside
+          </span>
+        </div>
+        <span className="font-mono text-xs font-bold text-[#EF4444] tabular-nums">
+          Capped at Stake
+        </span>
+      </div>
+    </div>
+  );
+}
+
+function BaseSettlementConduitIllustration() {
+  return (
+    <div className="w-full max-w-[290px] mx-auto py-3 flex items-center justify-between gap-2" aria-hidden="true">
+      <div className="rounded-2xl bg-[#F8FAFC] dark:bg-[#0D0E10] border border-slate-200 dark:border-white/[0.08] px-3.5 py-3 text-left shrink-0">
+        <div className="text-[10px] font-mono text-slate-400 uppercase">Self-Custody</div>
+        <div className="font-display font-bold text-xs text-slate-900 dark:text-white mt-0.5">
+          Your Wallet
+        </div>
+      </div>
+
+      <div className="flex-1 flex flex-col items-center gap-1 min-w-[44px]">
+        <div className="w-full h-1 rounded-full bg-gradient-to-r from-slate-300 via-[#22C55E] to-slate-300 dark:from-white/15 dark:via-[#22C55E] dark:to-white/15" />
+        <span className="font-mono text-[10px] font-bold text-green-600 dark:text-[#22C55E] whitespace-nowrap">
+          8453
+        </span>
+      </div>
+
+      <div className="rounded-2xl bg-[#F8FAFC] dark:bg-[#0D0E10] border border-green-500/35 px-3.5 py-3 text-left shrink-0">
+        <div className="text-[10px] font-mono text-green-600 dark:text-[#22C55E] uppercase">
+          Verified
+        </div>
+        <div className="font-display font-bold text-xs text-slate-900 dark:text-white mt-0.5">
+          Base Pool
+        </div>
+      </div>
+    </div>
   );
 }
 
@@ -270,17 +320,18 @@ function InteractiveRoundCard({ appHref }: { appHref: string }) {
       whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true, margin: '-60px' }}
       transition={{ duration: 0.45 }}
-      className="rounded-[28px] bg-[#141517] border border-white/[0.06] p-5 sm:p-8 flex flex-col items-center gap-6"
+      className="rounded-[28px] bg-white dark:bg-[#141517] border border-slate-200/80 dark:border-white/[0.06] p-5 sm:p-8 flex flex-col items-center gap-6"
     >
-      {/* Chart stage inspired by screenshot */}
-      <div className="relative w-full max-w-xl rounded-2xl bg-[#0D0E10] border border-white/[0.05] p-4 sm:p-5 overflow-hidden">
+      <div className="relative w-full max-w-xl rounded-2xl bg-[#F8FAFC] dark:bg-[#0D0E10] border border-slate-200/80 dark:border-white/[0.05] p-4 sm:p-5 overflow-hidden">
         <div className="flex items-center justify-between text-xs mb-3">
           <div className="flex items-center gap-2">
-            <span className="font-display font-bold text-white">NVDA</span>
+            <span className="font-display font-bold text-slate-900 dark:text-white">
+              NVDA
+            </span>
             <span className="text-slate-500 font-mono">60s round</span>
           </div>
-          <span className="font-mono font-semibold text-white tabular-nums">
-            $151.46
+          <span className="font-mono font-semibold text-slate-900 dark:text-white tabular-nums">
+            $128.20
           </span>
         </div>
 
@@ -295,12 +346,12 @@ function InteractiveRoundCard({ appHref }: { appHref: string }) {
               <linearGradient id="heroCurveFill" x1="0" y1="0" x2="0" y2="1">
                 <stop
                   offset="0%"
-                  stopColor={isUp ? '#38F249' : '#FB7185'}
+                  stopColor={isUp ? '#22C55E' : '#EF4444'}
                   stopOpacity="0.22"
                 />
                 <stop
                   offset="100%"
-                  stopColor={isUp ? '#38F249' : '#FB7185'}
+                  stopColor={isUp ? '#22C55E' : '#EF4444'}
                   stopOpacity="0"
                 />
               </linearGradient>
@@ -311,7 +362,8 @@ function InteractiveRoundCard({ appHref }: { appHref: string }) {
               y1="82"
               x2="420"
               y2="82"
-              stroke="rgba(255,255,255,0.12)"
+              stroke="currentColor"
+              className="text-slate-300 dark:text-white/15"
               strokeDasharray="4 4"
             />
             <line
@@ -319,7 +371,8 @@ function InteractiveRoundCard({ appHref }: { appHref: string }) {
               y1="0"
               x2="286"
               y2="150"
-              stroke="rgba(255,255,255,0.16)"
+              stroke="currentColor"
+              className="text-slate-300 dark:text-white/20"
               strokeDasharray="3 3"
             />
 
@@ -338,25 +391,22 @@ function InteractiveRoundCard({ appHref }: { appHref: string }) {
                   : 'M0 58 C45 72, 75 50, 115 68 C155 86, 178 72, 212 92 C242 108, 258 98, 286 118'
               }
               fill="none"
-              stroke={isUp ? '#38F249' : '#FB7185'}
+              stroke={isUp ? '#22C55E' : '#EF4444'}
               strokeWidth="2.5"
               strokeLinecap="round"
             />
-            <circle cx="196" cy="82" r="4.5" fill="#FFFFFF" />
+            <circle cx="196" cy="82" r="4.5" fill="currentColor" className="text-slate-900 dark:text-white" />
             <circle
               cx="286"
               cy={isUp ? 42 : 118}
               r="5"
-              fill={isUp ? '#38F249' : '#FB7185'}
+              fill={isUp ? '#22C55E' : '#EF4444'}
             />
           </svg>
 
-          {/* Entry price marker pill */}
           <div
             className={`absolute left-[38%] top-[28%] -translate-x-1/2 rounded-full px-3 py-1 text-xs font-mono font-bold inline-flex items-center gap-1.5 shadow-lg transition-colors ${
-              isUp
-                ? 'bg-[#38F249] text-[#051408]'
-                : 'bg-rose-500 text-white'
+              isUp ? 'bg-[#22C55E] text-[#04150B]' : 'bg-[#EF4444] text-white'
             }`}
           >
             <span>${amount}.00</span>
@@ -368,7 +418,6 @@ function InteractiveRoundCard({ appHref }: { appHref: string }) {
           </div>
         </div>
 
-        {/* Amount + Side interactive pickers */}
         <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
           {([1, 5, 10] as const).map((preset) => {
             const active = amount === preset;
@@ -379,8 +428,8 @@ function InteractiveRoundCard({ appHref }: { appHref: string }) {
                 onClick={() => setAmount(preset)}
                 className={`min-h-[38px] px-3.5 rounded-xl font-mono text-xs font-bold transition-colors cursor-pointer ${
                   active
-                    ? 'bg-white text-[#08090A]'
-                    : 'bg-[#1D1F23] text-slate-300 hover:bg-[#272A30]'
+                    ? 'bg-slate-900 text-white dark:bg-white dark:text-[#08090A]'
+                    : 'bg-white dark:bg-[#1D1F23] text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-transparent hover:bg-slate-100 dark:hover:bg-[#272A30]'
                 }`}
               >
                 ${preset}.00
@@ -388,14 +437,14 @@ function InteractiveRoundCard({ appHref }: { appHref: string }) {
             );
           })}
 
-          <div className="inline-flex items-center gap-1 p-1 rounded-xl bg-[#1D1F23]">
+          <div className="inline-flex items-center gap-1 p-1 rounded-xl bg-slate-200/80 dark:bg-[#1D1F23]">
             <button
               type="button"
               onClick={() => setSide('up')}
               className={`min-h-[32px] px-3 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
                 side === 'up'
-                  ? 'bg-[#38F249] text-[#051408]'
-                  : 'text-slate-400 hover:text-white'
+                  ? 'bg-[#22C55E] text-[#04150B]'
+                  : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
               }`}
             >
               Up
@@ -405,8 +454,8 @@ function InteractiveRoundCard({ appHref }: { appHref: string }) {
               onClick={() => setSide('down')}
               className={`min-h-[32px] px-3 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
                 side === 'down'
-                  ? 'bg-rose-500 text-white'
-                  : 'text-slate-400 hover:text-white'
+                  ? 'bg-[#EF4444] text-white'
+                  : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
               }`}
             >
               Down
@@ -414,23 +463,25 @@ function InteractiveRoundCard({ appHref }: { appHref: string }) {
           </div>
         </div>
 
-        <div className="mt-3 text-center text-xs text-slate-400 font-mono tabular-nums">
+        <div className="mt-3 text-center text-xs text-slate-500 dark:text-slate-400 font-mono tabular-nums">
           Example payout: ~${payout} USDC on a 60s round
         </div>
       </div>
 
       <div className="text-center max-w-lg space-y-2">
-        <h3 className="font-display font-extrabold text-2xl sm:text-3xl tracking-tight text-white">
+        <h3 className="font-display font-extrabold text-2xl sm:text-3xl tracking-tight text-slate-900 dark:text-white">
           You choose the{' '}
-          <span className="text-[#38F249]">amount and direction</span>
+          <span className="text-green-600 dark:text-[#22C55E]">
+            amount and direction
+          </span>
         </h3>
-        <p className="text-sm sm:text-base text-slate-400 leading-relaxed">
+        <p className="text-sm sm:text-base text-slate-600 dark:text-slate-400 leading-relaxed">
           Start with as little as $1 in USDC on clear 60-second rounds. No complex order books or leverage to manage.
         </p>
         <div className="pt-2">
           <a
             href={appHref}
-            className="inline-flex items-center gap-1 text-sm font-semibold text-[#38F249] hover:text-[#68F875] transition-colors whitespace-nowrap"
+            className="inline-flex items-center gap-1 text-sm font-semibold text-green-600 hover:text-green-500 dark:text-[#22C55E] dark:hover:text-[#4ADE80] transition-colors whitespace-nowrap"
           >
             <span>Try a $1 round</span>
             <ChevronRight className="w-4 h-4" />
@@ -441,12 +492,22 @@ function InteractiveRoundCard({ appHref }: { appHref: string }) {
   );
 }
 
-export function LandingPage({ assets }: LandingPageProps) {
+export function LandingPage({
+  assets,
+  isDark,
+  onToggleTheme,
+}: LandingPageProps) {
   const [legalPage, setLegalPage] = useState<LegalPageType | null>(null);
   const [openFaqIdx, setOpenFaqIdx] = useState<number | null>(0);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [heroImgFailed, setHeroImgFailed] = useState(false);
   const appHref = getAppUrl();
+
+  const desktopScreenshot = isDark
+    ? '/predock-desktop-dark.jpg'
+    : '/predock-desktop-light.jpg';
+  const mobileScreenshot = isDark
+    ? '/predock-mobile-dark.jpg'
+    : '/predock-mobile-light.jpg';
 
   const marqueeItems = useMemo(() => {
     const merged: Array<{ ticker: string; name: string; tag: string }> = [
@@ -468,7 +529,7 @@ export function LandingPage({ assets }: LandingPageProps) {
 
   if (legalPage) {
     return (
-      <div className="min-h-screen bg-[#08090A] flex flex-col">
+      <div className="min-h-screen bg-[#F4F6F8] dark:bg-[#08090A] flex flex-col">
         <LegalPage
           page={legalPage}
           assets={assets}
@@ -483,44 +544,54 @@ export function LandingPage({ assets }: LandingPageProps) {
     <MotionConfig reducedMotion="user">
       <div
         data-testid="landing-page"
-        className="min-h-screen w-full bg-[#08090A] text-white overflow-x-hidden"
+        className="min-h-screen w-full bg-[#F4F6F8] dark:bg-[#08090A] text-slate-900 dark:text-white overflow-x-hidden transition-colors duration-200"
       >
-        {/* Transparent Top Bar (strict 3-zone contract, no solid bar) */}
+        {/* Transparent Header (3 clean zones, no solid bar) */}
         <header className="relative z-40 w-full bg-transparent">
-          <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 sm:h-20 flex items-center justify-between gap-8">
+          <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 sm:h-20 flex items-center justify-between gap-6">
             <a href="/" className="inline-flex items-center whitespace-nowrap shrink-0">
               <PredockLogo size={26} showBeta={false} />
             </a>
 
             <nav
               aria-label="Primary navigation"
-              className="hidden md:flex items-center gap-7 text-sm font-medium text-slate-300"
+              className="hidden md:flex items-center gap-7 text-sm font-medium text-slate-600 dark:text-slate-300"
             >
               <a
                 href="#features"
-                className="hover:text-[#38F249] transition-colors whitespace-nowrap shrink-0"
+                className="hover:text-green-600 dark:hover:text-[#22C55E] transition-colors whitespace-nowrap shrink-0"
               >
                 Features
               </a>
               <a
                 href="#how-it-works"
-                className="hover:text-[#38F249] transition-colors whitespace-nowrap shrink-0"
+                className="hover:text-green-600 dark:hover:text-[#22C55E] transition-colors whitespace-nowrap shrink-0"
               >
                 How it works
               </a>
               <a
                 href="#faq"
-                className="hover:text-[#38F249] transition-colors whitespace-nowrap shrink-0"
+                className="hover:text-green-600 dark:hover:text-[#22C55E] transition-colors whitespace-nowrap shrink-0"
               >
                 FAQ
               </a>
             </nav>
 
             <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                data-testid="landing-theme-toggle"
+                onClick={onToggleTheme}
+                aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
+                className="w-10 h-10 rounded-xl bg-white dark:bg-[#141517] border border-slate-200 dark:border-white/10 text-slate-700 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white flex items-center justify-center transition-colors cursor-pointer shrink-0"
+              >
+                {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+              </button>
+
               <a
                 href={appHref}
                 data-testid="landing-nav-launch"
-                className="min-h-[40px] px-4 sm:px-5 rounded-xl bg-[#38F249] hover:bg-[#55F664] text-[#051408] font-display font-bold text-xs sm:text-sm inline-flex items-center justify-center transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                className="min-h-[40px] px-4 sm:px-5 rounded-xl bg-[#22C55E] hover:bg-[#36D36F] text-[#04150B] font-display font-bold text-xs sm:text-sm inline-flex items-center justify-center transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               >
                 Start playing
               </a>
@@ -530,45 +601,44 @@ export function LandingPage({ assets }: LandingPageProps) {
                 aria-label="Open menu"
                 aria-expanded={mobileMenuOpen}
                 onClick={() => setMobileMenuOpen((prev) => !prev)}
-                className="md:hidden w-10 h-10 rounded-xl bg-white/[0.08] hover:bg-white/[0.14] text-white flex items-center justify-center cursor-pointer shrink-0"
+                className="md:hidden w-10 h-10 rounded-xl bg-white dark:bg-[#141517] border border-slate-200 dark:border-white/10 text-slate-800 dark:text-white flex items-center justify-center cursor-pointer shrink-0"
               >
                 {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
               </button>
             </div>
           </div>
 
-          {/* Mobile Drawer */}
           {mobileMenuOpen && (
-            <div className="md:hidden mx-4 mb-2 rounded-2xl bg-[#141517] border border-white/[0.08] p-4 flex flex-col gap-1">
+            <div className="md:hidden mx-4 mb-2 rounded-2xl bg-white dark:bg-[#141517] border border-slate-200 dark:border-white/[0.08] p-4 flex flex-col gap-1 shadow-lg">
               <a
                 href="#features"
                 onClick={() => setMobileMenuOpen(false)}
-                className="min-h-[44px] px-3 rounded-xl flex items-center text-sm font-semibold text-slate-200 hover:bg-white/[0.06]"
+                className="min-h-[44px] px-3 rounded-xl flex items-center text-sm font-semibold text-slate-800 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/[0.06]"
               >
                 Features
               </a>
               <a
                 href="#how-it-works"
                 onClick={() => setMobileMenuOpen(false)}
-                className="min-h-[44px] px-3 rounded-xl flex items-center text-sm font-semibold text-slate-200 hover:bg-white/[0.06]"
+                className="min-h-[44px] px-3 rounded-xl flex items-center text-sm font-semibold text-slate-800 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/[0.06]"
               >
                 How it works
               </a>
               <a
                 href="#faq"
                 onClick={() => setMobileMenuOpen(false)}
-                className="min-h-[44px] px-3 rounded-xl flex items-center text-sm font-semibold text-slate-200 hover:bg-white/[0.06]"
+                className="min-h-[44px] px-3 rounded-xl flex items-center text-sm font-semibold text-slate-800 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/[0.06]"
               >
                 FAQ
               </a>
-              <div className="pt-2 mt-1 border-t border-white/[0.06] flex items-center gap-4 px-3">
+              <div className="pt-2 mt-1 border-t border-slate-200 dark:border-white/[0.06] flex items-center gap-4 px-3">
                 <button
                   type="button"
                   onClick={() => {
                     setMobileMenuOpen(false);
                     setLegalPage('contracts');
                   }}
-                  className="min-h-[40px] text-xs font-medium text-slate-400 hover:text-white cursor-pointer"
+                  className="min-h-[40px] text-xs font-medium text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white cursor-pointer"
                 >
                   Contracts
                 </button>
@@ -578,7 +648,7 @@ export function LandingPage({ assets }: LandingPageProps) {
                     setMobileMenuOpen(false);
                     setLegalPage('terms');
                   }}
-                  className="min-h-[40px] text-xs font-medium text-slate-400 hover:text-white cursor-pointer"
+                  className="min-h-[40px] text-xs font-medium text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white cursor-pointer"
                 >
                   Terms
                 </button>
@@ -588,7 +658,7 @@ export function LandingPage({ assets }: LandingPageProps) {
                     setMobileMenuOpen(false);
                     setLegalPage('risk');
                   }}
-                  className="min-h-[40px] text-xs font-medium text-slate-400 hover:text-white cursor-pointer"
+                  className="min-h-[40px] text-xs font-medium text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white cursor-pointer"
                 >
                   Risk
                 </button>
@@ -598,27 +668,29 @@ export function LandingPage({ assets }: LandingPageProps) {
         </header>
 
         <main>
-          {/* Centered Hero (NO top kicker, NO glow blur, REAL app screenshot) */}
+          {/* Centered Hero: Laptop Mockup on Desktop, Phone Mockup on Mobile */}
           <section className="pt-6 sm:pt-12 pb-10 sm:pb-14 px-4 sm:px-6">
             <motion.div
               initial={{ opacity: 0, y: 16 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.45 }}
-              className="max-w-4xl mx-auto flex flex-col items-center text-center"
+              className="max-w-5xl mx-auto flex flex-col items-center text-center"
             >
               <h1
-                className="font-display font-extrabold tracking-tight text-white leading-[1.06] max-w-3xl"
+                className="font-display font-extrabold tracking-tight text-slate-900 dark:text-white leading-[1.06] max-w-3xl"
                 style={{
                   fontSize: 'clamp(2.25rem, 5vw, 3.9rem)',
                   textWrap: 'balance',
                 }}
               >
                 Predict{' '}
-                <span className="text-[#38F249]">Tokenized Stock Position</span>{' '}
+                <span className="text-green-600 dark:text-[#22C55E]">
+                  Tokenized Stock Position
+                </span>{' '}
                 with USDC
               </h1>
 
-              <p className="mt-4 sm:mt-5 text-base sm:text-lg text-slate-300 leading-relaxed max-w-xl">
+              <p className="mt-4 sm:mt-5 text-base sm:text-lg text-slate-600 dark:text-slate-300 leading-relaxed max-w-xl">
                 Pick Up or Down on stocks like Nvidia and Tesla over 60-second rounds. Start with $1 USDC and collect payouts straight to your Base wallet.
               </p>
 
@@ -626,7 +698,7 @@ export function LandingPage({ assets }: LandingPageProps) {
                 <a
                   href={appHref}
                   data-testid="landing-hero-launch"
-                  className="min-h-[48px] px-7 rounded-xl bg-[#38F249] hover:bg-[#55F664] text-[#051408] font-display font-bold text-base inline-flex items-center justify-center gap-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                  className="min-h-[48px] px-7 rounded-xl bg-[#22C55E] hover:bg-[#36D36F] text-[#04150B] font-display font-bold text-base inline-flex items-center justify-center gap-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   <span>Start for $1</span>
                   <ArrowUpRight className="w-4 h-4 shrink-0" />
@@ -634,46 +706,41 @@ export function LandingPage({ assets }: LandingPageProps) {
 
                 <a
                   href="#features"
-                  className="min-h-[48px] px-5 rounded-xl bg-[#141517] hover:bg-[#1E2024] border border-white/[0.08] text-sm font-semibold text-white inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap shrink-0"
+                  className="min-h-[48px] px-5 rounded-xl bg-white hover:bg-slate-100 dark:bg-[#141517] dark:hover:bg-[#1E2024] border border-slate-200 dark:border-white/[0.08] text-sm font-semibold text-slate-900 dark:text-white inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap shrink-0"
                 >
                   <span>Learn more</span>
-                  <ChevronRight className="w-4 h-4 text-[#38F249]" />
+                  <ChevronRight className="w-4 h-4 text-green-600 dark:text-[#22C55E]" />
                 </a>
               </div>
 
-              {/* Real App Screenshot Preview */}
+              {/* Laptop Mockup on Desktop / Phone Mockup on Mobile — theme-matched real captures */}
               <motion.div
                 initial={{ opacity: 0, y: 24 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.55, delay: 0.12 }}
-                className="mt-9 sm:mt-11 w-full max-w-[330px] sm:max-w-[360px] mx-auto"
+                className="mt-9 sm:mt-11 w-full"
               >
-                <div className="rounded-[34px] border border-white/12 bg-[#141517] p-2.5 shadow-[0_24px_60px_rgba(0,0,0,0.75)]">
-                  <div className="rounded-[26px] overflow-hidden bg-white">
-                    {!heroImgFailed ? (
-                      <img
-                        src="/predock-app-screen.jpg"
-                        alt="Real screenshot of the PREDOCK app showing live NVDAc price chart, 60-second countdown timer, Up and Down buttons, and USDC stake controls"
-                        referrerPolicy="no-referrer"
-                        onError={() => setHeroImgFailed(true)}
-                        className="w-full h-auto block object-cover"
-                      />
-                    ) : (
-                      <div className="aspect-[9/16] bg-[#111317] flex flex-col items-center justify-center p-6 text-center gap-3">
-                        <PredockLogo size={32} showBeta={false} />
-                        <p className="text-xs text-slate-400">
-                          PREDOCK 60-second USDC rounds on Base
-                        </p>
-                      </div>
-                    )}
-                  </div>
+                <div className="hidden md:block">
+                  <LaptopMockup
+                    key={desktopScreenshot}
+                    src={desktopScreenshot}
+                    alt={`Real ${isDark ? 'dark mode' : 'light mode'} desktop screenshot of the PREDOCK app`}
+                  />
+                </div>
+                <div className="md:hidden">
+                  <PhoneMockup
+                    key={mobileScreenshot}
+                    src={mobileScreenshot}
+                    alt={`Real ${isDark ? 'dark mode' : 'light mode'} mobile screenshot of the PREDOCK app`}
+                    maxWidthClass="max-w-[300px] sm:max-w-[330px]"
+                  />
                 </div>
               </motion.div>
 
               <a
                 href="#markets-marquee"
                 aria-label="Scroll down to explore supported markets and features"
-                className="mt-7 inline-flex items-center gap-1.5 text-xs font-medium text-slate-400 hover:text-[#38F249] transition-colors min-h-[44px] px-3"
+                className="mt-8 inline-flex items-center gap-1.5 text-xs font-medium text-slate-500 hover:text-green-600 dark:text-slate-400 dark:hover:text-[#22C55E] transition-colors min-h-[44px] px-3"
               >
                 <span>Scroll to explore</span>
                 <ArrowDown className="w-3.5 h-3.5" />
@@ -681,11 +748,11 @@ export function LandingPage({ assets }: LandingPageProps) {
             </motion.div>
           </section>
 
-          {/* Under-Hero Marquee (Base, NVDA, TSLA, USDC + live configured markets) */}
+          {/* Under-Hero Marquee */}
           <section
             id="markets-marquee"
             aria-label="Supported assets and network"
-            className="border-y border-white/[0.06] bg-[#0D0E10] py-4 overflow-hidden"
+            className="border-y border-slate-200/80 dark:border-white/[0.06] bg-white/70 dark:bg-[#0D0E10] py-4 overflow-hidden"
           >
             <div className="animate-predock-marquee">
               {[0, 1].map((dup) => (
@@ -697,15 +764,15 @@ export function LandingPage({ assets }: LandingPageProps) {
                   {marqueeItems.map((item) => (
                     <div
                       key={`${dup}-${item.ticker}`}
-                      className="rounded-xl bg-[#141517] border border-white/[0.06] px-4 py-2.5 flex items-center gap-3 shrink-0"
+                      className="rounded-xl bg-white dark:bg-[#141517] border border-slate-200/80 dark:border-white/[0.06] px-4 py-2.5 flex items-center gap-3 shrink-0"
                     >
-                      <span className="font-display font-bold text-sm text-white whitespace-nowrap">
+                      <span className="font-display font-bold text-sm text-slate-900 dark:text-white whitespace-nowrap">
                         {item.ticker}
                       </span>
-                      <span className="text-xs text-slate-400 whitespace-nowrap">
+                      <span className="text-xs text-slate-500 dark:text-slate-400 whitespace-nowrap">
                         {item.name}
                       </span>
-                      <span className="font-mono text-[11px] font-semibold text-[#38F249] whitespace-nowrap">
+                      <span className="font-mono text-[11px] font-semibold text-green-600 dark:text-[#22C55E] whitespace-nowrap">
                         {item.tag}
                       </span>
                     </div>
@@ -715,19 +782,19 @@ export function LandingPage({ assets }: LandingPageProps) {
             </div>
           </section>
 
-          {/* 2x3 Feature Chips + Centered Value Statement */}
+          {/* 2x3 Feature Cards + Value Statement */}
           <section id="features" className="py-12 sm:py-16 px-4 sm:px-6">
             <div className="max-w-4xl mx-auto flex flex-col items-center gap-10">
               <div className="w-full grid grid-cols-1 sm:grid-cols-2 gap-3">
-                {FEATURE_PILLS.map((feat) => {
+                {CORE_HIGHLIGHTS.map((feat) => {
                   const Icon = feat.icon;
                   return (
                     <div
                       key={feat.label}
-                      className="rounded-2xl bg-[#141517] border border-white/[0.06] px-5 py-4 flex items-center justify-center gap-2.5"
+                      className="rounded-2xl bg-white dark:bg-[#141517] border border-slate-200/80 dark:border-white/[0.06] px-5 py-4 flex items-center justify-center gap-2.5"
                     >
-                      <Icon className="w-4 h-4 text-[#38F249] shrink-0" />
-                      <span className="text-sm font-semibold text-white whitespace-nowrap">
+                      <Icon className="w-4 h-4 text-green-600 dark:text-[#22C55E] shrink-0" />
+                      <span className="text-sm font-semibold text-slate-900 dark:text-white whitespace-nowrap">
                         {feat.label}
                       </span>
                     </div>
@@ -737,19 +804,21 @@ export function LandingPage({ assets }: LandingPageProps) {
 
               <div className="text-center space-y-3 max-w-2xl">
                 <h2
-                  className="font-display font-extrabold tracking-tight text-white leading-[1.1]"
+                  className="font-display font-extrabold tracking-tight text-slate-900 dark:text-white leading-[1.1]"
                   style={{ fontSize: 'clamp(1.75rem, 3.8vw, 2.75rem)', textWrap: 'balance' }}
                 >
                   Simple predictions,{' '}
-                  <span className="text-[#38F249]">built for speed</span>
+                  <span className="text-green-600 dark:text-[#22C55E]">
+                    built for speed
+                  </span>
                 </h2>
-                <p className="text-sm sm:text-base text-slate-400">
+                <p className="text-sm sm:text-base text-slate-600 dark:text-slate-400">
                   No charts to manage, no leverage, and no confusing broker terms. Pick Up or Down in seconds.
                 </p>
                 <div className="pt-2">
                   <a
                     href={appHref}
-                    className="min-h-[46px] px-7 rounded-xl bg-[#38F249] hover:bg-[#55F664] text-[#051408] font-display font-bold text-sm inline-flex items-center justify-center transition-colors whitespace-nowrap cursor-pointer"
+                    className="min-h-[46px] px-7 rounded-xl bg-[#22C55E] hover:bg-[#36D36F] text-[#04150B] font-display font-bold text-sm inline-flex items-center justify-center transition-colors whitespace-nowrap cursor-pointer"
                   >
                     Open PREDOCK
                   </a>
@@ -758,79 +827,89 @@ export function LandingPage({ assets }: LandingPageProps) {
             </div>
           </section>
 
-          {/* Interactive Choice Card + Bento Feature Cards (matching reference screenshots) */}
+          {/* Interactive Round Preview + Asymmetric Bento Architecture */}
           <section id="how-it-works" className="pb-14 sm:pb-20 px-4 sm:px-6">
             <div className="max-w-5xl mx-auto space-y-5">
-              {/* Interactive Round Preview Card */}
               <InteractiveRoundCard appHref={appHref} />
 
-              {/* Stacked Cards Payout Card (matching Screenshot cc4c06b8) */}
+              {/* Fast USDC Payouts Ticket Stack */}
               <motion.div
                 initial={{ opacity: 0, y: 24 }}
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true, margin: '-60px' }}
                 transition={{ duration: 0.45 }}
-                className="rounded-[28px] bg-[#141517] border border-white/[0.06] px-5 py-9 sm:p-10 text-center flex flex-col items-center gap-7"
+                className="rounded-[28px] bg-white dark:bg-[#141517] border border-slate-200/80 dark:border-white/[0.06] px-5 py-9 sm:p-10 text-center flex flex-col items-center gap-7"
               >
                 <div className="space-y-2 max-w-md">
-                  <h3 className="font-display font-extrabold text-2xl sm:text-3xl tracking-tight text-white leading-tight">
-                    <span className="text-[#38F249]">Fast USDC payouts</span>
+                  <h3 className="font-display font-extrabold text-2xl sm:text-3xl tracking-tight text-slate-900 dark:text-white leading-tight">
+                    <span className="text-green-600 dark:text-[#22C55E]">
+                      Fast USDC payouts
+                    </span>
                     <br />
                     straight to your wallet
                   </h3>
-                  <p className="text-sm text-slate-400">
+                  <p className="text-sm text-slate-600 dark:text-slate-400">
                     When a 60-second round settles, claim your USDC directly on Base with zero delays.
                   </p>
                 </div>
 
-                {/* Stacked Dark Deck Illustration */}
-                <div className="w-full max-w-[300px] sm:max-w-[340px] flex flex-col items-center -space-y-4">
-                  <div className="w-[74%] rounded-2xl bg-[#1A1C20] border border-white/[0.07] py-3 px-4 flex items-center justify-center gap-2 opacity-60">
-                    <span className="font-display font-bold text-xs text-slate-300">TSLA</span>
-                    <span className="text-[11px] text-slate-500">Tokenized Stock</span>
-                  </div>
-                  <div className="w-[82%] rounded-2xl bg-[#1D2025] border border-white/[0.08] py-3.5 px-4 flex items-center justify-center gap-2 opacity-75">
-                    <span className="font-display font-bold text-sm text-slate-200">NVDA</span>
-                    <span className="text-xs text-slate-400">Tokenized Stock</span>
-                  </div>
-                  <div className="w-[90%] rounded-2xl bg-[#202329] border border-white/[0.09] py-4 px-5 flex items-center justify-center gap-2 opacity-90">
-                    <span className="font-display font-bold text-sm text-white">ETH</span>
-                    <span className="text-xs text-slate-400">Base Network</span>
-                  </div>
-                  <div className="w-full rounded-2xl bg-[#111316] border border-[#38F249]/35 py-5 px-6 flex items-center justify-center gap-3 shadow-2xl">
-                    <span className="w-7 h-7 rounded-full bg-[#38F249] text-[#051408] font-display font-black text-sm flex items-center justify-center shrink-0">
-                      $
+                {/* Stepped Settlement Tickets */}
+                <div className="w-full max-w-[340px] flex flex-col items-center -space-y-3">
+                  <div className="w-[78%] rounded-2xl bg-slate-100 dark:bg-[#1B1D22] border border-slate-200 dark:border-white/[0.06] py-3 px-4 flex items-center justify-between text-xs opacity-70">
+                    <span className="font-display font-bold text-slate-700 dark:text-slate-300">
+                      TSLA · DOWN
                     </span>
-                    <div className="text-left">
-                      <div className="font-display font-extrabold text-lg text-white leading-none">
-                        USDC
-                      </div>
-                      <div className="text-[11px] font-mono text-[#38F249] mt-0.5">
-                        Base Mainnet
+                    <span className="font-mono font-semibold text-slate-500 dark:text-slate-400 tabular-nums">
+                      $5.00 USDC
+                    </span>
+                  </div>
+                  <div className="w-[88%] rounded-2xl bg-slate-50 dark:bg-[#1E2127] border border-slate-200 dark:border-white/[0.08] py-3.5 px-4 flex items-center justify-between text-xs opacity-85">
+                    <span className="font-display font-bold text-slate-800 dark:text-slate-200">
+                      NVDA · 60s Locked
+                    </span>
+                    <span className="font-mono font-semibold text-slate-600 dark:text-slate-300 tabular-nums">
+                      $10.00 USDC
+                    </span>
+                  </div>
+                  <div className="w-full rounded-2xl bg-white dark:bg-[#0D0E10] border border-[#22C55E]/40 py-4 px-5 flex items-center justify-between gap-3 shadow-xl">
+                    <div className="flex items-center gap-3">
+                      <span className="w-8 h-8 rounded-xl bg-[#22C55E] text-[#04150B] font-display font-black text-sm flex items-center justify-center shrink-0">
+                        <ArrowUp className="w-4 h-4 stroke-[2.75]" />
+                      </span>
+                      <div className="text-left">
+                        <div className="font-display font-extrabold text-sm text-slate-900 dark:text-white leading-tight">
+                          NVDA Round Won
+                        </div>
+                        <div className="text-[11px] font-mono text-green-600 dark:text-[#22C55E] mt-0.5">
+                          Claimed to Base wallet
+                        </div>
                       </div>
                     </div>
+                    <span className="font-mono font-bold text-base text-green-600 dark:text-[#22C55E] tabular-nums shrink-0">
+                      +$19.40
+                    </span>
                   </div>
                 </div>
               </motion.div>
 
-              {/* 2-Column Bento Row: Start with $1 + 60s Speed (matching Screenshot 56813dcc) */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+              {/* Asymmetric Bento Row 1: 5 cols ($1 Start) + 7 cols (60s Split Phase) */}
+              <div className="grid grid-cols-1 md:grid-cols-12 gap-5">
                 <motion.div
                   initial={{ opacity: 0, y: 24 }}
                   whileInView={{ opacity: 1, y: 0 }}
                   viewport={{ once: true, margin: '-60px' }}
                   transition={{ duration: 0.45 }}
-                  className="rounded-[28px] bg-[#141517] border border-white/[0.06] p-6 sm:p-8 flex flex-col items-center justify-between gap-6 text-center"
+                  className="md:col-span-5 rounded-[28px] bg-white dark:bg-[#141517] border border-slate-200/80 dark:border-white/[0.06] p-6 sm:p-8 flex flex-col items-center justify-between gap-6 text-center"
                 >
                   <div className="space-y-1">
-                    <h3 className="font-display font-extrabold text-2xl text-white">
+                    <h3 className="font-display font-extrabold text-2xl text-slate-900 dark:text-white">
                       Start with just $1
                     </h3>
-                    <p className="text-sm sm:text-base text-slate-400">
+                    <p className="text-sm text-slate-600 dark:text-slate-400">
                       enter your first round in seconds
                     </p>
                   </div>
-                  <CoinOneIllustration />
+                  <PredockTokenIllustration />
                 </motion.div>
 
                 <motion.div
@@ -838,38 +917,38 @@ export function LandingPage({ assets }: LandingPageProps) {
                   whileInView={{ opacity: 1, y: 0 }}
                   viewport={{ once: true, margin: '-60px' }}
                   transition={{ duration: 0.45, delay: 0.06 }}
-                  className="rounded-[28px] bg-[#141517] border border-white/[0.06] p-6 sm:p-8 flex flex-col items-center justify-between gap-6 text-center"
+                  className="md:col-span-7 rounded-[28px] bg-white dark:bg-[#141517] border border-slate-200/80 dark:border-white/[0.06] p-6 sm:p-8 flex flex-col items-center justify-between gap-6 text-center"
                 >
                   <div className="space-y-1">
-                    <h3 className="font-display font-extrabold text-2xl text-white">
+                    <h3 className="font-display font-extrabold text-2xl text-slate-900 dark:text-white">
                       60-second rounds
                     </h3>
-                    <p className="text-sm sm:text-base text-slate-400">
+                    <p className="text-sm text-slate-600 dark:text-slate-400">
                       30s to pick a side, 30s to settle
                     </p>
                   </div>
-                  <ClockDialIllustration />
+                  <SplitRoundTimelineIllustration />
                 </motion.div>
               </div>
 
-              {/* 2-Column Bento Row: Risk Protection + Verified Contracts (matching Screenshot 02e38717) */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+              {/* Asymmetric Bento Row 2: 7 cols (Capped Risk Outcomes) + 5 cols (Base Settlement) */}
+              <div className="grid grid-cols-1 md:grid-cols-12 gap-5">
                 <motion.div
                   initial={{ opacity: 0, y: 24 }}
                   whileInView={{ opacity: 1, y: 0 }}
                   viewport={{ once: true, margin: '-60px' }}
                   transition={{ duration: 0.45 }}
-                  className="rounded-[28px] bg-[#141517] border border-white/[0.06] p-6 sm:p-8 flex flex-col items-center justify-between gap-6 text-center"
+                  className="md:col-span-7 rounded-[28px] bg-white dark:bg-[#141517] border border-slate-200/80 dark:border-white/[0.06] p-6 sm:p-8 flex flex-col items-center justify-between gap-6 text-center"
                 >
                   <div className="space-y-1.5">
-                    <h3 className="font-display font-extrabold text-xl sm:text-2xl text-white">
+                    <h3 className="font-display font-extrabold text-xl sm:text-2xl text-slate-900 dark:text-white">
                       Capped stake protection
                     </h3>
-                    <p className="text-sm text-slate-400">
+                    <p className="text-sm text-slate-600 dark:text-slate-400">
                       you only risk the amount you enter
                     </p>
                   </div>
-                  <ShieldProtectionIllustration />
+                  <CappedPayoffIllustration />
                 </motion.div>
 
                 <motion.div
@@ -877,48 +956,51 @@ export function LandingPage({ assets }: LandingPageProps) {
                   whileInView={{ opacity: 1, y: 0 }}
                   viewport={{ once: true, margin: '-60px' }}
                   transition={{ duration: 0.45, delay: 0.06 }}
-                  className="rounded-[28px] bg-[#141517] border border-white/[0.06] p-6 sm:p-8 flex flex-col items-center justify-between gap-6 text-center"
+                  className="md:col-span-5 rounded-[28px] bg-white dark:bg-[#141517] border border-slate-200/80 dark:border-white/[0.06] p-6 sm:p-8 flex flex-col items-center justify-between gap-6 text-center"
                 >
                   <div className="space-y-2">
-                    <h3 className="font-display font-extrabold text-xl sm:text-2xl text-white">
+                    <h3 className="font-display font-extrabold text-xl sm:text-2xl text-slate-900 dark:text-white">
                       Settled on Base smart contracts
                     </h3>
                     <button
                       type="button"
                       onClick={() => setLegalPage('contracts')}
-                      className="inline-flex items-center gap-1 text-xs font-semibold text-[#38F249] hover:text-[#68F875] cursor-pointer"
+                      className="inline-flex items-center gap-1 text-xs font-semibold text-green-600 hover:text-green-500 dark:text-[#22C55E] dark:hover:text-[#4ADE80] cursor-pointer"
                     >
                       <span>See contract details</span>
                       <ChevronRight className="w-3.5 h-3.5" />
                     </button>
                   </div>
-                  <LinkContractsIllustration />
+                  <BaseSettlementConduitIllustration />
                 </motion.div>
               </div>
 
-              {/* Mobile & Desktop Showcase Card (matching Screenshot b4d3dec6) */}
+              {/* Cross-Device Showcase: Complementary Form Factor per Screen */}
               <motion.div
                 initial={{ opacity: 0, y: 24 }}
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true, margin: '-60px' }}
                 transition={{ duration: 0.45 }}
-                className="rounded-[28px] bg-[#141517] border border-white/[0.06] p-6 sm:p-10 grid grid-cols-1 md:grid-cols-12 gap-8 items-center"
+                className="rounded-[28px] bg-white dark:bg-[#141517] border border-slate-200/80 dark:border-white/[0.06] p-6 sm:p-10 grid grid-cols-1 md:grid-cols-12 gap-8 items-center"
               >
                 <div className="md:col-span-7 text-center md:text-left space-y-4">
                   <h3
-                    className="font-display font-extrabold tracking-tight text-white leading-[1.08]"
+                    className="font-display font-extrabold tracking-tight text-slate-900 dark:text-white leading-[1.08]"
                     style={{ fontSize: 'clamp(1.75rem, 3.4vw, 2.5rem)', textWrap: 'balance' }}
                   >
-                    Built for <span className="text-[#38F249]">phone and desktop</span>
+                    Built for{' '}
+                    <span className="text-green-600 dark:text-[#22C55E]">
+                      phone and desktop
+                    </span>
                   </h3>
-                  <p className="text-sm sm:text-base text-slate-300 leading-relaxed max-w-lg mx-auto md:mx-0">
+                  <p className="text-sm sm:text-base text-slate-600 dark:text-slate-300 leading-relaxed max-w-lg mx-auto md:mx-0">
                     Sign in with your email for an instant Base wallet, or connect MetaMask, Coinbase Wallet, or Rainbow. Switch between live markets in one tap.
                   </p>
                   <div className="pt-1">
                     <a
                       href={appHref}
                       data-testid="landing-markets-launch"
-                      className="min-h-[48px] px-7 rounded-xl bg-[#38F249] hover:bg-[#55F664] text-[#051408] font-display font-bold text-sm inline-flex items-center justify-center gap-2 transition-colors whitespace-nowrap cursor-pointer"
+                      className="min-h-[48px] px-7 rounded-xl bg-[#22C55E] hover:bg-[#36D36F] text-[#04150B] font-display font-bold text-sm inline-flex items-center justify-center gap-2 transition-colors whitespace-nowrap cursor-pointer"
                     >
                       <span>Start playing now</span>
                       <ArrowUpRight className="w-4 h-4 shrink-0" />
@@ -926,22 +1008,23 @@ export function LandingPage({ assets }: LandingPageProps) {
                   </div>
                 </div>
 
+                {/* Desktop shows Phone mockup; Mobile shows Laptop mockup */}
                 <div className="md:col-span-5 flex justify-center">
-                  <div className="w-full max-w-[230px] rounded-[28px] border border-white/12 bg-[#0D0E10] p-2 shadow-xl">
-                    <div className="rounded-[20px] overflow-hidden bg-white">
-                      {!heroImgFailed ? (
-                        <img
-                          src="/predock-app-screen.jpg"
-                          alt="PREDOCK mobile view"
-                          referrerPolicy="no-referrer"
-                          className="w-full h-auto block object-cover"
-                        />
-                      ) : (
-                        <div className="aspect-[9/16] bg-[#111317] flex items-center justify-center">
-                          <PredockLogo size={26} showBeta={false} />
-                        </div>
-                      )}
-                    </div>
+                  <div className="hidden md:block w-full">
+                    <PhoneMockup
+                      key={`card-${mobileScreenshot}`}
+                      src={mobileScreenshot}
+                      alt={`PREDOCK ${isDark ? 'dark mode' : 'light mode'} phone view`}
+                      maxWidthClass="max-w-[235px]"
+                    />
+                  </div>
+                  <div className="md:hidden w-full">
+                    <LaptopMockup
+                      key={`card-${desktopScreenshot}`}
+                      src={desktopScreenshot}
+                      alt={`PREDOCK ${isDark ? 'dark mode' : 'light mode'} desktop view`}
+                      maxWidthClass="max-w-[360px]"
+                    />
                   </div>
                 </div>
               </motion.div>
@@ -949,13 +1032,19 @@ export function LandingPage({ assets }: LandingPageProps) {
           </section>
 
           {/* Expanded Common Questions */}
-          <section id="faq" className="border-t border-white/[0.06] py-14 sm:py-20 px-4 sm:px-6">
+          <section
+            id="faq"
+            className="border-t border-slate-200/80 dark:border-white/[0.06] py-14 sm:py-20 px-4 sm:px-6"
+          >
             <div className="max-w-3xl mx-auto space-y-8">
               <div className="text-center space-y-2">
-                <h2 className="font-display font-extrabold text-2xl sm:text-4xl tracking-tight text-white">
-                  Common <span className="text-[#38F249]">questions</span>
+                <h2 className="font-display font-extrabold text-2xl sm:text-4xl tracking-tight text-slate-900 dark:text-white">
+                  Common{' '}
+                  <span className="text-green-600 dark:text-[#22C55E]">
+                    questions
+                  </span>
                 </h2>
-                <p className="text-sm text-slate-400">
+                <p className="text-sm text-slate-600 dark:text-slate-400">
                   Clear answers before you enter your first round.
                 </p>
               </div>
@@ -966,25 +1055,25 @@ export function LandingPage({ assets }: LandingPageProps) {
                   return (
                     <div
                       key={item.question}
-                      className="rounded-2xl border border-white/[0.07] bg-[#141517] overflow-hidden"
+                      className="rounded-2xl border border-slate-200/80 dark:border-white/[0.07] bg-white dark:bg-[#141517] overflow-hidden"
                     >
                       <button
                         type="button"
                         aria-expanded={open}
                         onClick={() => setOpenFaqIdx(open ? null : idx)}
-                        className="w-full min-h-[54px] px-5 py-4 flex items-center justify-between gap-4 text-left cursor-pointer hover:bg-white/[0.02] transition-colors"
+                        className="w-full min-h-[54px] px-5 py-4 flex items-center justify-between gap-4 text-left cursor-pointer hover:bg-slate-50 dark:hover:bg-white/[0.02] transition-colors"
                       >
-                        <span className="font-display font-bold text-sm sm:text-base text-white">
+                        <span className="font-display font-bold text-sm sm:text-base text-slate-900 dark:text-white">
                           {item.question}
                         </span>
                         <ChevronDown
-                          className={`w-4 h-4 text-[#38F249] shrink-0 transition-transform duration-150 ${
+                          className={`w-4 h-4 text-green-600 dark:text-[#22C55E] shrink-0 transition-transform duration-150 ${
                             open ? 'rotate-180' : ''
                           }`}
                         />
                       </button>
                       {open && (
-                        <div className="px-5 pb-4 text-sm text-slate-300 leading-relaxed">
+                        <div className="px-5 pb-4 text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
                           {item.answer}
                         </div>
                       )}
@@ -995,17 +1084,17 @@ export function LandingPage({ assets }: LandingPageProps) {
 
               {/* Final CTA */}
               <div className="pt-8 text-center space-y-4">
-                <h2 className="font-display font-extrabold text-2xl sm:text-3xl tracking-tight text-white">
+                <h2 className="font-display font-extrabold text-2xl sm:text-3xl tracking-tight text-slate-900 dark:text-white">
                   Ready for the next 60 seconds?
                 </h2>
-                <p className="text-sm text-slate-400">
+                <p className="text-sm text-slate-600 dark:text-slate-400">
                   Start predicting tokenized stock prices with $1 USDC on Base.
                 </p>
                 <div className="pt-1">
                   <a
                     href={appHref}
                     data-testid="landing-footer-launch"
-                    className="min-h-[48px] px-8 rounded-xl bg-[#38F249] hover:bg-[#55F664] text-[#051408] font-display font-bold text-base inline-flex items-center justify-center gap-2 transition-colors whitespace-nowrap cursor-pointer"
+                    className="min-h-[48px] px-8 rounded-xl bg-[#22C55E] hover:bg-[#36D36F] text-[#04150B] font-display font-bold text-base inline-flex items-center justify-center gap-2 transition-colors whitespace-nowrap cursor-pointer"
                   >
                     <span>Start playing</span>
                     <ArrowUpRight className="w-4 h-4 shrink-0" />
@@ -1017,32 +1106,32 @@ export function LandingPage({ assets }: LandingPageProps) {
         </main>
 
         {/* Centered Footer with small Contracts · Terms · Risk at bottom center */}
-        <footer className="border-t border-white/[0.06] py-10 px-4 sm:px-6">
+        <footer className="border-t border-slate-200/80 dark:border-white/[0.06] py-10 px-4 sm:px-6">
           <div className="max-w-4xl mx-auto flex flex-col items-center text-center gap-4">
             <PredockLogo size={22} showBeta={false} />
-            <p className="text-xs text-slate-400">
+            <p className="text-xs text-slate-500 dark:text-slate-400">
               Base mainnet beta. 18+ only. Stakes carry risk of loss.
             </p>
 
-            <div className="flex flex-wrap items-center justify-center gap-5 text-xs font-medium text-slate-400">
+            <div className="flex flex-wrap items-center justify-center gap-5 text-xs font-medium text-slate-500 dark:text-slate-400">
               <button
                 type="button"
                 onClick={() => setLegalPage('contracts')}
-                className="hover:text-white transition-colors cursor-pointer min-h-[40px] px-1"
+                className="hover:text-slate-900 dark:hover:text-white transition-colors cursor-pointer min-h-[40px] px-1"
               >
                 Contracts
               </button>
               <button
                 type="button"
                 onClick={() => setLegalPage('terms')}
-                className="hover:text-white transition-colors cursor-pointer min-h-[40px] px-1"
+                className="hover:text-slate-900 dark:hover:text-white transition-colors cursor-pointer min-h-[40px] px-1"
               >
                 Terms
               </button>
               <button
                 type="button"
                 onClick={() => setLegalPage('risk')}
-                className="hover:text-white transition-colors cursor-pointer min-h-[40px] px-1"
+                className="hover:text-slate-900 dark:hover:text-white transition-colors cursor-pointer min-h-[40px] px-1"
               >
                 Risk
               </button>

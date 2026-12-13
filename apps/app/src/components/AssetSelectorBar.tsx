@@ -88,13 +88,13 @@ export function AssetSelectorBar({
     <section
       aria-label="Markets"
       data-testid="asset-selector-bar"
-      className="relative z-30 shrink-0 w-full bg-[#F4F6F8] dark:bg-[#0B1117] px-3 sm:px-4 md:px-5 py-1"
+      className="relative z-30 shrink-0 w-full bg-[#F4F6F8] dark:bg-[#08090A] px-3 sm:px-4 md:px-5 py-1"
     >
       <div className="max-w-[1440px] mx-auto">
         {assets.length === 0 ? (
           <div
             data-testid="assets-empty-state"
-            className="rounded-xl bg-white dark:bg-[#111822] px-3 py-2 text-xs text-slate-500 dark:text-slate-400 text-center"
+            className="rounded-xl bg-white dark:bg-[#141517] border border-slate-200/75 dark:border-white/[0.06] px-3 py-2 text-xs text-slate-500 dark:text-slate-400 text-center"
           >
             No markets configured. Set VITE_ASSETS to load markets.
           </div>
@@ -114,8 +114,8 @@ export function AssetSelectorBar({
                     onClick={() => handleSelect(asset.id, true)}
                     className={`shrink-0 flex-1 min-w-[92px] sm:min-w-[110px] min-h-[44px] ${showAllToggle ? 'max-w-[210px]' : 'max-w-none md:max-w-[230px]'} rounded-xl border px-2.5 sm:px-3 py-2 text-left flex items-center justify-between gap-1.5 sm:gap-2 transition-colors cursor-pointer ${
                       isSelected
-                        ? 'bg-emerald-500/10 border-emerald-500/50 text-slate-950 dark:text-white'
-                        : 'bg-white/80 hover:bg-white border-slate-200/80 text-slate-700 dark:bg-white/[0.04] dark:hover:bg-white/[0.07] dark:border-white/[0.08] dark:text-slate-300'
+                        ? 'bg-green-500/10 border-green-500/50 text-slate-950 dark:text-white'
+                        : 'bg-white/90 hover:bg-white border-slate-200/80 text-slate-700 dark:bg-[#141517] dark:hover:bg-[#1B1D20] dark:border-white/[0.06] dark:text-slate-300'
                     }`}
                   >
                     <span className="font-display font-bold text-xs sm:text-sm tracking-tight truncate">
@@ -126,7 +126,7 @@ export function AssetSelectorBar({
                       data-testid={`asset-card-status-${asset.id}`}
                       className={`text-[11px] font-medium whitespace-nowrap shrink-0 ${
                         isOpen
-                          ? 'text-emerald-600 dark:text-emerald-400'
+                          ? 'text-green-600 dark:text-green-400'
                           : 'text-slate-500 dark:text-slate-400'
                       }`}
                     >
@@ -149,8 +149,8 @@ export function AssetSelectorBar({
                 }}
                 className={`shrink-0 min-h-[44px] px-2.5 sm:px-3 rounded-xl border flex items-center gap-1.5 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                   allOpen
-                    ? 'bg-emerald-500/15 border-emerald-500/50 text-emerald-700 dark:text-emerald-300'
-                    : 'bg-white/80 hover:bg-white border-slate-200/80 text-slate-700 dark:bg-white/[0.04] dark:hover:bg-white/[0.07] dark:border-white/[0.08] dark:text-slate-200'
+                    ? 'bg-green-500/15 border-green-500/50 text-green-700 dark:text-green-300'
+                    : 'bg-white/90 hover:bg-white border-slate-200/80 text-slate-700 dark:bg-[#141517] dark:hover:bg-[#1B1D20] dark:border-white/[0.06] dark:text-slate-200'
                 }`}
               >
                 <span>All</span>
@@ -183,7 +183,7 @@ export function AssetSelectorBar({
             data-testid="assets-accordion-panel"
             className="absolute inset-x-0 top-full z-40 px-3 sm:px-4 md:px-5 pt-1.5"
           >
-            <div className="max-w-[1440px] mx-auto rounded-2xl bg-white dark:bg-[#131B26] border border-slate-200 dark:border-white/10 overflow-hidden animate-chat-in">
+            <div className="max-w-[1440px] mx-auto rounded-2xl bg-white dark:bg-[#141517] border border-slate-200 dark:border-white/[0.08] overflow-hidden animate-chat-in">
               <div className="px-3.5 py-2.5 flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2 min-w-0 text-xs">
                   <span className="font-display font-bold text-slate-900 dark:text-white">
@@ -225,8 +225,8 @@ export function AssetSelectorBar({
                       onClick={() => handleSelect(asset.id, true)}
                       className={`rounded-xl border px-3 py-2 text-left flex items-center justify-between gap-2 transition-colors cursor-pointer ${
                         isSelected
-                          ? 'bg-emerald-500/10 border-emerald-500/50 text-slate-950 dark:text-white'
-                          : 'bg-slate-50 hover:bg-slate-100 border-slate-200/80 text-slate-700 dark:bg-white/[0.03] dark:hover:bg-white/[0.07] dark:border-white/[0.08] dark:text-slate-200'
+                          ? 'bg-green-500/10 border-green-500/50 text-slate-950 dark:text-white'
+                          : 'bg-slate-50 hover:bg-slate-100 border-slate-200/80 text-slate-700 dark:bg-[#0D0E10] dark:hover:bg-white/[0.06] dark:border-white/[0.07] dark:text-slate-200'
                       }`}
                     >
                       <span className="font-display font-bold text-xs sm:text-sm tracking-tight truncate">
@@ -235,7 +235,7 @@ export function AssetSelectorBar({
                       <span
                         className={`text-[11px] font-medium whitespace-nowrap shrink-0 ${
                           isOpen
-                            ? 'text-emerald-600 dark:text-emerald-400'
+                            ? 'text-green-600 dark:text-green-400'
                             : 'text-slate-500 dark:text-slate-400'
                         }`}
                       >

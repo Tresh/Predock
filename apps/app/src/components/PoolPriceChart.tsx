@@ -160,8 +160,8 @@ export function PoolPriceChart({
       : '#22C55E';
 
   const changeTone = isDown
-    ? 'text-rose-600 dark:text-rose-400 bg-rose-500/10'
-    : 'text-emerald-700 dark:text-emerald-400 bg-emerald-500/10';
+    ? 'text-red-600 dark:text-red-400 bg-red-500/10'
+    : 'text-green-700 dark:text-green-400 bg-green-500/10';
 
   const handlePointerMove = (e: React.PointerEvent<SVGSVGElement>) => {
     if (activePoints.length < 2) return;
@@ -186,7 +186,7 @@ export function PoolPriceChart({
     <section
       aria-label={`${displayTicker} 60-second live line chart`}
       data-testid="pool-price-chart"
-      className="flex-1 min-h-[156px] max-h-[240px] sm:min-h-[190px] sm:max-h-[280px] md:min-h-[220px] md:max-h-[340px] w-full overflow-hidden rounded-2xl bg-white dark:bg-[#111822] px-3 sm:px-4 pt-2.5 pb-2.5 flex flex-col gap-1.5"
+      className="flex-1 min-h-[156px] max-h-[240px] sm:min-h-[190px] sm:max-h-[280px] md:min-h-[220px] md:max-h-[340px] w-full overflow-hidden rounded-2xl bg-white dark:bg-[#141517] border border-slate-200/75 dark:border-white/[0.06] px-3 sm:px-4 pt-2.5 pb-2.5 flex flex-col gap-1.5"
     >
       {/* Header: ticker + live label + full chart link on left; Price / Mcap metric on right */}
       <div className="flex items-start sm:items-center justify-between gap-2 shrink-0 min-w-0">
@@ -288,13 +288,13 @@ export function PoolPriceChart({
       </div>
 
       {/* Minimal SVG area plot without gridlines, glows, or duplicate axis labels */}
-      <div className="relative flex-1 min-h-[96px] w-full rounded-xl bg-slate-50/70 dark:bg-[#0D141D] overflow-hidden flex flex-col">
+      <div className="relative flex-1 min-h-[96px] w-full rounded-xl bg-slate-50/80 dark:bg-[#0D0E10] overflow-hidden flex flex-col">
         {loading && activePoints.length === 0 ? (
           <div
             data-testid="chart-loading"
             className="flex-1 flex items-center justify-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400"
           >
-            <Loader2 className="w-3.5 h-3.5 animate-spin text-emerald-500" />
+            <Loader2 className="w-3.5 h-3.5 animate-spin text-[#22C55E]" />
             <span>Loading {displayTicker}...</span>
           </div>
         ) : error || !lineGeom ? (
@@ -390,7 +390,7 @@ export function PoolPriceChart({
                   cy={entryInfo.entryY}
                   r="2.8"
                   fill={entryLineColor}
-                  stroke="#0B1117"
+                  stroke="#08090A"
                   strokeWidth="1"
                 />
               </g>

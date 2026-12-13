@@ -27,10 +27,10 @@ export function ToastBanner({
 
   const tone =
     showNetwork || txFeedback.stage === 'failed' || showLoadError
-      ? 'bg-rose-950/95 text-rose-50 border-rose-500/50 dark:bg-rose-950 dark:border-rose-500/60'
+      ? 'bg-red-950/95 text-red-50 border-red-500/50 dark:bg-red-950 dark:border-red-500/60'
       : txFeedback.stage === 'confirmed'
-        ? 'bg-emerald-950/95 text-emerald-50 border-emerald-500/50 dark:bg-emerald-950 dark:border-emerald-500/60'
-        : 'bg-slate-900/95 text-white border-slate-700 dark:bg-slate-900 dark:border-slate-700';
+        ? 'bg-green-950/95 text-green-50 border-green-500/50 dark:bg-green-950 dark:border-green-500/60'
+        : 'bg-[#141517]/95 text-white border-white/15 dark:bg-[#141517] dark:border-white/15';
 
   const message = showNetwork
     ? 'Switch your wallet to Base.'
@@ -49,11 +49,11 @@ export function ToastBanner({
         className={`px-3 py-2 rounded-full border shadow-xl backdrop-blur-md flex items-center gap-2 text-xs font-semibold ${tone}`}
       >
         {showNetwork || txFeedback.stage === 'failed' || showLoadError ? (
-          <AlertTriangle className="w-3.5 h-3.5 text-rose-400 shrink-0" />
+          <AlertTriangle className="w-3.5 h-3.5 text-red-400 shrink-0" />
         ) : txFeedback.stage === 'confirmed' ? (
-          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+          <CheckCircle2 className="w-3.5 h-3.5 text-green-400 shrink-0" />
         ) : (
-          <Loader2 className="w-3.5 h-3.5 text-emerald-400 animate-spin shrink-0" />
+          <Loader2 className="w-3.5 h-3.5 text-green-400 animate-spin shrink-0" />
         )}
 
         <span className="truncate max-w-[220px] sm:max-w-[280px]">{message}</span>
@@ -73,7 +73,7 @@ export function ToastBanner({
             href={`${BASESCAN_TX_BASE_URL}${txFeedback.txHash}`}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-1 font-mono text-[11px] text-emerald-300 hover:text-emerald-200 underline shrink-0"
+            className="inline-flex items-center gap-1 font-mono text-[11px] text-green-300 hover:text-green-200 underline shrink-0"
           >
             <span>Receipt</span>
             <ExternalLink className="w-3 h-3" />

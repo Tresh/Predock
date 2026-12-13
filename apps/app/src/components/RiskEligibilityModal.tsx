@@ -33,7 +33,7 @@ export function RiskEligibilityModal({
       data-testid="risk-eligibility-modal"
       className="fixed inset-0 z-50 bg-black/60 flex items-end sm:items-center justify-center p-0 sm:p-4"
     >
-      <div className="w-full sm:max-w-md bg-white dark:bg-[#111822] rounded-t-3xl sm:rounded-2xl p-5 flex flex-col gap-4">
+      <div className="w-full sm:max-w-md bg-white dark:bg-[#141517] border border-slate-200/80 dark:border-white/[0.06] rounded-t-3xl sm:rounded-2xl p-5 flex flex-col gap-4">
         <div className="flex items-start justify-between gap-2">
           <div className="flex items-center gap-2.5">
             <div className="w-10 h-10 rounded-xl bg-slate-100 dark:bg-white/[0.06] flex items-center justify-center shrink-0">
@@ -65,7 +65,7 @@ export function RiskEligibilityModal({
         <div className="flex flex-col gap-2.5">
           <label
             htmlFor="confirm-age-checkbox"
-            className="min-h-[48px] rounded-xl bg-[#F4F6F8] dark:bg-[#0B1117] px-3.5 py-3 flex items-center gap-3 cursor-pointer select-none"
+            className="min-h-[48px] rounded-xl bg-[#F4F6F8] dark:bg-[#0D0E10] px-3.5 py-3 flex items-center gap-3 cursor-pointer select-none"
           >
             <input
               id="confirm-age-checkbox"
@@ -76,7 +76,7 @@ export function RiskEligibilityModal({
                 playTapSound();
                 setAgeConfirmed(e.target.checked);
               }}
-              className="w-4 h-4 rounded accent-emerald-600 cursor-pointer shrink-0"
+              className="w-4 h-4 rounded accent-green-500 cursor-pointer shrink-0"
             />
             <span className="text-xs font-semibold text-slate-800 dark:text-slate-200 leading-relaxed">
               I am 18 or older.
@@ -85,7 +85,7 @@ export function RiskEligibilityModal({
 
           <label
             htmlFor="confirm-risk-checkbox"
-            className="min-h-[48px] rounded-xl bg-[#F4F6F8] dark:bg-[#0B1117] px-3.5 py-3 flex items-start gap-3 cursor-pointer select-none"
+            className="min-h-[48px] rounded-xl bg-[#F4F6F8] dark:bg-[#0D0E10] px-3.5 py-3 flex items-start gap-3 cursor-pointer select-none"
           >
             <input
               id="confirm-risk-checkbox"
@@ -96,7 +96,7 @@ export function RiskEligibilityModal({
                 playTapSound();
                 setRiskConfirmed(e.target.checked);
               }}
-              className="mt-0.5 w-4 h-4 rounded accent-emerald-600 cursor-pointer shrink-0"
+              className="mt-0.5 w-4 h-4 rounded accent-green-500 cursor-pointer shrink-0"
             />
             <span className="text-xs font-semibold text-slate-800 dark:text-slate-200 leading-relaxed">
               I understand this is a beta, I can lose my USDC, and I accept the terms.
@@ -112,7 +112,7 @@ export function RiskEligibilityModal({
               playTapSound();
               onOpenLegal('terms');
             }}
-            className="min-h-[44px] px-2 font-semibold text-emerald-700 hover:text-emerald-800 dark:text-emerald-400 dark:hover:text-emerald-300 underline cursor-pointer"
+            className="min-h-[44px] px-2 font-semibold text-green-700 hover:text-green-800 dark:text-green-400 dark:hover:text-green-300 underline cursor-pointer"
           >
             Terms
           </button>
@@ -123,7 +123,7 @@ export function RiskEligibilityModal({
               playTapSound();
               onOpenLegal('risk');
             }}
-            className="min-h-[44px] px-2 font-semibold text-emerald-700 hover:text-emerald-800 dark:text-emerald-400 dark:hover:text-emerald-300 underline cursor-pointer"
+            className="min-h-[44px] px-2 font-semibold text-green-700 hover:text-green-800 dark:text-green-400 dark:hover:text-green-300 underline cursor-pointer"
           >
             Risk
           </button>
@@ -150,7 +150,7 @@ export function RiskEligibilityModal({
             }}
             className={`flex-1 min-h-[48px] rounded-xl font-display font-bold text-sm transition-colors ${
               canContinue
-                ? 'bg-emerald-600 hover:bg-emerald-500 dark:bg-emerald-500 dark:hover:bg-emerald-400 text-white dark:text-slate-950 cursor-pointer'
+                ? 'bg-green-600 hover:bg-green-500 dark:bg-[#22C55E] dark:hover:bg-[#36D36F] text-white dark:text-[#04150B] cursor-pointer'
                 : 'bg-slate-200 text-slate-400 dark:bg-white/[0.05] dark:text-slate-500 cursor-not-allowed'
             }`}
           >

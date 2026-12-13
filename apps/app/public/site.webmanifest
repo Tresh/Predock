@@ -4,8 +4,8 @@
   "description": "Predict UP or DOWN in fast 60s rounds on Base. Mainnet beta with capped USDC stakes and instant claims.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#0B1117",
-  "theme_color": "#0B1117",
+  "background_color": "#08090A",
+  "theme_color": "#08090A",
   "icons": [
     {
       "src": "/favicon.svg",

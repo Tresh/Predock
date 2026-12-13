@@ -103,7 +103,7 @@ export function GuidedTour({ open, onFinish }: GuidedTourProps) {
       {/* Spotlight cutout highlight around target */}
       <div
         aria-hidden="true"
-        className="fixed rounded-2xl pointer-events-none transition-all duration-200 border-2 border-emerald-500"
+        className="fixed rounded-2xl pointer-events-none transition-all duration-200 border-2 border-[#22C55E]"
         style={{
           top: Math.max(0, rect.top - pad),
           left: Math.max(0, rect.left - pad),
@@ -145,7 +145,7 @@ export function GuidedTour({ open, onFinish }: GuidedTourProps) {
             <svg width="24" height="16" viewBox="0 0 24 16" fill="none">
               <path
                 d="M12 1L22 15H2L12 1Z"
-                className="fill-white dark:fill-[#111822] stroke-slate-900 dark:stroke-emerald-400"
+                className="fill-white dark:fill-[#141517] stroke-slate-900 dark:stroke-[#22C55E]"
                 strokeWidth="2"
                 strokeLinejoin="round"
               />
@@ -154,15 +154,15 @@ export function GuidedTour({ open, onFinish }: GuidedTourProps) {
                 y="13"
                 width="20"
                 height="3"
-                className="fill-white dark:fill-[#111822]"
+                className="fill-white dark:fill-[#141517]"
               />
             </svg>
           </div>
         )}
 
-        <div className="rounded-2xl bg-white dark:bg-[#111822] border border-slate-200 dark:border-white/15 p-4 flex flex-col gap-3">
+        <div className="rounded-2xl bg-white dark:bg-[#141517] border border-slate-200 dark:border-white/15 p-4 flex flex-col gap-3">
           <div className="flex items-center justify-between gap-2">
-            <span className="font-mono text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
+            <span className="font-mono text-[11px] font-semibold text-green-600 dark:text-green-400">
               {stepIndex + 1} of {TOUR_STEPS.length}
             </span>
             <button
@@ -193,7 +193,7 @@ export function GuidedTour({ open, onFinish }: GuidedTourProps) {
                   key={idx}
                   className={`h-1.5 rounded-full transition-all ${
                     idx === stepIndex
-                      ? 'w-5 bg-slate-900 dark:bg-emerald-400'
+                      ? 'w-5 bg-slate-900 dark:bg-[#22C55E]'
                       : 'w-1.5 bg-slate-300 dark:bg-slate-700'
                   }`}
                 />
@@ -210,7 +210,7 @@ export function GuidedTour({ open, onFinish }: GuidedTourProps) {
                   setStepIndex((i) => i + 1);
                 }
               }}
-              className="min-h-[44px] px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 dark:bg-emerald-500 dark:hover:bg-emerald-400 text-white dark:text-slate-950 font-display font-bold text-xs flex items-center gap-1 cursor-pointer"
+              className="min-h-[44px] px-4 rounded-xl bg-[#22C55E] hover:bg-green-400 text-[#04150B] font-display font-bold text-xs flex items-center gap-1 cursor-pointer"
             >
               <span>{isLast ? 'Got it' : 'Next'}</span>
               {!isLast && <ArrowRight className="w-3.5 h-3.5" />}
@@ -227,7 +227,7 @@ export function GuidedTour({ open, onFinish }: GuidedTourProps) {
             <svg width="24" height="16" viewBox="0 0 24 16" fill="none">
               <path
                 d="M12 15L2 1H22L12 15Z"
-                className="fill-white dark:fill-[#111822] stroke-slate-900 dark:stroke-emerald-400"
+                className="fill-white dark:fill-[#141517] stroke-slate-900 dark:stroke-[#22C55E]"
                 strokeWidth="2"
                 strokeLinejoin="round"
               />
@@ -236,7 +236,7 @@ export function GuidedTour({ open, onFinish }: GuidedTourProps) {
                 y="0"
                 width="20"
                 height="3"
-                className="fill-white dark:fill-[#111822]"
+                className="fill-white dark:fill-[#141517]"
               />
             </svg>
           </div>

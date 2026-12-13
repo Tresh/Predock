@@ -41,7 +41,7 @@ export function WalletModal({
       aria-label="Wallet details"
       className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4"
     >
-      <div className="w-full max-w-sm bg-white dark:bg-[#111822] rounded-2xl p-5 flex flex-col gap-4">
+      <div className="w-full max-w-sm bg-white dark:bg-[#141517] border border-slate-200/80 dark:border-white/[0.06] rounded-2xl p-5 flex flex-col gap-4">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <h2 className="font-display font-bold text-base text-slate-900 dark:text-white">
@@ -69,7 +69,7 @@ export function WalletModal({
           </p>
         ) : (
           <>
-            <div className="rounded-xl bg-[#F4F6F8] dark:bg-[#0B1117] p-3.5 flex flex-col gap-3">
+            <div className="rounded-xl bg-[#F4F6F8] dark:bg-[#0D0E10] p-3.5 flex flex-col gap-3">
               {address && (
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-mono text-sm font-semibold text-slate-900 dark:text-white">
@@ -82,7 +82,7 @@ export function WalletModal({
                     className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl hover:bg-white dark:hover:bg-white/[0.06] text-slate-600 dark:text-slate-300 cursor-pointer shrink-0"
                   >
                     {copied ? (
-                      <Check className="w-4 h-4 text-emerald-500" />
+                      <Check className="w-4 h-4 text-[#22C55E]" />
                     ) : (
                       <Copy className="w-4 h-4" />
                     )}

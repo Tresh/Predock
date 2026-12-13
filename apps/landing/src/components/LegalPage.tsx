@@ -22,7 +22,7 @@ export function LegalPage({ page, assets = [], onBack, onSwitchPage }: LegalPage
   return (
     <main
       data-testid={`legal-page-${page}`}
-      className="flex-1 min-h-0 h-full w-full overflow-y-auto overscroll-contain chat-scroll bg-[#08090A] p-4 md:p-8"
+      className="flex-1 min-h-0 h-full w-full overflow-y-auto overscroll-contain chat-scroll bg-[#F4F6F8] dark:bg-[#08090A] p-4 md:p-8"
     >
       <div className="max-w-2xl mx-auto flex flex-col gap-4">
         <div className="flex items-center justify-between gap-2">
@@ -30,13 +30,13 @@ export function LegalPage({ page, assets = [], onBack, onSwitchPage }: LegalPage
             type="button"
             data-testid="legal-back-button"
             onClick={onBack}
-            className="min-h-[44px] px-3.5 rounded-xl bg-[#141517] hover:bg-white/[0.08] border border-white/[0.08] text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+            className="min-h-[44px] px-3.5 rounded-xl bg-white hover:bg-slate-100 dark:bg-[#141517] dark:hover:bg-white/[0.08] border border-slate-200/80 dark:border-white/[0.08] text-slate-900 dark:text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
             <span>Back</span>
           </button>
 
-          <div className="inline-flex items-center gap-1 p-1 rounded-xl bg-[#141517] border border-white/[0.06]">
+          <div className="inline-flex items-center gap-1 p-1 rounded-xl bg-slate-200/75 dark:bg-[#141517] border border-slate-200 dark:border-white/[0.06]">
             {(
               [
                 { id: 'contracts', label: 'Contracts' },
@@ -52,8 +52,8 @@ export function LegalPage({ page, assets = [], onBack, onSwitchPage }: LegalPage
                   onClick={() => onSwitchPage(tab.id)}
                   className={`min-h-[36px] px-3 py-1 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
                     active
-                      ? 'bg-[#38F249] text-[#051408]'
-                      : 'text-slate-400 hover:text-white'
+                      ? 'bg-[#22C55E] text-[#04150B]'
+                      : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
                   }`}
                 >
                   {tab.label}
@@ -63,15 +63,15 @@ export function LegalPage({ page, assets = [], onBack, onSwitchPage }: LegalPage
           </div>
         </div>
 
-        <article className="rounded-3xl bg-[#141517] border border-white/[0.07] p-5 md:p-6 flex flex-col gap-5">
+        <article className="rounded-3xl bg-white dark:bg-[#141517] border border-slate-200/80 dark:border-white/[0.07] p-5 md:p-6 flex flex-col gap-5">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-white/[0.06] flex items-center justify-center shrink-0">
+            <div className="w-10 h-10 rounded-xl bg-slate-100 dark:bg-white/[0.06] flex items-center justify-center shrink-0">
               {isContracts ? (
-                <ShieldCheck className="w-5 h-5 text-[#38F249]" />
+                <ShieldCheck className="w-5 h-5 text-green-600 dark:text-[#22C55E]" />
               ) : isTerms ? (
-                <FileText className="w-5 h-5 text-slate-200" />
+                <FileText className="w-5 h-5 text-slate-700 dark:text-slate-200" />
               ) : (
-                <ShieldAlert className="w-5 h-5 text-slate-200" />
+                <ShieldAlert className="w-5 h-5 text-slate-700 dark:text-slate-200" />
               )}
             </div>
             <div>
@@ -122,7 +122,7 @@ export function LegalPage({ page, assets = [], onBack, onSwitchPage }: LegalPage
                         href={`${BASESCAN_ADDRESS_BASE_URL}${marketAddress}`}
                         target="_blank"
                         rel="noreferrer"
-                        className="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400 hover:underline shrink-0"
+                        className="inline-flex items-center gap-1 text-green-600 dark:text-green-400 hover:underline shrink-0"
                       >
                         <span>BaseScan</span>
                         <ExternalLink className="w-3.5 h-3.5" />
@@ -138,7 +138,7 @@ export function LegalPage({ page, assets = [], onBack, onSwitchPage }: LegalPage
                       href={`${BASESCAN_ADDRESS_BASE_URL}${usdcAddress}`}
                       target="_blank"
                       rel="noreferrer"
-                      className="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400 hover:underline shrink-0"
+                      className="inline-flex items-center gap-1 text-green-600 dark:text-green-400 hover:underline shrink-0"
                     >
                       <span>BaseScan</span>
                       <ExternalLink className="w-3.5 h-3.5" />
@@ -156,7 +156,7 @@ export function LegalPage({ page, assets = [], onBack, onSwitchPage }: LegalPage
                     {assets.map((asset) => (
                       <div
                         key={asset.id}
-                        className="rounded-xl bg-slate-50 dark:bg-white/[0.03] px-3 py-2"
+                        className="rounded-xl bg-slate-50 dark:bg-[#0D0E10] border border-slate-200/70 dark:border-white/[0.05] px-3 py-2"
                       >
                         <div className="font-display font-bold text-xs text-slate-900 dark:text-white">
                           {asset.ticker}

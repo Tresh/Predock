@@ -7,7 +7,7 @@ interface MarketBannerProps {
 export function MarketBanner({ marketStatus }: MarketBannerProps) {
   const statusColor =
     marketStatus === 'Live'
-      ? 'text-emerald-700 dark:text-emerald-400'
+      ? 'text-green-700 dark:text-green-400'
       : marketStatus === 'Settling'
         ? 'text-blue-700 dark:text-blue-400'
         : 'text-amber-700 dark:text-amber-400';
@@ -30,7 +30,7 @@ export function MarketBanner({ marketStatus }: MarketBannerProps) {
   );
 
   return (
-    <div className="shrink-0 w-full h-7 bg-slate-100 dark:bg-[#0E151D] border-b border-slate-200 dark:border-slate-800 overflow-hidden flex items-center">
+    <div className="shrink-0 w-full h-7 bg-slate-100 dark:bg-[#141517] border-b border-slate-200 dark:border-white/[0.06] overflow-hidden flex items-center">
       <div className="animate-marquee items-center">
         {segment}
         <span aria-hidden="true">{segment}</span>

@@ -1,13 +1,6 @@
 @import "@predock/brand/theme.css";
 @source "../../../packages/brand/src";
 
-html,
-body,
-#root {
-  background-color: #08090a;
-  color: #f8fafc;
-}
-
 @keyframes predock-marquee {
   0% {
     transform: translate3d(0, 0, 0);

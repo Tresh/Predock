@@ -16,7 +16,7 @@ export function PredockLogo({
         aria-hidden="true"
         className="shrink-0 w-6 h-6 sm:w-7 sm:h-7 rounded-[8px]"
       >
-        <rect width="36" height="36" rx="9" fill="#131B26" />
+        <rect width="36" height="36" rx="9" fill="#141517" stroke="rgba(255,255,255,0.1)" strokeWidth="1" />
         <path
           d="M11 16.5L18 9.5L25 16.5"
           stroke="#22C55E"

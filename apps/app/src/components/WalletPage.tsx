@@ -144,7 +144,7 @@ export function WalletPage({
   const hasMoreHistory = visibleCount < validatedHistory.length;
 
   return (
-    <main className="flex-1 min-h-0 h-full w-full overflow-y-auto overflow-x-hidden overscroll-contain chat-scroll md:rounded-2xl bg-[#F4F6F8] dark:bg-[#0B1117] px-3 sm:px-4 py-4 md:p-6 flex flex-col gap-5">
+    <main className="flex-1 min-h-0 h-full w-full overflow-y-auto overflow-x-hidden overscroll-contain chat-scroll md:rounded-2xl bg-[#F4F6F8] dark:bg-[#08090A] px-3 sm:px-4 py-4 md:p-6 flex flex-col gap-5">
       <div className="w-full max-w-3xl mx-auto flex flex-col gap-5">
       {/* Header */}
       <div className="flex items-center justify-between gap-2">
@@ -165,7 +165,7 @@ export function WalletPage({
               setContractsOpen(true);
             }}
             aria-label="Base mainnet contracts"
-            className="min-h-[44px] min-w-[44px] rounded-xl bg-white hover:bg-slate-100 dark:bg-[#111822] dark:hover:bg-white/[0.06] text-slate-600 dark:text-slate-300 flex items-center justify-center cursor-pointer"
+            className="min-h-[44px] min-w-[44px] rounded-xl bg-white hover:bg-slate-100 dark:bg-[#141517] dark:hover:bg-[#1B1D20] border border-slate-200/75 dark:border-white/[0.06] text-slate-600 dark:text-slate-300 flex items-center justify-center cursor-pointer"
           >
             <Info className="w-4 h-4" />
           </button>
@@ -174,7 +174,7 @@ export function WalletPage({
             type="button"
             onClick={() => void handleRefresh()}
             aria-label="Refresh wallet balances"
-            className="min-h-[44px] px-3 rounded-xl bg-white hover:bg-slate-100 dark:bg-[#111822] dark:hover:bg-white/[0.06] text-slate-700 dark:text-slate-200 text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+            className="min-h-[44px] px-3 rounded-xl bg-white hover:bg-slate-100 dark:bg-[#141517] dark:hover:bg-[#1B1D20] border border-slate-200/75 dark:border-white/[0.06] text-slate-700 dark:text-slate-200 text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin' : ''}`} />
             <span>Refresh</span>
@@ -183,10 +183,10 @@ export function WalletPage({
       </div>
 
       {!authenticated || !address ? (
-        <div className="rounded-2xl bg-white dark:bg-[#111822] p-5 flex flex-col gap-4">
+        <div className="rounded-2xl bg-white dark:bg-[#141517] border border-slate-200/75 dark:border-white/[0.06] p-5 flex flex-col gap-4">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-emerald-500/10 flex items-center justify-center shrink-0">
-              <Wallet className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
+            <div className="w-10 h-10 rounded-xl bg-green-500/10 flex items-center justify-center shrink-0">
+              <Wallet className="w-5 h-5 text-green-600 dark:text-green-400" />
             </div>
             <div>
               <h2 className="font-display font-bold text-base text-slate-900 dark:text-white">
@@ -199,7 +199,7 @@ export function WalletPage({
           </div>
 
           {!isPrivyConfigured && (
-            <p className="text-xs text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-white/[0.04] rounded-xl p-3">
+            <p className="text-xs text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-[#0D0E10] rounded-xl p-3">
               {privyError
                 ? privyError
                 : 'Set VITE_PRIVY_APP_ID in your environment variables to enable email and wallet login.'}
@@ -212,7 +212,7 @@ export function WalletPage({
               playTapSound();
               onConnect();
             }}
-            className="w-full min-h-[44px] rounded-xl bg-emerald-600 hover:bg-emerald-500 dark:bg-emerald-500 dark:hover:bg-emerald-400 text-white dark:text-slate-950 font-display font-bold text-sm flex items-center justify-center gap-2 transition-colors cursor-pointer"
+            className="w-full min-h-[44px] rounded-xl bg-[#22C55E] hover:bg-green-400 text-[#04150B] font-display font-bold text-sm flex items-center justify-center gap-2 transition-colors cursor-pointer"
           >
             <Wallet className="w-4 h-4" />
             <span>Connect wallet</span>
@@ -221,15 +221,15 @@ export function WalletPage({
       ) : (
         <>
           {isWrongNetwork && (
-            <div className="rounded-2xl bg-rose-500/10 p-3.5 flex items-center justify-between gap-3">
-              <div className="flex items-center gap-2 text-xs text-rose-700 dark:text-rose-300 font-semibold">
+            <div className="rounded-2xl bg-red-500/10 p-3.5 flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2 text-xs text-red-700 dark:text-red-300 font-semibold">
                 <AlertTriangle className="w-4 h-4 shrink-0" />
                 <span>Switch your wallet to Base.</span>
               </div>
               <button
                 type="button"
                 onClick={() => void onSwitchNetwork()}
-                className="min-h-[44px] px-4 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer"
+                className="min-h-[44px] px-4 rounded-xl bg-[#EF4444] hover:bg-red-400 text-white text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer"
               >
                 Switch
               </button>
@@ -239,7 +239,7 @@ export function WalletPage({
           {/* Address + Two Balances Only */}
           <section
             aria-label="Wallet balances"
-            className="rounded-2xl bg-white dark:bg-[#111822] p-4 flex flex-col gap-4"
+            className="rounded-2xl bg-white dark:bg-[#141517] border border-slate-200/75 dark:border-white/[0.06] p-4 flex flex-col gap-4"
           >
             <div className="flex items-center justify-between gap-2 flex-wrap">
               <div className="flex items-center gap-1 min-w-0">
@@ -253,7 +253,7 @@ export function WalletPage({
                   className="min-h-[44px] min-w-[44px] rounded-xl hover:bg-slate-100 dark:hover:bg-white/[0.06] text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white flex items-center justify-center shrink-0 cursor-pointer"
                 >
                   {copied ? (
-                    <Check className="w-4 h-4 text-emerald-500" />
+                    <Check className="w-4 h-4 text-[#22C55E]" />
                   ) : (
                     <Copy className="w-4 h-4" />
                   )}
@@ -272,7 +272,7 @@ export function WalletPage({
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div className="rounded-xl bg-slate-50 dark:bg-[#0B1117] p-3.5 flex flex-col justify-between">
+              <div className="rounded-xl bg-slate-50 dark:bg-[#0D0E10] p-3.5 flex flex-col justify-between">
                 <div className="text-xs text-slate-500 dark:text-slate-400">
                   USDC balance
                 </div>
@@ -281,7 +281,7 @@ export function WalletPage({
                 </div>
               </div>
 
-              <div className="rounded-xl bg-slate-50 dark:bg-[#0B1117] p-3.5 flex flex-col justify-between">
+              <div className="rounded-xl bg-slate-50 dark:bg-[#0D0E10] p-3.5 flex flex-col justify-between">
                 <div className="text-xs text-slate-500 dark:text-slate-400">
                   ETH balance
                 </div>
@@ -301,7 +301,7 @@ export function WalletPage({
           {/* Claimable Payouts */}
           <section
             aria-label="Claimable payouts"
-            className="rounded-2xl bg-white dark:bg-[#111822] p-4 flex flex-col gap-3"
+            className="rounded-2xl bg-white dark:bg-[#141517] border border-slate-200/75 dark:border-white/[0.06] p-4 flex flex-col gap-3"
           >
             <div className="flex items-center justify-between gap-2">
               <h2 className="font-display font-bold text-sm text-slate-900 dark:text-white">
@@ -328,7 +328,7 @@ export function WalletPage({
                   return (
                     <div
                       key={r.id.toString()}
-                      className="rounded-xl bg-slate-50 dark:bg-[#0B1117] px-3.5 py-2.5 flex items-center justify-between gap-3"
+                      className="rounded-xl bg-slate-50 dark:bg-[#0D0E10] px-3.5 py-2.5 flex items-center justify-between gap-3"
                     >
                       <div className="min-w-0 flex items-center gap-2 flex-wrap">
                         <span className="font-display font-bold text-xs text-slate-900 dark:text-white">
@@ -341,7 +341,7 @@ export function WalletPage({
                           className={`text-xs font-semibold ${
                             isRefund
                               ? 'text-slate-500 dark:text-slate-400'
-                              : 'text-emerald-600 dark:text-emerald-400'
+                              : 'text-green-600 dark:text-green-400'
                           }`}
                         >
                           {isRefund ? 'Refunded' : 'Won'}
@@ -350,14 +350,14 @@ export function WalletPage({
 
                       <div className="flex items-center gap-3 shrink-0">
                         {payout !== null && (
-                          <span className="font-mono font-bold text-xs text-emerald-600 dark:text-emerald-400 tabular-nums text-right whitespace-nowrap">
+                          <span className="font-mono font-bold text-xs text-green-600 dark:text-green-400 tabular-nums text-right whitespace-nowrap">
                             {formatDollarUsdc(payout)}
                           </span>
                         )}
                         <button
                           type="button"
                           onClick={() => void onClaim(r.id)}
-                          className="min-h-[44px] px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 dark:bg-emerald-500 dark:hover:bg-emerald-400 text-white dark:text-slate-950 font-display font-bold text-xs whitespace-nowrap cursor-pointer"
+                          className="min-h-[44px] px-4 rounded-xl bg-[#22C55E] hover:bg-green-400 text-[#04150B] font-display font-bold text-xs whitespace-nowrap cursor-pointer"
                         >
                           Claim
                         </button>
@@ -379,7 +379,7 @@ export function WalletPage({
             </h2>
 
             {validatedHistory.length === 0 ? (
-              <div className="rounded-2xl bg-white dark:bg-[#111822] p-5">
+              <div className="rounded-2xl bg-white dark:bg-[#141517] border border-slate-200/75 dark:border-white/[0.06] p-5">
                 <p className="text-xs text-slate-500 dark:text-slate-400">
                   No verified bets yet.
                 </p>
@@ -416,7 +416,7 @@ export function WalletPage({
                     <div
                       key={rowKey}
                       data-testid="wallet-history-row"
-                      className="rounded-2xl bg-white dark:bg-[#111822] overflow-hidden"
+                      className="rounded-2xl bg-white dark:bg-[#141517] border border-slate-200/75 dark:border-white/[0.06] overflow-hidden"
                     >
                       <div className="flex items-center justify-between gap-1 px-2.5 sm:px-3.5 py-2">
                         <button
@@ -434,8 +434,8 @@ export function WalletPage({
                             <span
                               className={`inline-flex items-center gap-0.5 px-1.5 sm:px-2 py-0.5 rounded-md font-display font-bold text-[10px] sm:text-[11px] shrink-0 whitespace-nowrap ${
                                 isUp
-                                  ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
-                                  : 'bg-rose-500/15 text-rose-700 dark:text-rose-300'
+                                  ? 'bg-green-500/15 text-green-700 dark:text-green-400'
+                                  : 'bg-red-500/15 text-red-700 dark:text-red-400'
                               }`}
                             >
                               {isUp ? (
@@ -463,9 +463,9 @@ export function WalletPage({
                             <span
                               className={`min-w-[38px] sm:min-w-[54px] text-right text-xs font-semibold whitespace-nowrap ${
                                 resultLabel === 'Won'
-                                  ? 'text-emerald-600 dark:text-emerald-400'
+                                  ? 'text-green-600 dark:text-green-400'
                                   : resultLabel === 'Lost'
-                                    ? 'text-rose-600 dark:text-rose-400'
+                                    ? 'text-red-600 dark:text-red-400'
                                     : 'text-slate-500 dark:text-slate-400'
                               }`}
                             >
@@ -497,7 +497,7 @@ export function WalletPage({
                         <div className="px-3 sm:px-3.5 pb-3.5 pt-1 flex flex-col gap-2.5 bg-slate-50/70 dark:bg-white/[0.02]">
                           {round && (
                             <div className="grid grid-cols-3 gap-1.5 sm:gap-2 text-[11px] sm:text-xs">
-                              <div className="rounded-xl bg-white dark:bg-[#0B1117] px-2 sm:px-2.5 py-2 min-w-0">
+                              <div className="rounded-xl bg-white dark:bg-[#0D0E10] px-2 sm:px-2.5 py-2 min-w-0">
                                 <div className="text-[11px] text-slate-500 dark:text-slate-400">
                                   Entry
                                 </div>
@@ -506,7 +506,7 @@ export function WalletPage({
                                 </div>
                               </div>
 
-                              <div className="rounded-xl bg-white dark:bg-[#0B1117] px-2.5 py-2">
+                              <div className="rounded-xl bg-white dark:bg-[#0D0E10] px-2.5 py-2">
                                 <div className="text-[11px] text-slate-500 dark:text-slate-400">
                                   Settled
                                 </div>
@@ -515,7 +515,7 @@ export function WalletPage({
                                 </div>
                               </div>
 
-                              <div className="rounded-xl bg-white dark:bg-[#0B1117] px-2.5 py-2">
+                              <div className="rounded-xl bg-white dark:bg-[#0D0E10] px-2.5 py-2">
                                 <div className="text-[11px] text-slate-500 dark:text-slate-400">
                                   Payout
                                 </div>
@@ -524,10 +524,10 @@ export function WalletPage({
                                     round.status === RoundStatus.Settled &&
                                     position &&
                                     round.outcome === position.side
-                                      ? 'text-emerald-600 dark:text-emerald-400'
+                                      ? 'text-green-600 dark:text-green-400'
                                       : round.status === RoundStatus.Settled &&
                                           round.outcome !== RoundOutcome.Refund
-                                        ? 'text-rose-600 dark:text-rose-400'
+                                        ? 'text-red-600 dark:text-red-400'
                                         : 'text-slate-900 dark:text-white'
                                   }`}
                                 >
@@ -552,12 +552,12 @@ export function WalletPage({
                               <button
                                 type="button"
                                 onClick={() => void onClaim(round.id)}
-                                className="min-h-[44px] px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 dark:bg-emerald-500 dark:hover:bg-emerald-400 text-white dark:text-slate-950 font-display font-bold text-xs whitespace-nowrap cursor-pointer shrink-0"
+                                className="min-h-[44px] px-4 rounded-xl bg-[#22C55E] hover:bg-green-400 text-[#04150B] font-display font-bold text-xs whitespace-nowrap cursor-pointer shrink-0"
                               >
                                 Claim
                               </button>
                             ) : position?.claimed ? (
-                              <span className="text-xs font-semibold text-emerald-600 dark:text-emerald-400 whitespace-nowrap">
+                              <span className="text-xs font-semibold text-green-600 dark:text-green-400 whitespace-nowrap">
                                 Claimed
                               </span>
                             ) : null}
@@ -576,7 +576,7 @@ export function WalletPage({
                         playTapSound();
                         setVisibleCount((prev) => prev + WALLET_HISTORY_PAGE_SIZE);
                       }}
-                      className="min-h-[44px] px-5 rounded-xl bg-white hover:bg-slate-100 dark:bg-[#111822] dark:hover:bg-white/[0.06] text-slate-700 dark:text-slate-200 text-xs font-semibold whitespace-nowrap cursor-pointer"
+                      className="min-h-[44px] px-5 rounded-xl bg-white hover:bg-slate-100 dark:bg-[#141517] dark:hover:bg-[#1B1D20] border border-slate-200/75 dark:border-white/[0.06] text-slate-700 dark:text-slate-200 text-xs font-semibold whitespace-nowrap cursor-pointer"
                     >
                       See more
                     </button>
@@ -618,10 +618,10 @@ export function WalletPage({
             type="button"
             aria-label="Close contracts sheet"
             onClick={() => setContractsOpen(false)}
-            className="fixed inset-0 bg-black/60 cursor-default"
+            className="fixed inset-0 bg-black/65 cursor-default"
           />
 
-          <div className="relative z-10 w-full max-w-md rounded-2xl bg-white dark:bg-[#111822] p-5 flex flex-col gap-4">
+          <div className="relative z-10 w-full max-w-md rounded-2xl bg-white dark:bg-[#141517] border border-slate-200 dark:border-white/[0.08] p-5 flex flex-col gap-4">
             <div className="flex items-center justify-between gap-2">
               <h2 className="font-display font-bold text-base text-slate-900 dark:text-white">
                 Base Mainnet Contracts

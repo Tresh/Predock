@@ -87,7 +87,7 @@ export function DesktopSidebar({
       <nav
         aria-label="Primary sidebar navigation"
         data-tour="nav"
-        className="rounded-2xl bg-white dark:bg-[#111822] p-2 flex flex-col gap-1 shrink-0"
+        className="rounded-2xl bg-white dark:bg-[#141517] border border-slate-200/75 dark:border-white/[0.06] p-2 flex flex-col gap-1 shrink-0"
       >
         {navItems.map((item) => {
           const Icon = item.icon;
@@ -106,7 +106,7 @@ export function DesktopSidebar({
               }}
               className={`w-full min-h-[38px] lg:min-h-[42px] px-3 rounded-xl flex items-center justify-between gap-2 text-xs lg:text-sm transition-colors whitespace-nowrap cursor-pointer ${
                 active
-                  ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-bold'
+                  ? 'bg-green-500/15 text-green-700 dark:text-green-400 font-bold'
                   : locked
                     ? 'text-slate-400 hover:bg-slate-100 hover:text-slate-800 dark:text-slate-500 dark:hover:bg-white/[0.05] dark:hover:text-slate-200 font-medium'
                     : 'text-slate-600 hover:bg-slate-100 hover:text-slate-950 dark:text-slate-300 dark:hover:bg-white/[0.05] dark:hover:text-white font-semibold'
@@ -120,7 +120,7 @@ export function DesktopSidebar({
               {locked ? (
                 <Lock className="w-3.5 h-3.5 opacity-60 shrink-0" aria-hidden="true" />
               ) : item.badge && item.badge > 0 ? (
-                <span className="min-w-[20px] h-5 px-1.5 rounded-full bg-emerald-500 text-slate-950 font-mono text-[11px] font-bold flex items-center justify-center shrink-0 tabular-nums">
+                <span className="min-w-[20px] h-5 px-1.5 rounded-full bg-[#22C55E] text-[#04150B] font-mono text-[11px] font-bold flex items-center justify-center shrink-0 tabular-nums">
                   {item.badge}
                 </span>
               ) : null}
@@ -130,7 +130,7 @@ export function DesktopSidebar({
       </nav>
 
       {/* Market Snapshot */}
-      <div className="rounded-2xl bg-white dark:bg-[#111822] p-3 lg:p-4 flex flex-col gap-3 shrink-0">
+      <div className="rounded-2xl bg-white dark:bg-[#141517] border border-slate-200/75 dark:border-white/[0.06] p-3 lg:p-4 flex flex-col gap-3 shrink-0">
         <div className="flex items-center justify-between gap-2">
           <div>
             <div className="text-[11px] text-slate-500 dark:text-slate-400">
@@ -144,7 +144,7 @@ export function DesktopSidebar({
           <span
             className={`text-xs font-semibold ${
               isMarketLive
-                ? 'text-emerald-600 dark:text-emerald-400'
+                ? 'text-green-600 dark:text-green-400'
                 : 'text-slate-500 dark:text-slate-400'
             }`}
           >
@@ -173,9 +173,9 @@ export function DesktopSidebar({
               <span
                 className={`inline-flex items-center gap-0.5 font-mono font-semibold tabular-nums text-right ${
                   isUp
-                    ? 'text-emerald-600 dark:text-emerald-400'
+                    ? 'text-green-600 dark:text-green-400'
                     : isDown
-                      ? 'text-rose-600 dark:text-rose-400'
+                      ? 'text-red-600 dark:text-red-400'
                       : 'text-slate-600 dark:text-slate-300'
                 }`}
               >
@@ -199,7 +199,7 @@ export function DesktopSidebar({
           {authenticated && (
             <div className="flex items-center justify-between gap-2">
               <span className="text-slate-500 dark:text-slate-400">Play balance</span>
-              <span className="font-mono font-semibold text-emerald-600 dark:text-emerald-400 tabular-nums text-right">
+              <span className="font-mono font-semibold text-green-600 dark:text-green-400 tabular-nums text-right">
                 {formatDollarUsdc(usdcBalance)}
               </span>
             </div>
@@ -213,9 +213,9 @@ export function DesktopSidebar({
               playTapSound();
               onConnectClick();
             }}
-            className="w-full min-h-[38px] rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-white/[0.06] dark:hover:bg-white/[0.1] border border-slate-200/80 dark:border-white/10 text-slate-900 dark:text-white font-display font-bold text-xs flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer"
+            className="w-full min-h-[38px] rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-white/[0.06] dark:hover:bg-white/[0.1] border border-slate-200/80 dark:border-white/[0.08] text-slate-900 dark:text-white font-display font-bold text-xs flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer"
           >
-            <Wallet className="w-3.5 h-3.5 text-emerald-500" />
+            <Wallet className="w-3.5 h-3.5 text-[#22C55E]" />
             <span>Sign in to play</span>
           </button>
         ) : (
@@ -227,7 +227,7 @@ export function DesktopSidebar({
             }}
             className="w-full min-h-[36px] rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-white/[0.05] dark:hover:bg-white/[0.09] text-slate-700 dark:text-slate-200 text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer"
           >
-            <Compass className="w-3.5 h-3.5 text-emerald-500" />
+            <Compass className="w-3.5 h-3.5 text-[#22C55E]" />
             <span>Quick Tour</span>
           </button>
         )}

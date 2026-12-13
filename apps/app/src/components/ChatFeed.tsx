@@ -119,7 +119,7 @@ export function ChatFeed({
     if (loading && displayRows.length === 0) {
       return (
         <div className="py-6 flex items-center justify-center gap-2 text-slate-500 dark:text-slate-400 text-xs">
-          <Loader2 className="w-4 h-4 animate-spin text-emerald-500" />
+          <Loader2 className="w-4 h-4 animate-spin text-[#22C55E]" />
           <span>Loading live bets...</span>
         </div>
       );
@@ -127,7 +127,7 @@ export function ChatFeed({
 
     if (error && displayRows.length === 0) {
       return (
-        <div className="py-4 text-center text-xs text-rose-500 dark:text-rose-400 px-3">
+        <div className="py-4 text-center text-xs text-red-500 dark:text-red-400 px-3">
           {error}
         </div>
       );
@@ -152,8 +152,8 @@ export function ChatFeed({
             data-testid="live-bet-row"
             className={`animate-chat-in flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-xs ${
               isMe
-                ? 'bg-emerald-500/10'
-                : 'bg-slate-100/70 dark:bg-white/[0.04]'
+                ? 'bg-green-500/10'
+                : 'bg-slate-100/70 dark:bg-[#0D0E10]'
             }`}
           >
             <div className="flex items-center gap-2 min-w-0">
@@ -163,8 +163,8 @@ export function ChatFeed({
               <span
                 className={`inline-flex items-center gap-0.5 font-display font-bold text-[11px] shrink-0 ${
                   isUp
-                    ? 'text-emerald-600 dark:text-emerald-400'
-                    : 'text-rose-600 dark:text-rose-400'
+                    ? 'text-green-600 dark:text-green-400'
+                    : 'text-red-600 dark:text-red-400'
                 }`}
               >
                 {isUp ? (
@@ -225,7 +225,7 @@ export function ChatFeed({
           aria-label="Live bets feed"
           data-tour="feed"
           data-testid="live-bets-feed"
-          className="hidden md:flex md:flex-col h-full min-h-0 w-full rounded-2xl bg-white dark:bg-[#111822] overflow-hidden"
+          className="hidden md:flex md:flex-col h-full min-h-0 w-full rounded-2xl bg-white dark:bg-[#141517] border border-slate-200/75 dark:border-white/[0.06] overflow-hidden"
         >
           <div className="shrink-0 px-4 py-3 flex items-center justify-between gap-2">
             <div className="min-w-0">
@@ -271,7 +271,7 @@ export function ChatFeed({
           aria-label="Live bets feed"
           data-tour="feed"
           data-testid="live-bets-inline"
-          className="md:hidden shrink-0 w-full rounded-2xl bg-white dark:bg-[#111822] overflow-hidden"
+          className="md:hidden shrink-0 w-full rounded-2xl bg-white dark:bg-[#141517] border border-slate-200/75 dark:border-white/[0.06] overflow-hidden"
         >
           <div className="flex items-center justify-between gap-2 px-3 py-1.5">
             <button

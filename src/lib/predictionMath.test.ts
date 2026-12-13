@@ -8,8 +8,12 @@ import {
   formatContractPrice,
   formatCountdown,
   formatFeePercent,
+  formatSignedDollarUsdc,
   formatSignedUsdc,
+  formatDollarNumber,
+  formatDollarUsdc,
   formatUsdc,
+  formatUsdcFixed,
   getCountdownInfo,
   getOverallMarketStatus,
   getTopBarStatus,
@@ -44,6 +48,16 @@ test('parseUsdcInput and formatUsdc handle 6-decimal bigint safely', () => {
   assert.equal(formatUsdc(5_250_000n), '5.25');
   assert.equal(formatUsdc(1_200_000n), '1.2');
   assert.equal(formatUsdc(0n), '0');
+
+  assert.equal(formatUsdcFixed(1_000_000n), '1.00');
+  assert.equal(formatUsdcFixed(0n), '0.00');
+  assert.equal(formatUsdcFixed(970_000n), '0.97');
+  assert.equal(formatDollarUsdc(1_000_000n), '$1.00');
+  assert.equal(formatDollarUsdc(-2_500_000n), '-$2.50');
+  assert.equal(formatDollarNumber(25), '$25.00');
+  assert.equal(formatSignedDollarUsdc(1_500_000n), '+$1.50 USDC');
+  assert.equal(formatSignedDollarUsdc(-1_500_000n), '-$1.50 USDC');
+  assert.equal(formatSignedDollarUsdc(0n), '$0.00 USDC');
 });
 
 test('validateStake enforces beta maxStake, dynamic contract maxStake, and roundCap', () => {

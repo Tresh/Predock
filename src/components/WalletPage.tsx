@@ -29,9 +29,10 @@ import {
 } from '../lib/constants';
 import {
   describeOutcome,
+  formatDollarNumber,
+  formatDollarUsdc,
   formatRelativeShortTime,
   formatRoundPriceCell,
-  formatUsdc,
   getSettlementDetailNote,
   isPositionClaimable,
   sideLabel,
@@ -121,10 +122,10 @@ export function WalletPage({
     .filter((entry) => entry.position && entry.position.amount > 0n);
 
   return (
-    <main className="flex-1 min-h-0 h-full w-full overflow-y-auto overscroll-contain chat-scroll md:rounded-2xl md:border md:border-slate-200 dark:md:border-slate-800 bg-[#F4F6F8] dark:bg-[#0B1117] p-3.5 md:p-5 flex flex-col gap-3">
+    <main className="flex-1 min-h-0 h-full w-full overflow-y-auto overscroll-contain chat-scroll md:rounded-2xl bg-[#F4F6F8] dark:bg-[#0B1117] p-3.5 md:p-5 flex flex-col gap-3">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="font-display font-black text-xl tracking-tight text-slate-900 dark:text-white">
+          <h1 className="font-display font-bold text-xl tracking-tight text-slate-900 dark:text-white">
             Wallet
           </h1>
           <p className="text-xs text-slate-500 dark:text-slate-400">
@@ -136,7 +137,7 @@ export function WalletPage({
           type="button"
           onClick={() => void handleRefresh()}
           aria-label="Refresh wallet balances"
-          className="min-h-[36px] px-3 rounded-xl bg-white hover:bg-slate-50 dark:bg-[#111822] dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-200 text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+          className="min-h-[36px] px-3 rounded-xl bg-white hover:bg-slate-50 dark:bg-[#111822] dark:hover:bg-white/[0.06] text-slate-700 dark:text-slate-200 text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
         >
           <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin' : ''}`} />
           <span>Refresh</span>
@@ -198,18 +199,18 @@ export function WalletPage({
           )}
 
           {/* Connected Wallet Address & Balances */}
-          <div className="rounded-2xl bg-white dark:bg-[#111822] border border-slate-200 dark:border-slate-800 p-4 flex flex-col gap-3 shadow-2xs">
+          <div className="rounded-2xl bg-white dark:bg-[#111822] p-4 flex flex-col gap-3">
             <div className="flex items-center justify-between">
               <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
                 Connected address
               </span>
-              <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
+              <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
                 <ShieldCheck className="w-3.5 h-3.5" />
                 Base
               </span>
             </div>
 
-            <div className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+            <div className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-50 dark:bg-white/[0.03]">
               <span className="font-mono text-xs text-slate-900 dark:text-white break-all">
                 {address}
               </span>
@@ -217,10 +218,10 @@ export function WalletPage({
                 type="button"
                 onClick={() => void handleCopy()}
                 aria-label="Copy wallet address"
-                className="min-h-[34px] min-w-[34px] rounded-lg bg-white hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 flex items-center justify-center shrink-0 cursor-pointer"
+                className="min-h-[34px] min-w-[34px] rounded-lg bg-white hover:bg-slate-100 dark:bg-white/[0.06] dark:hover:bg-white/[0.1] text-slate-700 dark:text-slate-200 flex items-center justify-center shrink-0 cursor-pointer"
               >
                 {copied ? (
-                  <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                  <Check className="w-3.5 h-3.5 text-emerald-500" />
                 ) : (
                   <Copy className="w-3.5 h-3.5" />
                 )}
@@ -228,22 +229,19 @@ export function WalletPage({
             </div>
 
             <div className="grid grid-cols-2 gap-2.5">
-              <div className="rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-3">
+              <div className="rounded-xl bg-slate-50 dark:bg-white/[0.03] p-3">
                 <div className="text-[11px] text-slate-500 dark:text-slate-400">
                   USDC balance
                 </div>
-                <div className="font-display font-black text-lg text-slate-900 dark:text-white tabular-nums mt-0.5">
-                  {formatUsdc(usdcBalance)}{' '}
-                  <span className="text-xs font-mono text-slate-500 dark:text-slate-400">
-                    USDC
-                  </span>
+                <div className="font-display font-bold text-lg text-slate-900 dark:text-white tabular-nums text-right mt-0.5">
+                  {formatDollarUsdc(usdcBalance)}
                 </div>
               </div>
-              <div className="rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-3">
+              <div className="rounded-xl bg-slate-50 dark:bg-white/[0.03] p-3">
                 <div className="text-[11px] text-slate-500 dark:text-slate-400">
                   Gas balance
                 </div>
-                <div className="font-display font-black text-lg text-slate-900 dark:text-white tabular-nums mt-0.5">
+                <div className="font-display font-bold text-lg text-slate-900 dark:text-white tabular-nums text-right mt-0.5">
                   {ethFormatted}{' '}
                   <span className="text-xs font-mono text-slate-500 dark:text-slate-400">
                     ETH
@@ -252,12 +250,12 @@ export function WalletPage({
               </div>
             </div>
 
-            <div className="flex items-center justify-between text-xs pt-1 border-t border-slate-100 dark:border-slate-800">
+            <div className="flex items-center justify-between text-xs pt-1">
               <span className="text-slate-500 dark:text-slate-400">
                 Ready-to-bet limit
               </span>
-              <span className="font-mono font-bold text-slate-800 dark:text-slate-200 tabular-nums">
-                {formatUsdc(allowance)} USDC
+              <span className="font-mono font-bold text-slate-800 dark:text-slate-200 tabular-nums text-right">
+                {formatDollarUsdc(allowance)} USDC
               </span>
             </div>
 
@@ -363,7 +361,7 @@ export function WalletPage({
                         </span>
                         <div className="min-w-0">
                           <div className="font-mono font-bold text-slate-900 dark:text-white tabular-nums">
-                            {tx.amount} USDC · Round #{tx.round_id}
+                            {formatDollarNumber(Number(tx.amount))} · Round #{tx.round_id}
                           </div>
                           <div className="font-mono text-[10px] text-slate-500 dark:text-slate-400">
                             {formatRelativeShortTime(tx.created_at) || 'Confirmed'}
@@ -398,11 +396,11 @@ export function WalletPage({
                     return (
                       <div
                         key={round.id.toString()}
-                        className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2 text-xs"
+                        className="p-2.5 rounded-xl bg-slate-50 dark:bg-white/[0.03] flex items-center justify-between gap-2 text-xs"
                       >
                         <div className="min-w-0">
                           <div className="flex items-center gap-1.5">
-                            <span className="px-1.5 py-0.5 rounded bg-slate-200/80 dark:bg-slate-800 font-display font-bold text-[10px] text-slate-800 dark:text-slate-200">
+                            <span className="px-1.5 py-0.5 rounded bg-slate-200/80 dark:bg-white/[0.06] font-display font-bold text-[10px] text-slate-800 dark:text-slate-200">
                               {findAssetById(assets, round.assetId)?.ticker ?? `#${round.assetId}`}
                             </span>
                             <span className="font-mono font-bold text-slate-900 dark:text-white">
@@ -411,14 +409,14 @@ export function WalletPage({
                             <span
                               className={`px-1.5 py-0.5 rounded font-display font-bold text-[10px] ${
                                 isUp
-                                  ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-300'
-                                  : 'bg-rose-100 text-rose-800 dark:bg-rose-500/20 dark:text-rose-300'
+                                  ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                                  : 'bg-rose-500/15 text-rose-700 dark:text-rose-300'
                               }`}
                             >
                               {sideLabel(position.side)}
                             </span>
                             <span className="font-mono text-slate-800 dark:text-slate-200 tabular-nums">
-                              {formatUsdc(position.amount)} USDC
+                              {formatDollarUsdc(position.amount)}
                             </span>
                           </div>
                           <div className="font-mono text-[11px] text-slate-500 dark:text-slate-400">

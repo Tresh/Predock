@@ -6,13 +6,10 @@ import {
   ArrowUp,
   Info,
   Mail,
-  Moon,
-  Sun,
   Wallet,
 } from 'lucide-react';
 import type { MarketAsset } from '../lib/assets';
 import { playTapSound } from '../lib/soundEffects';
-import type { ThemeMode } from '../lib/theme';
 import { PredockLogo } from './Logo';
 
 interface OnboardingScreenProps {
@@ -20,8 +17,6 @@ interface OnboardingScreenProps {
   authenticated: boolean;
   isPrivyConfigured: boolean;
   privyError: string | null;
-  theme: ThemeMode;
-  onToggleTheme: () => void;
   onContinueSignedIn: () => void;
   onCompleteOnboarding?: () => void;
   onBrowseMarket?: () => void;
@@ -36,8 +31,6 @@ export function OnboardingScreen({
   authenticated,
   isPrivyConfigured,
   privyError,
-  theme,
-  onToggleTheme,
   onContinueSignedIn,
   onCompleteOnboarding,
   onBrowseMarket,
@@ -51,11 +44,11 @@ export function OnboardingScreen({
     <div className="h-[100dvh] w-full overflow-hidden bg-[#F4F6F8] dark:bg-[#0B1117] text-slate-900 dark:text-slate-100 flex flex-col justify-between md:items-center md:justify-center px-4 py-4 sm:py-6 md:p-6 select-none">
       <div
         data-testid="onboarding-card"
-        className="max-w-md w-full mx-auto flex-1 min-h-0 flex flex-col justify-between gap-3 md:flex-none md:w-[min(472px,calc(100dvh-2.5rem))] md:max-w-none md:aspect-square md:rounded-3xl md:bg-white md:dark:bg-[#111822] md:border md:border-slate-200 md:dark:border-slate-800 md:shadow-xl md:p-6"
+        className="max-w-md w-full mx-auto flex-1 min-h-0 flex flex-col justify-between gap-3 md:flex-none md:w-[min(472px,calc(100dvh-2.5rem))] md:max-w-none md:aspect-square md:rounded-3xl md:bg-white md:dark:bg-[#111822] md:border md:border-slate-200 md:dark:border-white/10 md:p-6"
       >
-        {/* Top bar: Logo + Step bars + Theme & Skip */}
+        {/* Top bar: Logo + Step bars + Skip */}
         <header className="shrink-0 flex items-center justify-between gap-2">
-          <PredockLogo size={28} />
+          <PredockLogo size={26} />
 
           <div
             className="flex items-center gap-1.5"
@@ -68,27 +61,14 @@ export function OnboardingScreen({
                   idx === step
                     ? 'w-6 bg-slate-900 dark:bg-white'
                     : idx < step
-                      ? 'w-3 bg-emerald-600 dark:bg-emerald-400'
+                      ? 'w-3 bg-emerald-500'
                       : 'w-3 bg-slate-300 dark:bg-slate-700'
                 }`}
               />
             ))}
           </div>
 
-          <div className="flex items-center gap-1 shrink-0">
-            <button
-              type="button"
-              onClick={onToggleTheme}
-              aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
-              className="min-h-[34px] min-w-[34px] rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 flex items-center justify-center cursor-pointer"
-            >
-              {theme === 'dark' ? (
-                <Sun className="w-3.5 h-3.5 text-amber-400" />
-              ) : (
-                <Moon className="w-3.5 h-3.5 text-slate-700" />
-              )}
-            </button>
-
+          <div className="flex items-center shrink-0 min-w-[44px] justify-end">
             {step < TOTAL_STEPS - 1 && (
               <button
                 type="button"
@@ -97,7 +77,7 @@ export function OnboardingScreen({
                   onCompleteOnboarding?.();
                   setStep(TOTAL_STEPS - 1);
                 }}
-                className="text-xs font-semibold text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white px-2 py-1 rounded-lg cursor-pointer"
+                className="text-xs font-semibold text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white px-2 py-1 rounded-lg cursor-pointer"
               >
                 Skip
               </button>

@@ -52,6 +52,45 @@ export function formatSignedUsdc(amount: bigint, maxDecimals = 2): string {
   return `${formatted} USDC`;
 }
 
+export function formatUsdcFixed(amount: bigint, decimals = 2): string {
+  const negative = amount < 0n;
+  const abs = negative ? -amount : amount;
+  const whole = abs / USDC_SCALE;
+  const rem = abs % USDC_SCALE;
+  const wholeStr = whole.toLocaleString('en-US');
+
+  if (decimals <= 0) {
+    return `${negative ? '-' : ''}${wholeStr}`;
+  }
+
+  const fracFull = rem.toString().padStart(USDC_DECIMALS, '0');
+  const sliced = fracFull.slice(0, decimals).padEnd(decimals, '0');
+  return `${negative ? '-' : ''}${wholeStr}.${sliced}`;
+}
+
+export function formatDollarUsdc(amount: bigint, decimals = 2): string {
+  const negative = amount < 0n;
+  const abs = negative ? -amount : amount;
+  return `${negative ? '-' : ''}$${formatUsdcFixed(abs, decimals)}`;
+}
+
+export function formatDollarNumber(amount: number, decimals = 2): string {
+  if (!Number.isFinite(amount)) return '$0.00';
+  const negative = amount < 0;
+  const abs = Math.abs(amount);
+  const formatted = abs.toLocaleString('en-US', {
+    minimumFractionDigits: decimals,
+    maximumFractionDigits: decimals,
+  });
+  return `${negative ? '-' : ''}$${formatted}`;
+}
+
+export function formatSignedDollarUsdc(amount: bigint, decimals = 2): string {
+  const abs = amount < 0n ? -amount : amount;
+  const prefix = amount > 0n ? '+' : amount < 0n ? '-' : '';
+  return `${prefix}$${formatUsdcFixed(abs, decimals)} USDC`;
+}
+
 export function formatContractPrice(rawPrice: bigint): string {
   if (rawPrice <= 0n) return '--';
 

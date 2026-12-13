@@ -4,26 +4,23 @@ const STORAGE_KEY = 'predock_theme';
 
 export function resolveStoredOrPreferredTheme(
   storedValue: string | null | undefined,
-  prefersDark: boolean,
+  _prefersDark = true,
 ): ThemeMode {
-  if (storedValue === 'dark' || storedValue === 'light') {
-    return storedValue;
+  if (storedValue === 'light') {
+    return 'light';
   }
-  return prefersDark ? 'dark' : 'light';
+  return 'dark';
 }
 
 export function getInitialTheme(): ThemeMode {
-  if (typeof window === 'undefined') return 'light';
+  if (typeof window === 'undefined') return 'dark';
   let stored: string | null = null;
   try {
     stored = window.localStorage.getItem(STORAGE_KEY);
   } catch {
     stored = null;
   }
-  const prefersDark =
-    typeof window.matchMedia === 'function' &&
-    window.matchMedia('(prefers-color-scheme: dark)').matches;
-  return resolveStoredOrPreferredTheme(stored, prefersDark);
+  return resolveStoredOrPreferredTheme(stored, true);
 }
 
 export function applyTheme(theme: ThemeMode): void {

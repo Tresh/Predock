@@ -195,6 +195,7 @@ function PredockGame({ theme, onToggleTheme }: PredockGameProps) {
   const [activeTab, setActiveTab] = useState<AppTab>('play');
   const duration: RoundDuration = 60;
   const [adminOpen, setAdminOpen] = useState(false);
+  const [infoOpen, setInfoOpen] = useState(false);
   const [walletOpen, setWalletOpen] = useState(false);
   const [soundOn, setSoundOn] = useState(() => isSoundEnabled());
   const [winPopupOn, setWinPopupOn] = useState(() => isWinCelebrationEnabled());
@@ -725,8 +726,6 @@ function PredockGame({ theme, onToggleTheme }: PredockGameProps) {
           authenticated={authenticated}
           isPrivyConfigured={isPrivyConfigured}
           privyError={privyError}
-          theme={theme}
-          onToggleTheme={onToggleTheme}
           onContinueSignedIn={dismissOnboarding}
           onCompleteOnboarding={persistOnboardingSeen}
           onBrowseMarket={dismissOnboarding}
@@ -740,8 +739,6 @@ function PredockGame({ theme, onToggleTheme }: PredockGameProps) {
             authenticated={authenticated}
             isWrongNetwork={isWrongNetwork}
             isAdmin={isAdmin}
-            theme={theme}
-            onToggleTheme={onToggleTheme}
             onConnectClick={() => openConnectChooser()}
             onWalletClick={() => handleTabChange('wallet')}
             onAdminClick={() => setAdminOpen(true)}
@@ -759,7 +756,6 @@ function PredockGame({ theme, onToggleTheme }: PredockGameProps) {
                 <AssetSelectorBar
                   assets={configuredAssets}
                   selectedAssetId={selectedAsset?.id ?? null}
-                  pricesByAssetId={pricesByAssetId}
                   rounds={rounds}
                   onSelectAsset={(assetId) => {
                     pinnedNonLiveIdRef.current = assetHasOpenRound(rounds, assetId)
@@ -801,7 +797,7 @@ function PredockGame({ theme, onToggleTheme }: PredockGameProps) {
                   {activeTab === 'play' && (
                     <main
                       data-testid="play-arena"
-                      className="flex-1 min-h-0 h-full w-full flex flex-col md:gap-3 overflow-y-auto overscroll-contain chat-scroll"
+                      className="flex-1 min-h-0 h-full w-full px-3 pb-2 md:px-0 md:pb-0 flex flex-col gap-2 md:gap-3 overflow-hidden"
                     >
                       <PoolPriceChart
                         assetTicker={selectedAsset?.ticker ?? ''}
@@ -811,7 +807,6 @@ function PredockGame({ theme, onToggleTheme }: PredockGameProps) {
                         livePrice={poolChart.livePrice}
                         lastTickDeltaUsd={poolChart.lastTickDeltaUsd}
                         lastTickAtMs={poolChart.lastTickAtMs}
-                        momentum={poolChart.momentum}
                         loading={poolChart.loading}
                         error={poolChart.error}
                         entryMarker={activeEntryMarker}
@@ -834,6 +829,8 @@ function PredockGame({ theme, onToggleTheme }: PredockGameProps) {
                         authenticated={authenticated}
                         isWrongNetwork={isWrongNetwork}
                         txFeedback={txFeedback}
+                        infoOpen={infoOpen}
+                        onInfoOpenChange={setInfoOpen}
                         onResetTxFeedback={resetTxFeedback}
                         onQuotePayout={quotePayout}
                         onConnectWallet={() => openConnectChooser()}
@@ -853,6 +850,7 @@ function PredockGame({ theme, onToggleTheme }: PredockGameProps) {
                         loading={activityLoading || (roundsLoading && rounds.length === 0)}
                         error={activityError}
                         showMobileAccordion={!mobileKeyboardOpen}
+                        onOpenInfo={() => setInfoOpen(true)}
                       />
                     </main>
                   )}
@@ -930,6 +928,7 @@ function PredockGame({ theme, onToggleTheme }: PredockGameProps) {
                   userAddress={address}
                   loading={activityLoading || (roundsLoading && rounds.length === 0)}
                   error={activityError}
+                  onOpenInfo={() => setInfoOpen(true)}
                 />
               </div>
 

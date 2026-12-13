@@ -33,9 +33,9 @@ export function BottomNav({
     <nav
       aria-label="Main navigation"
       data-tour="nav"
-      className="md:hidden shrink-0 w-full bg-white dark:bg-[#111822] border-t border-slate-200 dark:border-slate-800 pb-[env(safe-area-inset-bottom)]"
+      className="md:hidden shrink-0 w-full bg-[#F4F6F8] dark:bg-[#0B1117] pb-[env(safe-area-inset-bottom)]"
     >
-      <div className="max-w-2xl mx-auto grid grid-cols-4 h-[56px]">
+      <div className="max-w-2xl mx-auto grid grid-cols-4 h-[54px] bg-white dark:bg-[#111822]">
         {tabs.map((tab) => {
           const Icon = tab.icon;
           const active = activeTab === tab.id;

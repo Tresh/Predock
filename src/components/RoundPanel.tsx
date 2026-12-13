@@ -5,7 +5,6 @@ import {
   ExternalLink,
   Info,
   Loader2,
-  Timer,
   X,
 } from 'lucide-react';
 import {
@@ -25,13 +24,12 @@ import {
 } from '../lib/constants';
 import {
   describeOutcome,
-  estimateSideMultiplier,
   estimateSidePayoutUsdc,
   formatContractPrice,
+  formatDollarNumber,
+  formatDollarUsdc,
   formatFeePercent,
-  formatUsdc,
   getCountdownInfo,
-  getTopBarStatus,
   isPositionClaimable,
   parseUsdcInput,
   validateStake,
@@ -54,6 +52,8 @@ interface RoundPanelProps {
   authenticated: boolean;
   isWrongNetwork: boolean;
   txFeedback: TxFeedback;
+  infoOpen?: boolean;
+  onInfoOpenChange?: (open: boolean) => void;
   onResetTxFeedback: () => void;
   onQuotePayout: (roundId: bigint, side: number, amount: bigint) => Promise<bigint | null>;
   onConnectWallet: () => void;
@@ -61,6 +61,8 @@ interface RoundPanelProps {
   onPlaceBet: (round: RoundData, side: number, amount: bigint) => Promise<void>;
   onClaim: (roundId: bigint) => Promise<void>;
 }
+
+const PRESET_AMOUNTS = [1, 5, 10, 25] as const;
 
 export function RoundPanel({
   assetTicker = '',
@@ -72,6 +74,8 @@ export function RoundPanel({
   authenticated,
   isWrongNetwork,
   txFeedback,
+  infoOpen: controlledInfoOpen,
+  onInfoOpenChange,
   onResetTxFeedback,
   onQuotePayout,
   onConnectWallet,
@@ -81,12 +85,23 @@ export function RoundPanel({
 }: RoundPanelProps) {
   const [selectedSide, setSelectedSide] = useState<number>(Side.Up);
   const [stakeInput, setStakeInput] = useState<string>('1');
+  const [customOpen, setCustomOpen] = useState<boolean>(false);
   const [quotedPayout, setQuotedPayout] = useState<bigint | null>(null);
-  const [infoOpen, setInfoOpen] = useState<boolean>(false);
+  const [internalInfoOpen, setInternalInfoOpen] = useState<boolean>(false);
   const [nowSeconds, setNowSeconds] = useState<number>(() =>
     Math.floor(Date.now() / 1000),
   );
 
+  const infoOpen = controlledInfoOpen ?? internalInfoOpen;
+  const setInfoOpen = (next: boolean) => {
+    if (onInfoOpenChange) {
+      onInfoOpenChange(next);
+    } else {
+      setInternalInfoOpen(next);
+    }
+  };
+
+  const customInputRef = useRef<HTMLInputElement | null>(null);
   const prevRoundStateRef = useRef<{
     id: string;
     phase: number;
@@ -110,21 +125,17 @@ export function RoundPanel({
     }
   }, [userAlreadySide, round?.id]);
 
+  useEffect(() => {
+    if (customOpen) {
+      customInputRef.current?.focus();
+    }
+  }, [customOpen]);
+
   const effectiveMinStake =
     assetConfig && assetConfig.minStake > 0n ? assetConfig.minStake : MIN_STAKE_USDC;
   const effectiveMaxStake =
     assetConfig && assetConfig.maxStake > 0n ? assetConfig.maxStake : MAX_STAKE_USDC;
   const currentPot = round ? round.upPool + round.downPool : 0n;
-
-  const quickPresets = useMemo(() => {
-    const candidates = [1, 5, 10, 25].filter((n) => {
-      const scaled = BigInt(n) * 1_000_000n;
-      return scaled >= effectiveMinStake && scaled <= effectiveMaxStake;
-    });
-    if (candidates.length > 0) return candidates;
-    const maxAsText = formatUsdc(effectiveMaxStake);
-    return [maxAsText];
-  }, [effectiveMinStake, effectiveMaxStake]);
 
   const parsedStake = useMemo(() => parseUsdcInput(stakeInput), [stakeInput]);
   const existingAmount = position?.amount ?? 0n;
@@ -145,14 +156,8 @@ export function RoundPanel({
   );
 
   const countdown = getCountdownInfo(round, nowSeconds);
-  const roundStatusLabel = getTopBarStatus(
-    round ? round.phase : null,
-    Boolean(round),
-  );
-
   const userHasBet = Boolean(position && position.amount > 0n);
 
-  // Tick every second while round timer is actively counting down
   useEffect(() => {
     if (!round) {
       lastTickKeyRef.current = null;
@@ -231,14 +236,7 @@ export function RoundPanel({
   const effectiveUpPool = round?.upPool ?? 0n;
   const effectiveDownPool = round?.downPool ?? 0n;
 
-  const upMult = round
-    ? estimateSideMultiplier(effectiveUpPool, effectiveDownPool, effectiveFeeBps, Side.Up)
-    : null;
-  const downMult = round
-    ? estimateSideMultiplier(effectiveUpPool, effectiveDownPool, effectiveFeeBps, Side.Down)
-    : null;
-
-  const stakeForEstimate = parsedStake && parsedStake > 0n ? parsedStake : null;
+  const stakeForEstimate = parsedStake && parsedStake > 0n ? parsedStake : 1_000_000n;
   const computedUpPayout = estimateSidePayoutUsdc(
     effectiveUpPool,
     effectiveDownPool,
@@ -259,12 +257,10 @@ export function RoundPanel({
   const downPayoutDisplay =
     selectedSide === Side.Down && quotedPayout !== null ? quotedPayout : computedDownPayout;
 
-  const selectedPayoutDisplay =
-    selectedSide === Side.Up ? upPayoutDisplay : downPayoutDisplay;
-
   let actionLabel = 'Sign in to play';
   let actionDisabled = false;
-  let actionTone: 'primary' | 'claim' | 'warn' = 'primary';
+  let actionTone: 'up' | 'down' | 'claim' | 'warn' | 'neutral' =
+    selectedSide === Side.Down ? 'down' : 'up';
 
   if (!authenticated) {
     actionLabel = 'Sign in to play';
@@ -278,13 +274,13 @@ export function RoundPanel({
     actionDisabled = isBusy;
     actionTone = 'claim';
   } else if (!round || !isBettingOpen) {
-    actionLabel = 'Round locked. Wait for next';
+    actionLabel = 'Round locked';
     actionDisabled = true;
+    actionTone = 'neutral';
   } else {
-    const winHint =
-      selectedPayoutDisplay !== null ? ` · Win ~$${formatUsdc(selectedPayoutDisplay)}` : '';
-    actionLabel = `Pick ${selectedSide === Side.Up ? 'UP' : 'DOWN'}${winHint}`;
+    actionLabel = selectedSide === Side.Up ? 'Pick UP' : 'Pick DOWN';
     actionDisabled = isBusy || !stakeValidation.valid;
+    actionTone = selectedSide === Side.Down ? 'down' : 'up';
   }
 
   const handleMainAction = async () => {
@@ -323,122 +319,74 @@ export function RoundPanel({
     countdown.secondsLeft > 0 &&
     countdown.secondsLeft <= 5;
 
+  const statusText = !round && loading
+    ? 'Loading...'
+    : isBettingOpen
+      ? 'Betting open'
+      : 'Locked';
+
   return (
     <section
       aria-label="Prediction round panel"
-      className="shrink-0 w-full bg-white dark:bg-[#111822] border-b md:border md:rounded-2xl border-slate-200 dark:border-slate-800 px-3 pt-2 pb-2.5 md:p-4"
+      className="shrink-0 w-full rounded-2xl bg-white dark:bg-[#111822] px-3.5 py-3 md:p-4"
     >
       <div
         key={`60-${round?.id?.toString() ?? 'empty'}`}
-        className="w-full flex flex-col gap-2 md:gap-2.5 animate-round-swap"
+        className="w-full flex flex-col gap-3 animate-round-swap"
       >
-        {/* Gamified Header: Round Status + Info | Ticking Countdown */}
-        <div className="flex flex-col gap-1.5">
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2 min-w-0">
-              <span className="px-2 py-0.5 rounded-lg bg-slate-900 text-white dark:bg-white dark:text-slate-950 font-display font-extrabold text-xs whitespace-nowrap">
-                60s
-              </span>
-              <span
-                data-testid="round-status-pill"
-                className={`inline-flex items-center gap-1 text-xs font-bold whitespace-nowrap ${
-                  roundStatusLabel === 'Live'
-                    ? 'text-emerald-700 dark:text-emerald-400'
-                    : roundStatusLabel === 'Settling'
-                      ? 'text-blue-700 dark:text-blue-400'
-                      : 'text-amber-700 dark:text-amber-400'
-                }`}
-              >
-                <span
-                  aria-hidden="true"
-                  className={`w-1.5 h-1.5 rounded-full ${
-                    roundStatusLabel === 'Live'
-                      ? 'bg-emerald-500 animate-pulse'
-                      : roundStatusLabel === 'Settling'
-                        ? 'bg-blue-500'
-                        : 'bg-amber-500'
-                  }`}
-                />
-                <span>
-                  {!round && loading
-                    ? 'Loading...'
-                    : !round
-                      ? 'Opening soon'
-                      : roundStatusLabel === 'Live'
-                        ? 'Pick now'
-                        : roundStatusLabel}
-                </span>
-              </span>
-
-              <button
-                type="button"
-                data-testid="round-info-button"
-                onClick={() => {
-                  playTapSound();
-                  setInfoOpen(true);
-                }}
-                aria-label="Round details and rules"
-                className="w-7 h-7 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 flex items-center justify-center transition-colors cursor-pointer shrink-0"
-              >
-                <Info className="w-3.5 h-3.5" />
-              </button>
-            </div>
-
-            <div className="flex items-center gap-2 shrink-0">
-              <div className="flex flex-col items-end">
-                <span className="text-[10px] font-semibold text-slate-500 dark:text-slate-400 leading-none mb-0.5 flex items-center gap-1">
-                  <Timer
-                    className={`w-3 h-3 ${
-                      isFinalFive
-                        ? 'text-rose-500 animate-pulse'
-                        : isUrgent
-                          ? 'text-amber-500'
-                          : 'text-emerald-600 dark:text-emerald-400'
-                    }`}
-                  />
-                  <span>{round ? countdown.label : 'Waiting'}</span>
-                </span>
-                <span
-                  data-testid="round-countdown"
-                  className={`font-display font-black text-3xl sm:text-4xl leading-none tracking-tight tabular-nums ${
-                    !round
-                      ? 'text-slate-400 dark:text-slate-500'
-                      : isFinalFive
-                        ? 'text-rose-600 dark:text-rose-400 animate-pulse'
-                        : isUrgent
-                          ? 'text-amber-600 dark:text-amber-400'
-                          : 'text-slate-900 dark:text-white'
-                  }`}
-                >
-                  {round ? countdown.formatted : '--:--'}
-                </span>
-              </div>
-            </div>
-          </div>
-
-          {/* Animated Game Clock Progress Bar */}
-          {round && (
-            <div
-              aria-hidden="true"
-              className="w-full h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden"
-            >
-              <div
-                style={{ width: `${timerProgressPct}%` }}
-                className={`h-full rounded-full transition-all duration-700 ease-linear ${
-                  isFinalFive
-                    ? 'bg-rose-500'
-                    : isUrgent
-                      ? 'bg-amber-500'
-                      : round.phase === RoundPhase.Betting
-                        ? 'bg-emerald-500'
-                        : 'bg-sky-500'
-                }`}
-              />
-            </div>
-          )}
+        {/* 1. One line: round length and Betting open / Locked. Nothing else. */}
+        <div className="flex items-center justify-center gap-2 text-xs font-medium">
+          <span className="font-mono text-slate-500 dark:text-slate-400">60s</span>
+          <span aria-hidden="true" className="text-slate-400 dark:text-slate-600">
+            ·
+          </span>
+          <span
+            data-testid="round-status-pill"
+            className={
+              isBettingOpen
+                ? 'text-emerald-600 dark:text-emerald-400 font-semibold'
+                : 'text-slate-500 dark:text-slate-400'
+            }
+          >
+            {statusText}
+          </span>
         </div>
 
-        {/* BIG UP & DOWN BUTTONS: pool & potential win INSIDE the buttons */}
+        {/* 2. Large centered countdown (focal point) + 3. Thin progress bar */}
+        <div className="flex flex-col items-center gap-2">
+          <span
+            data-testid="round-countdown"
+            className={`font-display font-black text-5xl sm:text-6xl leading-none tracking-tight tabular-nums text-center ${
+              !round
+                ? 'text-slate-400 dark:text-slate-500'
+                : isFinalFive
+                  ? 'text-rose-500 dark:text-rose-400'
+                  : isUrgent
+                    ? 'text-amber-500 dark:text-amber-400'
+                    : 'text-slate-900 dark:text-white'
+            }`}
+          >
+            {round ? countdown.formatted : '--:--'}
+          </span>
+
+          <div
+            aria-hidden="true"
+            className="w-full h-1 rounded-full bg-slate-200/80 dark:bg-white/[0.08] overflow-hidden"
+          >
+            <div
+              style={{ width: `${timerProgressPct}%` }}
+              className={`h-full rounded-full transition-all duration-700 ease-linear ${
+                isFinalFive
+                  ? 'bg-rose-500'
+                  : isUrgent
+                    ? 'bg-amber-500'
+                    : 'bg-emerald-500'
+              }`}
+            />
+          </div>
+        </div>
+
+        {/* 4. Side-by-side UP & DOWN buttons (tints + thin outlines only, no solid fills) */}
         <div data-tour="directions" className="grid grid-cols-2 gap-2.5 shrink-0">
           <button
             type="button"
@@ -450,34 +398,38 @@ export function RoundPanel({
               onResetTxFeedback();
               setSelectedSide(Side.Up);
             }}
-            className={`min-h-[68px] sm:min-h-[82px] rounded-2xl px-2.5 py-2 flex flex-col items-center justify-center gap-1 border-2 transition-all duration-150 ${
+            className={`min-h-[76px] sm:min-h-[84px] rounded-2xl px-3 py-2.5 flex flex-col items-center justify-center gap-1 border transition-colors ${
               upDisabled
-                ? 'opacity-55 cursor-not-allowed bg-emerald-50 border-emerald-200 text-emerald-800 dark:bg-emerald-950/40 dark:border-emerald-800/60 dark:text-emerald-300'
+                ? 'opacity-45 cursor-not-allowed bg-emerald-500/[0.04] border-emerald-500/20 text-emerald-700 dark:text-emerald-400'
                 : selectedSide === Side.Up
-                  ? 'cursor-pointer bg-emerald-600 border-emerald-700 text-white shadow-md shadow-emerald-600/25 scale-[1.01]'
-                  : 'cursor-pointer bg-emerald-50 hover:bg-emerald-100 border-emerald-300 text-emerald-800 dark:bg-emerald-950/60 dark:hover:bg-emerald-900/60 dark:border-emerald-700 dark:text-emerald-300 active:scale-[0.98]'
+                  ? 'cursor-pointer bg-emerald-500/15 border-emerald-500/70 text-emerald-700 dark:text-emerald-400'
+                  : 'cursor-pointer bg-emerald-500/[0.04] hover:bg-emerald-500/10 border-emerald-500/25 text-emerald-700 dark:text-emerald-400'
             }`}
           >
             <div className="flex items-center gap-1.5">
-              <ArrowUp className="w-6 h-6 stroke-[3]" />
-              <span className="font-display font-black text-2xl tracking-tight">
+              <ArrowUp className="w-5 h-5 stroke-[2.5]" />
+              <span className="font-display font-black text-xl tracking-tight">
                 UP
               </span>
-              {upMult && (
-                <span className="font-mono text-xs font-extrabold px-1.5 py-0.5 rounded bg-black/10 dark:bg-white/15 tabular-nums">
-                  {upMult}
-                </span>
-              )}
             </div>
-            <div className="flex items-center gap-1.5 text-[11px] font-mono tabular-nums opacity-95">
-              <span data-testid="up-pool-amount" className="font-bold">
-                ${round ? formatUsdc(round.upPool) : '0'}
+
+            <span
+              data-testid="up-payout-amount"
+              className="text-xs font-mono font-semibold tabular-nums text-emerald-700 dark:text-emerald-300"
+            >
+              {upPayoutDisplay !== null
+                ? `Win ~${formatDollarUsdc(upPayoutDisplay)} USDC`
+                : '--'}
+            </span>
+
+            {round && round.upPool > 0n && (
+              <span
+                data-testid="up-pool-amount"
+                className="text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400"
+              >
+                {formatDollarUsdc(round.upPool)}
               </span>
-              <span aria-hidden="true" className="opacity-55">·</span>
-              <span data-testid="up-payout-amount" className="font-extrabold">
-                {upPayoutDisplay !== null ? `Win ~$${formatUsdc(upPayoutDisplay)}` : '--'}
-              </span>
-            </div>
+            )}
           </button>
 
           <button
@@ -490,179 +442,177 @@ export function RoundPanel({
               onResetTxFeedback();
               setSelectedSide(Side.Down);
             }}
-            className={`min-h-[68px] sm:min-h-[82px] rounded-2xl px-2.5 py-2 flex flex-col items-center justify-center gap-1 border-2 transition-all duration-150 ${
+            className={`min-h-[76px] sm:min-h-[84px] rounded-2xl px-3 py-2.5 flex flex-col items-center justify-center gap-1 border transition-colors ${
               downDisabled
-                ? 'opacity-55 cursor-not-allowed bg-rose-50 border-rose-200 text-rose-800 dark:bg-rose-950/40 dark:border-rose-800/60 dark:text-rose-300'
+                ? 'opacity-45 cursor-not-allowed bg-rose-500/[0.04] border-rose-500/20 text-rose-700 dark:text-rose-400'
                 : selectedSide === Side.Down
-                  ? 'cursor-pointer bg-rose-600 border-rose-700 text-white shadow-md shadow-rose-600/25 scale-[1.01]'
-                  : 'cursor-pointer bg-rose-50 hover:bg-rose-100 border-rose-300 text-rose-800 dark:bg-rose-950/60 dark:hover:bg-rose-900/60 dark:border-rose-700 dark:text-rose-300 active:scale-[0.98]'
+                  ? 'cursor-pointer bg-rose-500/15 border-rose-500/70 text-rose-700 dark:text-rose-400'
+                  : 'cursor-pointer bg-rose-500/[0.04] hover:bg-rose-500/10 border-rose-500/25 text-rose-700 dark:text-rose-400'
             }`}
           >
             <div className="flex items-center gap-1.5">
-              <ArrowDown className="w-6 h-6 stroke-[3]" />
-              <span className="font-display font-black text-2xl tracking-tight">
+              <ArrowDown className="w-5 h-5 stroke-[2.5]" />
+              <span className="font-display font-black text-xl tracking-tight">
                 DOWN
               </span>
-              {downMult && (
-                <span className="font-mono text-xs font-extrabold px-1.5 py-0.5 rounded bg-black/10 dark:bg-white/15 tabular-nums">
-                  {downMult}
-                </span>
-              )}
             </div>
-            <div className="flex items-center gap-1.5 text-[11px] font-mono tabular-nums opacity-95">
-              <span data-testid="down-pool-amount" className="font-bold">
-                ${round ? formatUsdc(round.downPool) : '0'}
+
+            <span
+              data-testid="down-payout-amount"
+              className="text-xs font-mono font-semibold tabular-nums text-rose-700 dark:text-rose-300"
+            >
+              {downPayoutDisplay !== null
+                ? `Win ~${formatDollarUsdc(downPayoutDisplay)} USDC`
+                : '--'}
+            </span>
+
+            {round && round.downPool > 0n && (
+              <span
+                data-testid="down-pool-amount"
+                className="text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400"
+              >
+                {formatDollarUsdc(round.downPool)}
               </span>
-              <span aria-hidden="true" className="opacity-55">·</span>
-              <span data-testid="down-payout-amount" className="font-extrabold">
-                {downPayoutDisplay !== null ? `Win ~$${formatUsdc(downPayoutDisplay)}` : '--'}
-              </span>
-            </div>
+            )}
           </button>
         </div>
 
-        {/* Stake row + action */}
-        <div data-tour="stake-cta" className="flex flex-col gap-2 shrink-0">
-          <div className="flex items-center gap-1.5">
-            <div className="relative w-24 sm:w-28 shrink-0">
-              <label htmlFor="stake-amount-input" className="sr-only">
-                Play amount in USDC
-              </label>
-              <span className="absolute left-3 top-1/2 -translate-y-1/2 font-mono text-xs font-bold text-slate-400 dark:text-slate-500 pointer-events-none">
-                $
-              </span>
-              <input
-                id="stake-amount-input"
-                type="text"
-                inputMode="decimal"
-                value={stakeInput}
-                onFocus={(e) => {
-                  const target = e.currentTarget;
-                  window.setTimeout(() => {
-                    target.scrollIntoView({ block: 'center', behavior: 'smooth' });
-                  }, 150);
-                }}
-                onChange={(e) => {
-                  onResetTxFeedback();
-                  setStakeInput(e.target.value);
-                }}
-                placeholder={
-                  effectiveMinStake === effectiveMaxStake
-                    ? formatUsdc(effectiveMaxStake)
-                    : `${formatUsdc(effectiveMinStake)} - ${formatUsdc(effectiveMaxStake)}`
-                }
+        {/* 5. Amount row: 1, 5, 10, 25 in one line + Custom link (no text box by default) */}
+        <div data-tour="stake-cta" className="flex flex-col gap-2.5 shrink-0">
+          {!customOpen ? (
+            <div className="flex items-center gap-1.5">
+              <div className="flex-1 grid grid-cols-4 gap-1.5">
+                {PRESET_AMOUNTS.map((preset) => {
+                  const presetStr = String(preset);
+                  const numericInput = Number(stakeInput.trim());
+                  const isSelected =
+                    Number.isFinite(numericInput) && numericInput === preset;
+                  return (
+                    <button
+                      key={presetStr}
+                      type="button"
+                      disabled={isBusy}
+                      onClick={() => {
+                        playTapSound();
+                        onResetTxFeedback();
+                        setStakeInput(presetStr);
+                      }}
+                      className={`h-9 rounded-xl font-mono text-xs font-semibold tabular-nums border transition-colors cursor-pointer whitespace-nowrap ${
+                        isSelected
+                          ? 'bg-emerald-500/15 border-emerald-500/60 text-emerald-700 dark:text-emerald-300'
+                          : 'bg-slate-100/80 hover:bg-slate-100 border-slate-200/80 text-slate-700 dark:bg-white/[0.04] dark:hover:bg-white/[0.08] dark:border-white/[0.08] dark:text-slate-300'
+                      }`}
+                    >
+                      {formatDollarNumber(preset)}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <button
+                type="button"
+                data-testid="custom-amount-toggle"
                 disabled={isBusy}
-                className="w-full h-9 pl-7 pr-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 focus:border-slate-900 dark:focus:border-emerald-400 focus:bg-white dark:focus:bg-slate-950 focus:outline-none font-mono text-base sm:text-sm font-bold text-slate-900 dark:text-white tabular-nums"
-              />
-            </div>
-
-            <div className="flex items-center gap-1 shrink-0">
-              {quickPresets.map((preset) => {
-                const presetStr = String(preset);
-                const isSelected = stakeInput.trim() === presetStr;
-                return (
-                  <button
-                    key={presetStr}
-                    type="button"
-                    disabled={isBusy}
-                    onClick={() => {
-                      playTapSound();
-                      onResetTxFeedback();
-                      setStakeInput(presetStr);
-                    }}
-                    className={`h-9 min-w-[36px] sm:min-w-[40px] px-1.5 sm:px-2 rounded-xl font-mono text-xs font-bold border transition-colors cursor-pointer ${
-                      isSelected
-                        ? 'bg-slate-900 text-white border-slate-900 dark:bg-white dark:text-slate-950 dark:border-white'
-                        : 'bg-slate-100 hover:bg-slate-200 text-slate-800 border-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-200 dark:border-slate-700'
-                    }`}
-                  >
-                    ${presetStr}
-                  </button>
-                );
-              })}
-            </div>
-
-            <div className="flex-1 min-w-0 flex flex-col items-end justify-center text-right leading-tight">
-              <span
-                data-testid="max-per-bet-label"
-                className="text-[11px] font-semibold text-slate-700 dark:text-slate-200 tabular-nums truncate max-w-full"
+                onClick={() => {
+                  playTapSound();
+                  setCustomOpen(true);
+                }}
+                className="h-9 px-2.5 rounded-xl text-xs font-semibold text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white transition-colors cursor-pointer shrink-0 whitespace-nowrap"
               >
-                Max per bet: {formatUsdc(effectiveMaxStake)} USDC
-              </span>
-              {roundCap !== null && (
-                <span
-                  data-testid="round-cap-label"
-                  className="text-[10px] font-medium text-slate-500 dark:text-slate-400 tabular-nums truncate max-w-full"
-                >
-                  {roundCap === 0n
-                    ? 'No round limit.'
-                    : `Round limit: ${formatUsdc(roundCap)} USDC`}
-                </span>
-              )}
+                Custom
+              </button>
             </div>
-          </div>
+          ) : (
+            <div className="flex items-center gap-2">
+              <div className="relative flex-1 min-w-0">
+                <label htmlFor="stake-amount-input" className="sr-only">
+                  Play amount in USDC
+                </label>
+                <span className="absolute left-3 top-1/2 -translate-y-1/2 font-mono text-xs font-semibold text-slate-400 dark:text-slate-500 pointer-events-none">
+                  $
+                </span>
+                <input
+                  ref={customInputRef}
+                  id="stake-amount-input"
+                  type="text"
+                  inputMode="decimal"
+                  value={stakeInput}
+                  onChange={(e) => {
+                    onResetTxFeedback();
+                    setStakeInput(e.target.value);
+                  }}
+                  placeholder={formatDollarUsdc(effectiveMaxStake).slice(1)}
+                  disabled={isBusy}
+                  className="w-full h-9 pl-7 pr-3 rounded-xl bg-slate-50 dark:bg-white/[0.05] border border-slate-300 dark:border-white/15 focus:border-emerald-500 focus:outline-none font-mono text-sm font-semibold text-slate-900 dark:text-white tabular-nums text-right"
+                />
+              </div>
 
-          {/* Stake validation message */}
+              <button
+                type="button"
+                data-testid="custom-amount-close"
+                onClick={() => {
+                  playTapSound();
+                  setCustomOpen(false);
+                }}
+                className="h-9 px-3 rounded-xl text-xs font-semibold text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white bg-slate-100 dark:bg-white/[0.06] cursor-pointer shrink-0 whitespace-nowrap"
+              >
+                Presets
+              </button>
+            </div>
+          )}
+
           {!stakeValidation.valid && stakeValidation.error && (
             <p
               data-testid="stake-error"
-              className="text-[11px] font-semibold text-rose-600 dark:text-rose-400 leading-tight"
+              className="text-[11px] font-medium text-rose-500 dark:text-rose-400 leading-tight"
             >
               {stakeValidation.error}
             </p>
           )}
 
+          {/* 6. One primary button, solid, full width: Pick UP / Pick DOWN */}
           <button
             type="button"
             data-testid="main-action-button"
             disabled={actionDisabled}
             onClick={() => void handleMainAction()}
-            className={`w-full min-h-[44px] rounded-xl font-display font-black text-base tracking-tight flex items-center justify-center gap-2 transition-all ${
+            className={`w-full min-h-[46px] rounded-xl font-display font-black text-base tracking-tight flex items-center justify-center gap-2 transition-colors ${
               actionDisabled
-                ? 'bg-slate-200 text-slate-400 dark:bg-slate-800 dark:text-slate-500 cursor-not-allowed'
+                ? 'bg-slate-200 text-slate-400 dark:bg-white/[0.07] dark:text-slate-500 cursor-not-allowed'
                 : actionTone === 'claim'
-                  ? 'bg-amber-400 hover:bg-amber-300 text-slate-950 cursor-pointer active:scale-[0.99]'
+                  ? 'bg-amber-400 hover:bg-amber-300 text-slate-950 cursor-pointer'
                   : actionTone === 'warn'
-                    ? 'bg-amber-500 hover:bg-amber-400 text-slate-950 cursor-pointer active:scale-[0.99]'
-                    : 'bg-slate-900 hover:bg-slate-800 text-white dark:bg-emerald-500 dark:hover:bg-emerald-400 dark:text-slate-950 cursor-pointer active:scale-[0.99]'
+                    ? 'bg-amber-500 hover:bg-amber-400 text-slate-950 cursor-pointer'
+                    : actionTone === 'down'
+                      ? 'bg-rose-500 hover:bg-rose-400 text-white cursor-pointer'
+                      : 'bg-emerald-500 hover:bg-emerald-400 text-slate-950 cursor-pointer'
             }`}
           >
             {isBusy && <Loader2 className="w-4 h-4 animate-spin" />}
             <span>{actionLabel}</span>
           </button>
-
-          <p
-            data-testid="fee-footer-note"
-            className="text-[10px] text-center text-slate-400 dark:text-slate-500 leading-tight"
-          >
-            3% fee on total pool · Ties refund in full
-          </p>
         </div>
       </div>
 
-      {/* Round Details & Rules Modal */}
+      {/* Info Sheet: fee, round limit, max per bet, tie/refund rules, beta notice */}
       {infoOpen && (
         <div
           role="dialog"
           aria-modal="true"
           aria-label="Round details and rules"
           data-testid="round-info-modal"
-          className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-[2px] flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-black/65 flex items-end sm:items-center justify-center p-0 sm:p-4"
         >
-          <div className="w-full max-w-sm max-h-[88dvh] overflow-y-auto chat-scroll rounded-2xl bg-white dark:bg-[#111822] border border-slate-200 dark:border-slate-800 shadow-2xl p-4 flex flex-col gap-3">
+          <div className="w-full sm:max-w-sm max-h-[88dvh] overflow-y-auto chat-scroll rounded-t-3xl sm:rounded-2xl bg-white dark:bg-[#131B26] border border-slate-200 dark:border-white/10 p-5 flex flex-col gap-3.5">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <span className="w-7 h-7 rounded-lg bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
-                  <Info className="w-4 h-4" />
+                <Info className="w-4 h-4 text-emerald-500 shrink-0" />
+                <h2 className="font-display font-bold text-base text-slate-900 dark:text-white">
+                  Round Rules &amp; Limits
+                </h2>
+                <span className="font-mono text-[10px] font-bold uppercase text-amber-500 dark:text-amber-400">
+                  BETA
                 </span>
-                <div className="flex items-center gap-1.5">
-                  <h2 className="font-display font-extrabold text-base text-slate-900 dark:text-white">
-                    How It Works
-                  </h2>
-                  <span className="px-1.5 py-0.5 rounded-md bg-amber-100 dark:bg-amber-500/20 border border-amber-300 dark:border-amber-500/40 text-amber-900 dark:text-amber-300 font-mono text-[10px] font-extrabold uppercase leading-none">
-                    BETA
-                  </span>
-                </div>
               </div>
               <button
                 type="button"
@@ -671,91 +621,78 @@ export function RoundPanel({
                   playTapSound();
                   setInfoOpen(false);
                 }}
-                className="w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 flex items-center justify-center cursor-pointer"
+                className="w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-white/[0.06] dark:hover:bg-white/[0.1] text-slate-600 dark:text-slate-300 flex items-center justify-center cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="rounded-xl bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-700/60 px-3 py-2 text-[11px] font-semibold text-amber-950 dark:text-amber-100 leading-snug">
-              BETA. Real money. Stakes are capped. You can lose what you put in.
+            <div className="rounded-xl bg-amber-500/10 px-3.5 py-2.5 text-xs font-medium text-amber-800 dark:text-amber-200 leading-relaxed">
+              BETA. Real money on Base mainnet. Stakes are capped. You can lose what you put in.
             </div>
 
-            <div className="rounded-xl bg-slate-50 dark:bg-slate-900/80 border border-slate-200/80 dark:border-slate-800 divide-y divide-slate-200/70 dark:divide-slate-800 text-xs">
-              <div className="flex items-center justify-between px-3 py-2">
-                <span className="text-slate-500 dark:text-slate-400">Active Round</span>
-                <span className="font-mono font-bold text-slate-900 dark:text-white">
-                  {round ? `#${round.id.toString()}` : 'Waiting'}
-                </span>
-              </div>
-              <div className="flex items-center justify-between px-3 py-2">
-                <span className="text-slate-500 dark:text-slate-400">Market & Length</span>
-                <span className="font-mono font-bold text-slate-900 dark:text-white">
+            <div className="rounded-xl bg-slate-50 dark:bg-white/[0.03] px-3.5 py-2.5 flex flex-col gap-2 text-xs">
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-slate-500 dark:text-slate-400">Market</span>
+                <span className="font-mono font-semibold text-slate-900 dark:text-white text-right tabular-nums">
                   {assetTicker ? `${assetTicker} · 60s` : '60s'}
                 </span>
               </div>
-              <div className="flex items-center justify-between px-3 py-2">
-                <span className="text-slate-500 dark:text-slate-400">Network & Asset</span>
-                <span className="font-mono font-bold text-slate-900 dark:text-white">
-                  Base · Real USDC
-                </span>
-              </div>
-              <div className="flex items-center justify-between px-3 py-2">
-                <span className="text-slate-500 dark:text-slate-400">Platform Fee</span>
-                <span className="font-mono font-bold text-slate-900 dark:text-white">
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-slate-500 dark:text-slate-400">Fee</span>
+                <span className="font-mono font-semibold text-slate-900 dark:text-white text-right tabular-nums">
                   {formatFeePercent(effectiveFeeBps)}
                 </span>
               </div>
-              <div className="flex items-center justify-between px-3 py-2">
-                <span className="text-slate-500 dark:text-slate-400">Current Pot</span>
-                <span className="font-mono font-bold text-slate-900 dark:text-white tabular-nums">
-                  ${round ? formatUsdc(round.upPool + round.downPool) : '0'} USDC
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-slate-500 dark:text-slate-400">Max per bet</span>
+                <span
+                  data-testid="max-per-bet-label"
+                  className="font-mono font-semibold text-slate-900 dark:text-white text-right tabular-nums"
+                >
+                  {formatDollarUsdc(effectiveMaxStake)} USDC
                 </span>
               </div>
-              <div className="flex items-center justify-between px-3 py-2">
-                <span className="text-slate-500 dark:text-slate-400">Per-bet Limit</span>
-                <span className="font-mono font-bold text-slate-900 dark:text-white">
-                  {effectiveMinStake === effectiveMaxStake
-                    ? `${formatUsdc(effectiveMaxStake)} USDC`
-                    : `${formatUsdc(effectiveMinStake)} - ${formatUsdc(effectiveMaxStake)} USDC`}
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-slate-500 dark:text-slate-400">Round limit</span>
+                <span
+                  data-testid="round-cap-label"
+                  className="font-mono font-semibold text-slate-900 dark:text-white text-right tabular-nums"
+                >
+                  {roundCap === null || roundCap === 0n
+                    ? 'No round limit.'
+                    : `${formatDollarUsdc(roundCap)} USDC`}
                 </span>
               </div>
-              {roundCap !== null && (
-                <div className="flex items-center justify-between px-3 py-2">
-                  <span className="text-slate-500 dark:text-slate-400">Round Limit</span>
-                  <span className="font-mono font-bold text-slate-900 dark:text-white">
-                    {roundCap === 0n ? 'No round limit.' : `${formatUsdc(roundCap)} USDC`}
-                  </span>
-                </div>
-              )}
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-slate-500 dark:text-slate-400">Current pot</span>
+                <span className="font-mono font-semibold text-slate-900 dark:text-white text-right tabular-nums">
+                  {formatDollarUsdc(currentPot)} USDC
+                </span>
+              </div>
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-slate-500 dark:text-slate-400">Active round</span>
+                <span className="font-mono font-semibold text-slate-900 dark:text-white text-right tabular-nums">
+                  {round ? `#${round.id.toString()}` : 'Waiting'}
+                </span>
+              </div>
               {round && round.status === RoundStatus.Settled && (
-                <div className="flex items-center justify-between px-3 py-2">
+                <div className="flex items-center justify-between gap-3">
                   <span className="text-slate-500 dark:text-slate-400">Settlement</span>
-                  <span className="font-mono font-semibold text-slate-800 dark:text-slate-200 text-right">
+                  <span className="font-mono font-semibold text-slate-900 dark:text-white text-right tabular-nums">
                     {formatContractPrice(round.openPrice)} → {formatContractPrice(round.closePrice)} ({describeOutcome(round.outcome)})
                   </span>
                 </div>
               )}
             </div>
 
-            <div className="rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200/80 dark:border-slate-800 p-3 flex flex-col gap-1.5 text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed">
-              <div className="font-display font-bold text-xs text-slate-900 dark:text-white">
-                Beta Rules &amp; Details
-              </div>
-              <ul className="space-y-1">
-                <li>
-                  · <strong>Pick a side:</strong> Choose UP or DOWN before the 60s lock timer runs out. You can only play one side per round.
-                </li>
-                <li>
-                  · <strong>Real USDC &amp; caps:</strong> Bets settle on Base mainnet (Chain ID 8453) with real USDC and a small amount of Base ETH for gas. Limits are read directly from the contract.
-                </li>
-                <li>
-                  · <strong>First-bet setup:</strong> Your first bet includes a one-time wallet setup capped at {formatUsdc(APPROVAL_AMOUNT_USDC)} USDC (never unlimited).
-                </li>
-                <li>
-                  · <strong>Payouts &amp; refunds:</strong> Signed pool prices decide the winning side. Winners split the pot minus the 3% fee; ties or one-sided rounds refund in full.
-                </li>
-              </ul>
+            <div className="text-xs text-slate-600 dark:text-slate-300 space-y-1.5 leading-relaxed">
+              <p>
+                Winners split the round pot minus the 3% fee. Ties or one-sided rounds refund in full.
+              </p>
+              <p>
+                Your first bet includes a one-time wallet setup capped at {formatDollarUsdc(APPROVAL_AMOUNT_USDC)} USDC.
+              </p>
             </div>
 
             <div className="flex items-center justify-between pt-1">
@@ -767,7 +704,7 @@ export function RoundPanel({
                 }
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 text-xs font-mono font-semibold text-emerald-700 dark:text-emerald-400 hover:underline"
+                className="inline-flex items-center gap-1 text-xs font-mono font-semibold text-emerald-600 dark:text-emerald-400 hover:underline"
               >
                 <span>Base Contract</span>
                 <ExternalLink className="w-3 h-3" />
@@ -778,7 +715,7 @@ export function RoundPanel({
                   playTapSound();
                   setInfoOpen(false);
                 }}
-                className="px-3.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-950 font-display font-bold text-xs cursor-pointer"
+                className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-950 font-display font-bold text-xs cursor-pointer"
               >
                 Got it
               </button>

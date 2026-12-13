@@ -41,7 +41,7 @@ const FAQ_ITEMS = [
   {
     question: 'How fast does each round work?',
     answer:
-      'Each round lasts 60 seconds. During the first 30 seconds you choose Up or Down and enter your USDC amount. For the final 30 seconds entries lock and you watch the live price until settlement at 60 seconds.',
+      'Rounds start on a shared 2-minute clock. During the first 60 seconds you choose Up or Down and enter your USDC amount. For the next 60 seconds entries lock while you watch the live price until settlement. Quiet markets wake automatically when you open them.',
   },
   {
     question: 'How much USDC do I need to start?',
@@ -198,7 +198,7 @@ function SplitRoundTimelineIllustration() {
         </span>
       </div>
 
-      {/* Dual-phase 30s / 30s timeline bar */}
+      {/* Dual-phase 60s open / 60s lock & settle timeline bar */}
       <div className="space-y-2">
         <div className="grid grid-cols-2 gap-1.5 h-3">
           <div className="rounded-l-full bg-[#22C55E]" />
@@ -208,10 +208,10 @@ function SplitRoundTimelineIllustration() {
         </div>
         <div className="grid grid-cols-2 text-[11px] font-mono">
           <div className="text-left text-green-700 dark:text-[#22C55E] font-semibold">
-            00s to 30s · Open
+            00s to 60s · Open
           </div>
           <div className="text-right text-slate-500 dark:text-slate-400 font-semibold">
-            30s to 60s · Lock &amp; Settle
+            60s to 120s · Lock &amp; Settle
           </div>
         </div>
       </div>
@@ -226,7 +226,7 @@ function SplitRoundTimelineIllustration() {
           <div className="text-xs font-bold text-slate-900 dark:text-white mt-0.5">Price Locks</div>
         </div>
         <div className="rounded-xl bg-white dark:bg-[#141517] border border-green-500/30 py-2 px-2">
-          <div className="text-[10px] text-green-600 dark:text-[#22C55E] uppercase">60s</div>
+          <div className="text-[10px] text-green-600 dark:text-[#22C55E] uppercase">120s</div>
           <div className="text-xs font-bold text-slate-900 dark:text-white mt-0.5">Claim USDC</div>
         </div>
       </div>
@@ -921,10 +921,10 @@ export function LandingPage({
                 >
                   <div className="space-y-1">
                     <h3 className="font-display font-extrabold text-2xl text-slate-900 dark:text-white">
-                      60-second rounds
+                      2-minute round cycle
                     </h3>
                     <p className="text-sm text-slate-600 dark:text-slate-400">
-                      30s to pick a side, 30s to settle
+                      60s to pick a side, 60s locked to settle
                     </p>
                   </div>
                   <SplitRoundTimelineIllustration />

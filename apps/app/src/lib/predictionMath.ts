@@ -226,9 +226,33 @@ export function getTopBarStatus(
   return 'Locked';
 }
 
-export function getOverallMarketStatus(rounds: Pick<RoundData, 'phase'>[]): MarketStatusLabel {
-  if (rounds.some((r) => r.phase === RoundPhase.Betting)) return 'Live';
-  if (rounds.some((r) => r.phase === RoundPhase.AwaitingSettlement)) return 'Settling';
+export const SHARED_ROUND_PERIOD_SECONDS = 120 as const;
+
+export function isHiddenEmptyRound(
+  round: Pick<RoundData, 'upPool' | 'downPool' | 'phase'>,
+): boolean {
+  return (
+    round.upPool === 0n &&
+    round.downPool === 0n &&
+    round.phase !== RoundPhase.Betting
+  );
+}
+
+export function getOverallMarketStatus(
+  rounds: Array<Pick<RoundData, 'phase'> & Partial<Pick<RoundData, 'upPool' | 'downPool'>>>,
+): MarketStatusLabel {
+  const visible = rounds.filter((r) => {
+    if (r.upPool !== undefined && r.downPool !== undefined) {
+      return !isHiddenEmptyRound({
+        upPool: r.upPool,
+        downPool: r.downPool,
+        phase: r.phase,
+      });
+    }
+    return true;
+  });
+  if (visible.some((r) => r.phase === RoundPhase.Betting)) return 'Live';
+  if (visible.some((r) => r.phase === RoundPhase.AwaitingSettlement)) return 'Settling';
   return 'Locked';
 }
 
@@ -237,6 +261,39 @@ export function formatCountdown(seconds: number): string {
   const mins = Math.floor(clamped / 60);
   const secs = clamped % 60;
   return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+}
+
+export function getNextSharedStartTimestamp(nowSeconds: number): number {
+  const safeNow = Number.isFinite(nowSeconds) ? Math.floor(nowSeconds) : 0;
+  return (
+    Math.floor(safeNow / SHARED_ROUND_PERIOD_SECONDS) * SHARED_ROUND_PERIOD_SECONDS +
+    SHARED_ROUND_PERIOD_SECONDS
+  );
+}
+
+export function formatNextRoundCountdown(seconds: number): string {
+  const clamped = Math.max(0, Math.floor(seconds));
+  const mins = Math.floor(clamped / 60);
+  const secs = clamped % 60;
+  return `${mins}:${secs.toString().padStart(2, '0')}`;
+}
+
+export function getSharedRoundCountdown(nowSeconds: number): {
+  nextStartSec: number;
+  secondsLeft: number;
+  formatted: string;
+  label: string;
+} {
+  const safeNow = Number.isFinite(nowSeconds) ? Math.floor(nowSeconds) : 0;
+  const nextStartSec = getNextSharedStartTimestamp(safeNow);
+  const secondsLeft = Math.max(0, nextStartSec - safeNow);
+  const formatted = formatNextRoundCountdown(secondsLeft);
+  return {
+    nextStartSec,
+    secondsLeft,
+    formatted,
+    label: `Next round in ${formatted}`,
+  };
 }
 
 export function getCountdownInfo(
@@ -313,16 +370,24 @@ export function formatRelativeShortTime(
 }
 
 export function assetHasOpenRound(
-  rounds: ReadonlyArray<Pick<RoundData, 'assetId' | 'status' | 'phase'>>,
+  rounds: ReadonlyArray<
+    Pick<RoundData, 'assetId' | 'status' | 'phase'> &
+      Partial<Pick<RoundData, 'upPool' | 'downPool'>>
+  >,
   assetId: number | null | undefined,
 ): boolean {
   if (assetId === null || assetId === undefined) return false;
-  return rounds.some(
-    (r) =>
-      r.assetId === assetId &&
-      r.status === RoundStatus.Open &&
-      (r.phase === RoundPhase.Betting || r.phase === RoundPhase.Locked),
-  );
+  return rounds.some((r) => {
+    if (r.assetId !== assetId || r.status !== RoundStatus.Open) return false;
+    if (r.phase === RoundPhase.Betting) return true;
+    if (r.phase === RoundPhase.Locked) {
+      if (r.upPool !== undefined && r.downPool !== undefined) {
+        return r.upPool > 0n || r.downPool > 0n;
+      }
+      return true;
+    }
+    return false;
+  });
 }
 
 export function selectRoundForDuration(
@@ -333,6 +398,7 @@ export function selectRoundForDuration(
   if (assetId === null || assetId === undefined) return null;
   const matching = rounds
     .filter((r) => r.assetId === assetId && r.duration === duration)
+    .filter((r) => !isHiddenEmptyRound(r))
     .sort((a, b) => Number(b.id - a.id));
 
   if (matching.length === 0) return null;

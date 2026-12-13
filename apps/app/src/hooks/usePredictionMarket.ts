@@ -13,7 +13,7 @@ import {
   type PositionData,
   type RoundData,
 } from '../lib/constants';
-import { isPositionClaimable } from '../lib/predictionMath';
+import { isHiddenEmptyRound, isPositionClaimable } from '../lib/predictionMath';
 import { baseMainnetClient } from '../lib/wagmiConfig';
 
 export interface TxFeedback {
@@ -315,7 +315,7 @@ export function usePredictionMarket(
   }, [refresh, userAddress]);
 
   const hasLiveRound = useMemo(
-    () => rounds.some((r) => r.phase !== RoundPhase.Final),
+    () => rounds.some((r) => r.phase !== RoundPhase.Final && !isHiddenEmptyRound(r)),
     [rounds],
   );
 

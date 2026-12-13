@@ -26,6 +26,7 @@ import { useCountryGate } from './hooks/useCountryGate';
 import { usePoolPriceChart } from './hooks/usePoolPriceChart';
 import { usePredictionMarket, type TxFeedback } from './hooks/usePredictionMarket';
 import { useWalletActivity } from './hooks/useWalletActivity';
+import { useWorkerWake } from './hooks/useWorkerWake';
 import { findAssetById, getConfiguredAssets } from './lib/assets';
 import {
   IS_MARKET_CONFIGURED,
@@ -45,6 +46,7 @@ import {
 import {
   assetHasOpenRound,
   formatUsdc,
+  getNextSharedStartTimestamp,
   mapContractError,
   selectRoundForDuration,
   validateStake,
@@ -247,6 +249,28 @@ function PredockGame({
   } | null>(null);
   const [legalPage, setLegalPage] = useState<LegalPageType | null>(null);
 
+  const showInitialOnboarding = shouldShowInitialOnboarding({
+    autostart: initialFlags.autostart,
+    onboardingCompleted: onboardingDone,
+    authenticated,
+    authReady: ready,
+  });
+  const mustGateOnOnboarding = manualOnboarding || showInitialOnboarding;
+  const waitingForAuthRestore =
+    (!ready || countryGate.checking) && !initialFlags.autostart && !manualOnboarding;
+  const playWakeEnabled =
+    activeTab === 'play' &&
+    !waitingForAuthRestore &&
+    !mustGateOnOnboarding &&
+    !countryGate.blocked &&
+    legalPage === null;
+
+  const { wakeStatus, wakeAfterBet } = useWorkerWake({
+    assetId: selectedAsset?.id ?? null,
+    enabled: playWakeEnabled,
+    rounds,
+  });
+
   const wasAuthenticatedRef = useRef(authenticated);
   const wasSignedInWithWalletRef = useRef(Boolean(authenticated && address));
   const hasAutoPromptedTourRef = useRef(false);
@@ -446,6 +470,19 @@ function PredockGame({
     ? positions[activeRound.id.toString()]
     : undefined;
 
+  useEffect(() => {
+    if (!playWakeEnabled || !IS_MARKET_CONFIGURED) return;
+    if (activeRound && (activeRound.phase === 0 || activeRound.phase === 1)) return;
+
+    const nowSec = Math.floor(Date.now() / 1000);
+    const nextStartSec = getNextSharedStartTimestamp(nowSec);
+    const delayMs = Math.max(1500, (nextStartSec - nowSec) * 1000 + 2500);
+    const timer = window.setTimeout(() => {
+      void refresh();
+    }, delayMs);
+    return () => window.clearTimeout(timer);
+  }, [playWakeEnabled, activeRound?.id, activeRound?.phase, refresh]);
+
   const activeEntryMarker = useMemo(
     () => {
       void entryVersion;
@@ -599,6 +636,7 @@ function PredockGame({
         }
 
         const assetIdForBet = selectedAsset?.id ?? round.assetId;
+        void wakeAfterBet(assetIdForBet);
 
         const confirmedAmountStr = formatUsdc(amount, 6);
         const optimisticRow = {
@@ -665,6 +703,7 @@ function PredockGame({
       poolChart.livePrice,
       selectedAsset?.id,
       soundOn,
+      wakeAfterBet,
     ],
   );
 
@@ -742,17 +781,6 @@ function PredockGame({
       playGameStartMusic();
     }
   }, [soundOn]);
-
-  const showInitialOnboarding = shouldShowInitialOnboarding({
-    autostart: initialFlags.autostart,
-    onboardingCompleted: onboardingDone,
-    authenticated,
-    authReady: ready,
-  });
-
-  const mustGateOnOnboarding = manualOnboarding || showInitialOnboarding;
-  const waitingForAuthRestore =
-    (!ready || countryGate.checking) && !initialFlags.autostart && !manualOnboarding;
 
   if (countryGate.blocked) {
     return (
@@ -889,6 +917,7 @@ function PredockGame({
                               : undefined
                         }
                         loading={roundsLoading}
+                        wakeStatus={wakeStatus}
                         authenticated={authenticated}
                         isWrongNetwork={isWrongNetwork}
                         txFeedback={txFeedback}

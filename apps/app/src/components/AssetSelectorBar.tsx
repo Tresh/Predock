@@ -8,7 +8,9 @@ import { playTapSound } from '../lib/soundEffects';
 interface AssetSelectorBarProps {
   assets: ReadonlyArray<MarketAsset>;
   selectedAssetId: number | null;
-  rounds: ReadonlyArray<Pick<RoundData, 'assetId' | 'status' | 'phase'>>;
+  rounds: ReadonlyArray<
+    Pick<RoundData, 'assetId' | 'status' | 'phase' | 'upPool' | 'downPool'>
+  >;
   onSelectAsset: (assetId: number) => void;
 }
 
@@ -130,7 +132,7 @@ export function AssetSelectorBar({
                           : 'text-slate-500 dark:text-slate-400'
                       }`}
                     >
-                      {isOpen ? 'Live' : 'Next batch'}
+                      {isOpen ? 'Live' : 'Next round'}
                     </span>
                   </button>
                 );
@@ -239,7 +241,7 @@ export function AssetSelectorBar({
                             : 'text-slate-500 dark:text-slate-400'
                         }`}
                       >
-                        {isOpen ? 'Live' : 'Next batch'}
+                        {isOpen ? 'Live' : 'Next round'}
                       </span>
                     </button>
                   );

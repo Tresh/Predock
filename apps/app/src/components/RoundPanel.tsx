@@ -30,6 +30,7 @@ import {
   formatDollarUsdc,
   formatFeePercent,
   getCountdownInfo,
+  getSharedRoundCountdown,
   isPositionClaimable,
   parseUsdcInput,
   validateStake,
@@ -41,6 +42,7 @@ import {
   playTapSound,
 } from '../lib/soundEffects';
 import type { TxFeedback } from '../hooks/usePredictionMarket';
+import type { WakeAssetStatus } from '../lib/workerWake';
 
 interface RoundPanelProps {
   assetTicker?: string;
@@ -48,6 +50,7 @@ interface RoundPanelProps {
   position: PositionData | undefined;
   roundCap: bigint | null;
   assetConfig?: AssetConfig;
+  wakeStatus?: WakeAssetStatus | null;
   loading: boolean;
   authenticated: boolean;
   isWrongNetwork: boolean;
@@ -70,6 +73,7 @@ export function RoundPanel({
   position,
   roundCap,
   assetConfig,
+  wakeStatus = null,
   loading,
   authenticated,
   isWrongNetwork,
@@ -156,6 +160,7 @@ export function RoundPanel({
   );
 
   const countdown = getCountdownInfo(round, nowSeconds);
+  const sharedCountdown = getSharedRoundCountdown(nowSeconds);
   const userHasBet = Boolean(position && position.amount > 0n);
 
   useEffect(() => {
@@ -386,12 +391,22 @@ export function RoundPanel({
             <div
               data-testid="round-countdown"
               aria-live="polite"
-              className="min-h-[42px] min-[390px]:min-h-[48px] lg:min-h-[60px] flex items-center justify-center gap-2.5 text-slate-700 dark:text-slate-200"
+              className="min-h-[42px] min-[390px]:min-h-[48px] lg:min-h-[60px] flex flex-col items-center justify-center gap-1 text-slate-700 dark:text-slate-200 text-center"
             >
-              <Loader2 className="w-6 h-6 sm:w-7 sm:h-7 animate-spin text-[#22C55E] shrink-0" />
-              <span className="font-display font-bold text-lg sm:text-xl tracking-tight">
-                {isLockTransition ? 'Locking round...' : 'Loading...'}
-              </span>
+              <div className="flex items-center justify-center gap-2">
+                <Loader2 className="w-5 h-5 sm:w-6 sm:h-6 animate-spin text-[#22C55E] shrink-0" />
+                <span className="font-display font-bold text-lg sm:text-xl tracking-tight tabular-nums">
+                  {isLockTransition ? 'Locking round...' : sharedCountdown.label}
+                </span>
+              </div>
+              {!isLockTransition && wakeStatus?.notAwakeYet && (
+                <p
+                  data-testid="round-not-awake-message"
+                  className="text-[11px] sm:text-xs font-medium text-slate-500 dark:text-slate-400 leading-tight"
+                >
+                  Round starts at the next shared start
+                </p>
+              )}
             </div>
           ) : (
             <span
@@ -733,6 +748,9 @@ export function RoundPanel({
             </div>
 
             <div className="text-xs text-slate-600 dark:text-slate-300 space-y-1.5 leading-relaxed">
+              <p>
+                Rounds run on a shared 2-minute clock: 60s open to pick UP or DOWN, then 60s locked until settlement.
+              </p>
               <p>
                 Winners split the round pot minus the 3% fee. Ties or one-sided rounds refund in full.
               </p>

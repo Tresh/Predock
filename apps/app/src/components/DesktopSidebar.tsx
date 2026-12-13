@@ -148,7 +148,7 @@ export function DesktopSidebar({
                 : 'text-slate-500 dark:text-slate-400'
             }`}
           >
-            {isMarketLive ? 'Live' : 'Next batch'}
+            {isMarketLive ? 'Live' : 'Next round'}
           </span>
         </div>
 

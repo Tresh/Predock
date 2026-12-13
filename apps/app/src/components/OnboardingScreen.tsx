@@ -124,7 +124,7 @@ export function OnboardingScreen({
                   Pick UP or DOWN.
                 </h1>
                 <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
-                  Call where {tickerLabel} finishes in 60 seconds using USDC.
+                  Call whether {tickerLabel} finishes UP or DOWN 60 seconds after lock using USDC.
                 </p>
               </div>
             </>
@@ -175,7 +175,7 @@ export function OnboardingScreen({
                   Winners share the pot.
                 </h1>
                 <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
-                  Correct calls split the round pot at 60 seconds, minus a 3% fee. Ties refund 100%.
+                  Correct calls split the round pot minus a 3% fee after the 60s lock settles. Ties refund 100%.
                 </p>
               </div>
             </>

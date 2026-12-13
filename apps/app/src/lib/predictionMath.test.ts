@@ -15,9 +15,12 @@ import {
   formatUsdc,
   formatUsdcFixed,
   getCountdownInfo,
+  getNextSharedStartTimestamp,
   getOverallMarketStatus,
+  getSharedRoundCountdown,
   getTopBarStatus,
   getUserRoundResultLabel,
+  isHiddenEmptyRound,
   isPositionClaimable,
   mapContractError,
   parseUsdcInput,
@@ -267,6 +270,62 @@ test('selectRoundForDuration picks active round for selected asset and assetHasO
   assert.equal(assetHasOpenRound(rounds, 3), false);
   assert.equal(assetHasOpenRound([mkRound(7n, 60, RoundPhase.Final, 3)], 3), false);
   assert.equal(assetHasOpenRound([mkRound(8n, 60, RoundPhase.AwaitingSettlement, 3)], 3), false);
+  // Empty Locked / AwaitingSettlement / Final rounds left open on-chain must be hidden
+  assert.equal(assetHasOpenRound([mkRound(9n, 60, RoundPhase.Locked, 3, 0n)], 3), false);
+  assert.equal(assetHasOpenRound([mkRound(10n, 60, RoundPhase.Locked, 3, 1_000_000n)], 3), true);
+  assert.equal(
+    selectRoundForDuration(
+      [
+        mkRound(11n, 60, RoundPhase.AwaitingSettlement, 3, 0n),
+        mkRound(12n, 60, RoundPhase.Locked, 3, 0n),
+      ],
+      60,
+      3,
+    ),
+    null,
+  );
+  assert.equal(
+    selectRoundForDuration(
+      [
+        mkRound(11n, 60, RoundPhase.AwaitingSettlement, 3, 0n),
+        mkRound(12n, 60, RoundPhase.Final, 3, 5_000_000n),
+      ],
+      60,
+      3,
+    )?.id,
+    12n,
+  );
+  assert.equal(
+    isHiddenEmptyRound({ upPool: 0n, downPool: 0n, phase: RoundPhase.AwaitingSettlement }),
+    true,
+  );
+  assert.equal(
+    isHiddenEmptyRound({ upPool: 0n, downPool: 0n, phase: RoundPhase.Betting }),
+    false,
+  );
+  assert.equal(
+    getOverallMarketStatus([
+      { phase: RoundPhase.AwaitingSettlement, upPool: 0n, downPool: 0n },
+    ]),
+    'Locked',
+  );
+});
+
+test('shared 120s start countdown formats Next round in m:ss for display only', () => {
+  assert.equal(getNextSharedStartTimestamp(120), 240);
+  assert.equal(getNextSharedStartTimestamp(121), 240);
+  assert.equal(getNextSharedStartTimestamp(239), 240);
+
+  const c1 = getSharedRoundCountdown(125);
+  assert.equal(c1.nextStartSec, 240);
+  assert.equal(c1.secondsLeft, 115);
+  assert.equal(c1.formatted, '1:55');
+  assert.equal(c1.label, 'Next round in 1:55');
+
+  const c2 = getSharedRoundCountdown(232);
+  assert.equal(c2.secondsLeft, 8);
+  assert.equal(c2.formatted, '0:08');
+  assert.equal(c2.label, 'Next round in 0:08');
 });
 
 test('filterActiveActivityRows keeps only live/upcoming non-zero bets and hides already-run rounds', () => {

@@ -5,6 +5,7 @@ import {
   describeOutcome,
   formatContractPrice,
   formatFeePercent,
+  isHiddenEmptyRound,
 } from '../lib/predictionMath';
 
 interface AdminModalProps {
@@ -30,7 +31,7 @@ export function AdminModal({
 
   if (!open) return null;
 
-  const recent10 = rounds.slice(0, 10);
+  const recent10 = rounds.filter((r) => !isHiddenEmptyRound(r)).slice(0, 10);
 
   return (
     <div

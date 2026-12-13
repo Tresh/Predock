@@ -459,7 +459,7 @@ export function createBaseChainReader(): ChainReader {
         try {
           const bal = await client.getBalance({ address: keeperAddressRaw as `0x${string}` });
           keeperEthBalance = Number(formatEther(bal)).toFixed(5);
-          keeperLowBalance = bal < 5_000_000_000_000_000n; // < 0.005 ETH
+          keeperLowBalance = bal < 2_000_000_000_000_000n; // < 0.002 ETH
         } catch {
           keeperEthBalance = null;
         }

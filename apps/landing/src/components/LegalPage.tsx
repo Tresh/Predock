@@ -102,7 +102,7 @@ export function LegalPage({ page, assets = [], onBack, onSwitchPage }: LegalPage
                 <div className="py-3 flex items-center justify-between gap-4">
                   <dt className="text-slate-500 dark:text-slate-400">Round timing</dt>
                   <dd className="font-mono font-semibold text-slate-900 dark:text-white text-right tabular-nums">
-                    60s (30s open / 30s locked)
+                    120s cycle (60s open / 60s locked)
                   </dd>
                 </div>
                 <div className="py-3 flex items-center justify-between gap-4">

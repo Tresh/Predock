@@ -179,7 +179,7 @@ const DEFAULT_SETTINGS: Array<{ key: string; label: string; unit: string; curren
   { key: 'price_staleness_sec', label: 'Price staleness limit', unit: 'seconds', currentValue: 30 },
   {
     key: 'batch_list',
-    label: 'Worker batch asset list',
+    label: 'Worker active asset list',
     unit: 'JSON',
     currentValue: [
       { assetId: 1, ticker: 'NVDA' },

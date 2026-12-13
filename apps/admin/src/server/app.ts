@@ -56,6 +56,10 @@ function getRequestDomain(req: Request): string {
   return raw.split(',')[0].trim() || 'admin.predock.xyz';
 }
 
+function isDeadEmptyAdminRound(r: { totalPoolUsdc: string; phase: number }): boolean {
+  return Number(r.totalPoolUsdc) === 0 && r.phase !== 0;
+}
+
 function mapStoreError(err: unknown): { status: number; message: string } {
   const msg = err instanceof Error ? err.message : 'Unexpected server error';
   if (msg.startsWith('NOT_FOUND:')) return { status: 404, message: msg.slice(10) };
@@ -484,17 +488,18 @@ export function createAdminApp(deps: AdminAppDeps) {
         store.getActivityTodayTotals(),
       ]);
 
+      const visibleRounds = snapshot.rounds.filter((r) => !isDeadEmptyAdminRound(r));
       const startOfDaySec = Math.floor(
         Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth(), new Date().getUTCDate()) /
           1000,
       );
-      const todayRounds = snapshot.rounds.filter((r) => r.lockTime >= startOfDaySec);
+      const todayRounds = visibleRounds.filter((r) => r.lockTime >= startOfDaySec);
       const feesAccruedToday = todayRounds
         .reduce((acc, r) => acc + Number(r.feeUsdc), 0)
         .toFixed(2);
 
       const assetStatuses = snapshot.assets.map((asset) => {
-        const latest = snapshot.rounds.find((r) => r.assetId === asset.id);
+        const latest = visibleRounds.find((r) => r.assetId === asset.id);
         let status: 'open' | 'locked' | 'settling' | 'paused' = 'paused';
         if (snapshot.paused || asset.enabled === false) {
           status = 'paused';
@@ -525,8 +530,8 @@ export function createAdminApp(deps: AdminAppDeps) {
         problems.push(snapshot.safe.warning);
       }
       const nowSec = Math.floor(nowFn() / 1000);
-      for (const r of snapshot.rounds) {
-        if (r.status !== 2 && r.endTime > 0 && nowSec > r.endTime + 120) {
+      for (const r of visibleRounds) {
+        if (Number(r.totalPoolUsdc) > 0 && r.status !== 2 && r.endTime > 0 && nowSec > r.endTime + 120) {
           problems.push(`Round #${r.id} past endTime and not settled`);
           if (problems.length >= 8) break;
         }
@@ -602,7 +607,7 @@ export function createAdminApp(deps: AdminAppDeps) {
       const dateFilter = req.query.date ? String(req.query.date).trim() : '';
 
       const snapshot = await chainReader.getSnapshot(150);
-      let list = snapshot.rounds;
+      let list = snapshot.rounds.filter((r) => !isDeadEmptyAdminRound(r));
       if (assetFilter) list = list.filter((r) => r.assetId === assetFilter);
       if (durationFilter) list = list.filter((r) => r.duration === durationFilter);
       if (statusFilter) {
@@ -863,7 +868,11 @@ export function createAdminApp(deps: AdminAppDeps) {
       const nowSec = Math.floor(nowFn() / 1000);
       const refundGraceSec = 300;
       const unrefundedPastWindow = snapshot.rounds.filter(
-        (r) => r.status !== 2 && r.endTime > 0 && nowSec > r.endTime + refundGraceSec,
+        (r) =>
+          Number(r.totalPoolUsdc) > 0 &&
+          r.status !== 2 &&
+          r.endTime > 0 &&
+          nowSec > r.endTime + refundGraceSec,
       );
 
       res.json({
@@ -1211,6 +1220,7 @@ export function createAdminApp(deps: AdminAppDeps) {
         pending: 0,
       };
       for (const r of snapshot.rounds) {
+        if (isDeadEmptyAdminRound(r)) continue;
         if (r.status !== 2) outcomes.pending += 1;
         else if (r.outcome === 1) outcomes.upWon += 1;
         else if (r.outcome === 2) outcomes.downWon += 1;

@@ -84,7 +84,8 @@ export function ProfilePage({
   }
 
   return (
-    <main className="flex-1 min-h-0 h-full w-full overflow-y-auto overflow-x-hidden overscroll-contain chat-scroll md:rounded-2xl bg-[#F4F6F8] dark:bg-[#0B1117] px-4 py-4 md:p-6 flex flex-col gap-5">
+    <main className="flex-1 min-h-0 h-full w-full overflow-y-auto overflow-x-hidden overscroll-contain chat-scroll md:rounded-2xl bg-[#F4F6F8] dark:bg-[#0B1117] px-3 sm:px-4 py-4 md:p-6 flex flex-col gap-5">
+      <div className="w-full max-w-3xl mx-auto flex flex-col gap-5">
       {/* Account Block */}
       <section
         aria-label="Account"
@@ -146,22 +147,22 @@ export function ProfilePage({
 
       {/* Stats: Rounds, Wins, Wagered (matching History) */}
       <section aria-label="Account stats" className="flex flex-col gap-2">
-        <div className="grid grid-cols-3 gap-2.5">
-          <div className="rounded-2xl bg-white dark:bg-[#111822] p-3.5">
+        <div className="grid grid-cols-3 gap-2 sm:gap-2.5">
+          <div className="rounded-2xl bg-white dark:bg-[#111822] p-2.5 sm:p-3.5 min-w-0">
             <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
               Rounds
             </div>
-            <div className="font-display font-bold text-xl text-slate-900 dark:text-white tabular-nums text-right mt-1 whitespace-nowrap">
+            <div className="font-display font-bold text-base min-[390px]:text-lg sm:text-xl text-slate-900 dark:text-white tabular-nums text-right mt-1 whitespace-nowrap">
               {myBetRounds.length}
             </div>
           </div>
 
-          <div className="rounded-2xl bg-white dark:bg-[#111822] p-3.5">
+          <div className="rounded-2xl bg-white dark:bg-[#111822] p-2.5 sm:p-3.5 min-w-0">
             <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
               Wins
             </div>
             <div
-              className={`font-display font-bold text-xl tabular-nums text-right mt-1 whitespace-nowrap ${
+              className={`font-display font-bold text-base min-[390px]:text-lg sm:text-xl tabular-nums text-right mt-1 whitespace-nowrap ${
                 summary.wins > 0
                   ? 'text-emerald-600 dark:text-emerald-400'
                   : 'text-slate-900 dark:text-white'
@@ -171,11 +172,11 @@ export function ProfilePage({
             </div>
           </div>
 
-          <div className="rounded-2xl bg-white dark:bg-[#111822] p-3.5">
+          <div className="rounded-2xl bg-white dark:bg-[#111822] p-2.5 sm:p-3.5 min-w-0">
             <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
               Wagered
             </div>
-            <div className="font-display font-bold text-lg sm:text-xl text-slate-900 dark:text-white tabular-nums text-right mt-1 whitespace-nowrap">
+            <div className="font-display font-bold text-sm min-[390px]:text-base sm:text-xl text-slate-900 dark:text-white tabular-nums text-right mt-1 whitespace-nowrap">
               {formatDollarUsdc(totalWagered)}
             </div>
           </div>
@@ -204,7 +205,7 @@ export function ProfilePage({
         </h2>
 
         {/* Theme: System / Dark / Light toggle */}
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center justify-between gap-2 flex-wrap">
           <div className="flex items-center gap-2 text-xs text-slate-800 dark:text-slate-200 font-medium">
             {theme === 'system' ? (
               <Monitor className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
@@ -236,7 +237,7 @@ export function ProfilePage({
                   data-testid={`theme-option-${opt.id}`}
                   aria-pressed={active}
                   onClick={() => onChangeTheme(opt.id)}
-                  className={`min-h-[36px] px-2.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
+                  className={`min-h-[36px] px-2 sm:px-2.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
                     active
                       ? 'bg-white text-slate-900 dark:bg-white/10 dark:text-white'
                       : 'text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
@@ -436,6 +437,7 @@ export function ProfilePage({
           </button>
         </div>
       )}
+      </div>
     </main>
   );
 }

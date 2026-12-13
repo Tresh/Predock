@@ -90,7 +90,8 @@ export function HistoryPage({
   };
 
   return (
-    <main className="flex-1 min-h-0 h-full w-full overflow-y-auto overflow-x-hidden overscroll-contain chat-scroll md:rounded-2xl bg-[#F4F6F8] dark:bg-[#0B1117] px-4 py-4 md:p-6 flex flex-col gap-5">
+    <main className="flex-1 min-h-0 h-full w-full overflow-y-auto overflow-x-hidden overscroll-contain chat-scroll md:rounded-2xl bg-[#F4F6F8] dark:bg-[#0B1117] px-3 sm:px-4 py-4 md:p-6 flex flex-col gap-5">
+      <div className="w-full max-w-3xl mx-auto flex flex-col gap-5">
       {/* Header */}
       <div className="flex items-start justify-between gap-3">
         <div>
@@ -118,27 +119,27 @@ export function HistoryPage({
         <section
           aria-label="Filtered bet summary"
           data-testid="history-summary"
-          className="grid grid-cols-3 gap-2.5"
+          className="grid grid-cols-3 gap-2 sm:gap-2.5"
         >
-          <div className="rounded-2xl bg-white dark:bg-[#111822] p-3.5">
+          <div className="rounded-2xl bg-white dark:bg-[#111822] p-2.5 sm:p-3.5 min-w-0">
             <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
               Bets
             </div>
             <div
               data-testid="summary-bets"
-              className="font-display font-bold text-xl tabular-nums text-right mt-1 text-slate-900 dark:text-white whitespace-nowrap"
+              className="font-display font-bold text-base min-[390px]:text-lg sm:text-xl tabular-nums text-right mt-1 text-slate-900 dark:text-white whitespace-nowrap"
             >
               {filteredRounds.length}
             </div>
           </div>
 
-          <div className="rounded-2xl bg-white dark:bg-[#111822] p-3.5">
+          <div className="rounded-2xl bg-white dark:bg-[#111822] p-2.5 sm:p-3.5 min-w-0">
             <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
               Wins
             </div>
             <div
               data-testid="summary-wins"
-              className={`font-display font-bold text-xl tabular-nums text-right mt-1 whitespace-nowrap ${
+              className={`font-display font-bold text-base min-[390px]:text-lg sm:text-xl tabular-nums text-right mt-1 whitespace-nowrap ${
                 summary.wins > 0
                   ? 'text-emerald-600 dark:text-emerald-400'
                   : 'text-slate-900 dark:text-white'
@@ -148,13 +149,13 @@ export function HistoryPage({
             </div>
           </div>
 
-          <div className="rounded-2xl bg-white dark:bg-[#111822] p-3.5">
+          <div className="rounded-2xl bg-white dark:bg-[#111822] p-2.5 sm:p-3.5 min-w-0">
             <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
               Net
             </div>
             <div
               data-testid="summary-pnl"
-              className={`font-display font-bold text-lg sm:text-xl tabular-nums text-right mt-1 whitespace-nowrap ${
+              className={`font-display font-bold text-sm min-[390px]:text-base sm:text-xl tabular-nums text-right mt-1 whitespace-nowrap ${
                 summary.netPnl > 0n
                   ? 'text-emerald-600 dark:text-emerald-400'
                   : summary.netPnl < 0n
@@ -267,11 +268,11 @@ export function HistoryPage({
                     playTapSound();
                     setExpandedRoundId((prev) => (prev === roundKey ? null : roundKey));
                   }}
-                  className="w-full min-h-[56px] px-3.5 py-3 flex items-center justify-between gap-2 text-left hover:bg-slate-50 dark:hover:bg-white/[0.03] transition-colors cursor-pointer"
+                  className="w-full min-h-[56px] px-3 sm:px-3.5 py-3 flex items-center justify-between gap-1.5 sm:gap-2 text-left hover:bg-slate-50 dark:hover:bg-white/[0.03] transition-colors cursor-pointer"
                 >
-                  <div className="flex items-center gap-2 min-w-0">
+                  <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
                     <span
-                      className={`inline-flex items-center gap-0.5 px-2 py-0.5 rounded-md font-display font-bold text-[11px] shrink-0 whitespace-nowrap ${
+                      className={`inline-flex items-center gap-0.5 px-1.5 sm:px-2 py-0.5 rounded-md font-display font-bold text-[10px] sm:text-[11px] shrink-0 whitespace-nowrap ${
                         isUp
                           ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
                           : 'bg-rose-500/15 text-rose-700 dark:text-rose-300'
@@ -287,23 +288,23 @@ export function HistoryPage({
 
                     <span
                       data-testid="history-row-ticker"
-                      className="font-display font-bold text-xs text-slate-900 dark:text-white whitespace-nowrap"
+                      className="font-display font-bold text-xs text-slate-900 dark:text-white whitespace-nowrap truncate"
                     >
                       {rowTicker}
                     </span>
 
-                    <span className="font-mono text-[11px] text-slate-500 dark:text-slate-400 whitespace-nowrap">
+                    <span className="font-mono text-[10px] sm:text-[11px] text-slate-500 dark:text-slate-400 whitespace-nowrap shrink-0">
                       #{roundKey}
                     </span>
                   </div>
 
-                  <div className="flex items-center gap-2.5 shrink-0">
+                  <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
                     <span className="font-mono font-semibold text-xs text-slate-900 dark:text-white tabular-nums text-right whitespace-nowrap">
                       {formatDollarUsdc(pos.amount)}
                     </span>
 
                     <span
-                      className={`min-w-[60px] text-right text-xs font-semibold whitespace-nowrap ${
+                      className={`min-w-[40px] sm:min-w-[60px] text-right text-xs font-semibold whitespace-nowrap ${
                         statusLabel === 'Won'
                           ? 'text-emerald-600 dark:text-emerald-400'
                           : statusLabel === 'Lost'
@@ -316,7 +317,7 @@ export function HistoryPage({
 
                     <ChevronDown
                       aria-hidden="true"
-                      className={`w-4 h-4 text-slate-400 transition-transform ${
+                      className={`w-4 h-4 text-slate-400 transition-transform shrink-0 ${
                         isExpanded ? 'rotate-180' : ''
                       }`}
                     />
@@ -324,9 +325,9 @@ export function HistoryPage({
                 </button>
 
                 {isExpanded && (
-                  <div className="px-3.5 pb-3.5 pt-1 flex flex-col gap-2.5 bg-slate-50/70 dark:bg-white/[0.02]">
-                    <div className="grid grid-cols-3 gap-2 text-xs">
-                      <div className="rounded-xl bg-white dark:bg-[#0B1117] px-2.5 py-2">
+                  <div className="px-3 sm:px-3.5 pb-3.5 pt-1 flex flex-col gap-2.5 bg-slate-50/70 dark:bg-white/[0.02]">
+                    <div className="grid grid-cols-3 gap-1.5 sm:gap-2 text-[11px] sm:text-xs">
+                      <div className="rounded-xl bg-white dark:bg-[#0B1117] px-2 sm:px-2.5 py-2 min-w-0">
                         <div className="text-[11px] text-slate-500 dark:text-slate-400">
                           Entry
                         </div>
@@ -421,6 +422,7 @@ export function HistoryPage({
           </div>
         </div>
       )}
+      </div>
     </main>
   );
 }

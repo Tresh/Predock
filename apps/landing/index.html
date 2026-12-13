@@ -1,16 +1,16 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" class="dark">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <title>PREDOCK | Call the Next 60 Seconds on Base</title>
+    <title>PREDOCK | Predict Tokenized Stock Position with USDC</title>
     <meta
       name="description"
-      content="Pick UP or DOWN on live tokenized stock and crypto markets in 60-second USDC rounds on Base. No leverage, no liquidations—winners split the pot."
+      content="Pick Up or Down on tokenized stocks like NVDA and TSLA in fast 60-second rounds with USDC on Base. Start from $1 with capped risk and direct on-chain payouts."
     />
     <meta
       name="keywords"
-      content="PREDOCK, prediction market, Base, USDC, 60 second prediction, UP or DOWN, tokenized stocks, on-chain prediction"
+      content="PREDOCK, predict tokenized stocks, USDC prediction, Base, NVDA, TSLA, 60 second rounds, on-chain prediction"
     />
     <meta name="robots" content="index, follow" />
     <link rel="canonical" href="https://predock.xyz/" />
@@ -21,30 +21,29 @@
     <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png" />
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/site.webmanifest" />
-    <meta name="theme-color" content="#F4F6F8" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#0B1117" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#08090A" />
 
     <!-- OpenGraph -->
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://predock.xyz/" />
     <meta property="og:site_name" content="PREDOCK" />
-    <meta property="og:title" content="PREDOCK | Call the Next 60 Seconds on Base" />
+    <meta property="og:title" content="PREDOCK | Predict Tokenized Stock Position with USDC" />
     <meta
       property="og:description"
-      content="Pick UP or DOWN on live tokenized stock and crypto markets in 60-second USDC rounds on Base. No leverage, no liquidations—winners split the pot."
+      content="Pick Up or Down on tokenized stocks like NVDA and TSLA in fast 60-second rounds with USDC on Base. Start from $1."
     />
     <meta property="og:image" content="https://predock.xyz/og-image.png" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content="PREDOCK 60-second UP or DOWN Prediction Market on Base" />
+    <meta property="og:image:alt" content="PREDOCK 60-second Up or Down stock prediction app on Base" />
 
     <!-- Twitter / X Card -->
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:url" content="https://predock.xyz/" />
-    <meta name="twitter:title" content="PREDOCK | Call the Next 60 Seconds on Base" />
+    <meta name="twitter:title" content="PREDOCK | Predict Tokenized Stock Position with USDC" />
     <meta
       name="twitter:description"
-      content="Pick UP or DOWN on live tokenized stock and crypto markets in 60-second USDC rounds on Base. No leverage, no liquidations—winners split the pot."
+      content="Pick Up or Down on tokenized stocks like NVDA and TSLA in fast 60-second rounds with USDC on Base. Start from $1."
     />
     <meta name="twitter:image" content="https://predock.xyz/og-image.png" />
 
@@ -62,7 +61,7 @@
           ],
           "applicationCategory": "FinanceApplication",
           "operatingSystem": "Web",
-          "description": "Predict UP or DOWN in 60-second USDC rounds on Base. Sign in with email or wallet, watch live pool odds, and claim on-chain payouts.",
+          "description": "Predict Up or Down on tokenized stocks with USDC in 60-second rounds on Base. Sign in with email or connect a wallet and claim on-chain payouts.",
           "image": "https://predock.xyz/og-image.png",
           "offers": {
             "@type": "Offer",
@@ -76,44 +75,39 @@
           "mainEntity": [
             {
               "@type": "Question",
-              "name": "How does a 60-second PREDOCK round work?",
+              "name": "What is PREDOCK?",
               "acceptedAnswer": {
                 "@type": "Answer",
-                "text": "Pick UP or DOWN with USDC during the first 30 seconds while betting is open. The pool locks for the final 30 seconds and settles automatically at 60 seconds against on-chain price data on Base."
+                "text": "PREDOCK lets you predict whether a tokenized stock price will go Up or Down over the next 60 seconds using USDC on Base."
               }
             },
             {
               "@type": "Question",
-              "name": "What happens if a round ends flat or only one side has bets?",
+              "name": "How much money do I need to start?",
               "acceptedAnswer": {
                 "@type": "Answer",
-                "text": "If the open and close prices match or only one side received stakes, the round settles as a refund and 100% of your USDC stake is claimable."
+                "text": "You can enter a round starting from $1 USDC. Your entry amount is always the maximum you can lose."
               }
             },
             {
               "@type": "Question",
-              "name": "How do I start playing on PREDOCK?",
+              "name": "What happens if the price stays the same or only one side enters?",
               "acceptedAnswer": {
                 "@type": "Answer",
-                "text": "Open app.predock.xyz and sign in with your email to get an instant Base wallet, or connect an existing Ethereum wallet."
+                "text": "If the start and end prices match or nobody enters the opposite side, the round ends in a refund and 100% of your USDC is returned."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "Do I need a crypto wallet to join?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "No. Sign in with your email to get an instant Base wallet, or connect MetaMask, Coinbase Wallet, Rainbow, or WalletConnect."
               }
             }
           ]
         }
       ]
-    </script>
-    <script>
-      (function () {
-        try {
-          var sysDark =
-            typeof window.matchMedia === 'function'
-              ? window.matchMedia('(prefers-color-scheme: dark)').matches
-              : true;
-          document.documentElement.classList.toggle('dark', sysDark);
-        } catch (e) {
-          document.documentElement.classList.add('dark');
-        }
-      })();
     </script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -122,7 +116,7 @@
       rel="stylesheet"
     />
   </head>
-  <body class="bg-[#F4F6F8] dark:bg-[#0B1117] text-slate-900 dark:text-slate-100 antialiased selection:bg-emerald-500/20 selection:text-emerald-900 dark:selection:text-emerald-200">
+  <body class="bg-[#08090A] text-slate-100 antialiased selection:bg-[#38F249]/25 selection:text-white">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

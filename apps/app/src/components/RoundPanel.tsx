@@ -328,11 +328,11 @@ export function RoundPanel({
   return (
     <section
       aria-label="Prediction round panel"
-      className="shrink-0 w-full rounded-2xl bg-white dark:bg-[#111822] px-3.5 py-3 md:p-4"
+      className="shrink-0 w-full rounded-2xl bg-white dark:bg-[#111822] px-3 py-2.5 sm:p-4"
     >
       <div
         key={`60-${round?.id?.toString() ?? 'empty'}`}
-        className="w-full flex flex-col gap-3 animate-round-swap"
+        className="w-full flex flex-col gap-2.5 sm:gap-3 animate-round-swap"
       >
         {/* 1. One line: round length and Betting open / Locked. Nothing else. */}
         <div className="flex items-center justify-center gap-2 text-xs font-medium">
@@ -353,10 +353,10 @@ export function RoundPanel({
         </div>
 
         {/* 2. Large centered countdown (focal point) + 3. Thin progress bar */}
-        <div className="flex flex-col items-center gap-2">
+        <div className="flex flex-col items-center gap-1.5 sm:gap-2">
           <span
             data-testid="round-countdown"
-            className={`font-display font-black text-5xl sm:text-6xl leading-none tracking-tight tabular-nums text-center ${
+            className={`font-display font-black text-[42px] min-[390px]:text-5xl lg:text-6xl leading-none tracking-tight tabular-nums text-center ${
               !round
                 ? 'text-slate-400 dark:text-slate-500'
                 : isFinalFive
@@ -398,7 +398,7 @@ export function RoundPanel({
               onResetTxFeedback();
               setSelectedSide(Side.Up);
             }}
-            className={`min-h-[76px] sm:min-h-[84px] rounded-2xl px-3 py-2.5 flex flex-col items-center justify-center gap-1 border transition-colors ${
+            className={`min-h-[68px] sm:min-h-[82px] rounded-2xl px-2.5 sm:px-3 py-2 sm:py-2.5 flex flex-col items-center justify-center gap-1 border transition-colors ${
               upDisabled
                 ? 'opacity-45 cursor-not-allowed bg-emerald-500/[0.04] border-emerald-500/20 text-emerald-700 dark:text-emerald-400'
                 : selectedSide === Side.Up
@@ -407,15 +407,15 @@ export function RoundPanel({
             }`}
           >
             <div className="flex items-center gap-1.5">
-              <ArrowUp className="w-5 h-5 stroke-[2.5]" />
-              <span className="font-display font-black text-xl tracking-tight">
+              <ArrowUp className="w-4 h-4 sm:w-5 sm:h-5 stroke-[2.5]" />
+              <span className="font-display font-black text-lg sm:text-xl tracking-tight">
                 UP
               </span>
             </div>
 
             <span
               data-testid="up-payout-amount"
-              className="text-xs font-mono font-semibold tabular-nums text-emerald-700 dark:text-emerald-300"
+              className="text-[11px] sm:text-xs font-mono font-semibold tabular-nums text-emerald-700 dark:text-emerald-300 text-center"
             >
               {upPayoutDisplay !== null
                 ? `Win ~${formatDollarUsdc(upPayoutDisplay)} USDC`
@@ -442,7 +442,7 @@ export function RoundPanel({
               onResetTxFeedback();
               setSelectedSide(Side.Down);
             }}
-            className={`min-h-[76px] sm:min-h-[84px] rounded-2xl px-3 py-2.5 flex flex-col items-center justify-center gap-1 border transition-colors ${
+            className={`min-h-[68px] sm:min-h-[82px] rounded-2xl px-2.5 sm:px-3 py-2 sm:py-2.5 flex flex-col items-center justify-center gap-1 border transition-colors ${
               downDisabled
                 ? 'opacity-45 cursor-not-allowed bg-rose-500/[0.04] border-rose-500/20 text-rose-700 dark:text-rose-400'
                 : selectedSide === Side.Down
@@ -451,15 +451,15 @@ export function RoundPanel({
             }`}
           >
             <div className="flex items-center gap-1.5">
-              <ArrowDown className="w-5 h-5 stroke-[2.5]" />
-              <span className="font-display font-black text-xl tracking-tight">
+              <ArrowDown className="w-4 h-4 sm:w-5 sm:h-5 stroke-[2.5]" />
+              <span className="font-display font-black text-lg sm:text-xl tracking-tight">
                 DOWN
               </span>
             </div>
 
             <span
               data-testid="down-payout-amount"
-              className="text-xs font-mono font-semibold tabular-nums text-rose-700 dark:text-rose-300"
+              className="text-[11px] sm:text-xs font-mono font-semibold tabular-nums text-rose-700 dark:text-rose-300 text-center"
             >
               {downPayoutDisplay !== null
                 ? `Win ~${formatDollarUsdc(downPayoutDisplay)} USDC`
@@ -478,10 +478,10 @@ export function RoundPanel({
         </div>
 
         {/* 5. Amount row: 1, 5, 10, 25 in one line + Custom link (no text box by default) */}
-        <div data-tour="stake-cta" className="flex flex-col gap-2.5 shrink-0">
+        <div data-tour="stake-cta" className="flex flex-col gap-2 sm:gap-2.5 shrink-0">
           {!customOpen ? (
             <div className="flex items-center gap-1.5">
-              <div className="flex-1 grid grid-cols-4 gap-1.5">
+              <div className="flex-1 min-w-0 grid grid-cols-4 gap-1 sm:gap-1.5">
                 {PRESET_AMOUNTS.map((preset) => {
                   const presetStr = String(preset);
                   const numericInput = Number(stakeInput.trim());
@@ -497,7 +497,7 @@ export function RoundPanel({
                         onResetTxFeedback();
                         setStakeInput(presetStr);
                       }}
-                      className={`h-9 rounded-xl font-mono text-xs font-semibold tabular-nums border transition-colors cursor-pointer whitespace-nowrap ${
+                      className={`h-9 sm:h-10 px-1 rounded-xl font-mono text-[10px] min-[360px]:text-[11px] sm:text-xs font-semibold tabular-nums border transition-colors cursor-pointer whitespace-nowrap overflow-hidden ${
                         isSelected
                           ? 'bg-emerald-500/15 border-emerald-500/60 text-emerald-700 dark:text-emerald-300'
                           : 'bg-slate-100/80 hover:bg-slate-100 border-slate-200/80 text-slate-700 dark:bg-white/[0.04] dark:hover:bg-white/[0.08] dark:border-white/[0.08] dark:text-slate-300'
@@ -517,7 +517,7 @@ export function RoundPanel({
                   playTapSound();
                   setCustomOpen(true);
                 }}
-                className="h-9 px-2.5 rounded-xl text-xs font-semibold text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white transition-colors cursor-pointer shrink-0 whitespace-nowrap"
+                className="h-9 sm:h-10 px-2 sm:px-2.5 rounded-xl text-[11px] sm:text-xs font-semibold text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white transition-colors cursor-pointer shrink-0 whitespace-nowrap"
               >
                 Custom
               </button>

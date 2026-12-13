@@ -796,7 +796,7 @@ function PredockGame({
                 />
               )}
 
-              <div className="flex-1 min-h-0 w-full max-w-[1440px] mx-auto flex flex-col md:grid md:grid-cols-[176px_minmax(0,1fr)_224px] lg:grid-cols-[220px_minmax(0,1fr)_300px] xl:grid-cols-[250px_minmax(0,1fr)_360px] md:gap-3 lg:gap-4 md:p-3 lg:p-4 overflow-hidden">
+              <div className="flex-1 min-h-0 md:max-h-[780px] w-full max-w-[1440px] mx-auto flex flex-col md:grid md:grid-cols-[184px_minmax(0,1fr)_240px] lg:grid-cols-[220px_minmax(0,1fr)_300px] xl:grid-cols-[250px_minmax(0,1fr)_360px] md:gap-3 lg:gap-4 md:p-3 lg:p-4 overflow-hidden">
                 {/* Left Column (Desktop): Persistent Navigation & Market Snapshot */}
                 <DesktopSidebar
                   selectedAsset={selectedAsset}
@@ -825,7 +825,7 @@ function PredockGame({
                   {activeTab === 'play' && (
                     <main
                       data-testid="play-arena"
-                      className="flex-1 min-h-0 h-full w-full px-3 pb-2 md:px-0 md:pb-0 flex flex-col gap-2 md:gap-3 overflow-hidden"
+                      className="flex-1 min-h-0 h-full w-full px-3 pb-2 md:px-0 md:pb-0 flex flex-col gap-2 md:gap-3 overflow-y-auto overflow-x-hidden overscroll-contain chat-scroll"
                     >
                       <PoolPriceChart
                         assetTicker={selectedAsset?.ticker ?? ''}
@@ -1051,6 +1051,7 @@ function PredockGame({
       />
 
       <WinCelebrationModal
+        assets={configuredAssets}
         round={winPopupOn ? (resultModal?.round ?? null) : null}
         resultKind={winPopupOn ? (resultModal?.kind ?? null) : null}
         position={

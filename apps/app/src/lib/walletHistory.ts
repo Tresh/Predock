@@ -222,3 +222,91 @@ export function computePositionPayoutUsdc(
     ? (pos.amount * effectiveDistributable) / winningPool
     : pos.amount;
 }
+
+export interface WalletActivityStats {
+  bets: number;
+  wins: number;
+  losses: number;
+  refunds: number;
+  pending: number;
+  totalWagered: bigint;
+  netPnl: bigint;
+}
+
+export function parseDecimalUsdcToUnits(raw: number | string): bigint {
+  const str = typeof raw === 'number' ? raw.toString() : raw.trim();
+  if (!/^\d+(\.\d+)?$/.test(str)) return 0n;
+  const [whole, frac = ''] = str.split('.');
+  const padded = frac.slice(0, 6).padEnd(6, '0');
+  return BigInt(whole || '0') * 1_000_000n + BigInt(padded || '0');
+}
+
+export function computeWalletActivityStats(params: {
+  rows: ReadonlyArray<ActivityRow>;
+  rounds: ReadonlyArray<RoundData>;
+  positions: Record<string, PositionData>;
+}): WalletActivityStats {
+  const { rows, rounds, positions } = params;
+  const roundMap = new Map<string, RoundData>();
+  for (const r of rounds) {
+    roundMap.set(r.id.toString(), r);
+  }
+
+  let bets = 0;
+  let wins = 0;
+  let losses = 0;
+  let refunds = 0;
+  let pending = 0;
+  let totalWagered = 0n;
+  let netPnl = 0n;
+
+  for (const row of rows) {
+    const stakeUnits = parseDecimalUsdcToUnits(row.amount);
+    if (stakeUnits <= 0n) continue;
+    bets += 1;
+    totalWagered += stakeUnits;
+
+    const round = roundMap.get(String(row.round_id));
+    if (!round || round.status !== RoundStatus.Settled) {
+      pending += 1;
+      continue;
+    }
+
+    if (round.outcome === RoundOutcome.Refund) {
+      refunds += 1;
+      continue;
+    }
+
+    const rowSide = row.side === 'UP' ? 1 : 2;
+    const pos = positions[String(row.round_id)];
+    const effectiveSide = pos && pos.amount > 0n ? pos.side : rowSide;
+
+    if (round.outcome === effectiveSide) {
+      wins += 1;
+      const payout = computePositionPayoutUsdc(round, {
+        amount: stakeUnits,
+        side: effectiveSide,
+      });
+      if (payout !== null) {
+        netPnl += payout - stakeUnits;
+      }
+    } else if (
+      round.outcome === RoundOutcome.Up ||
+      round.outcome === RoundOutcome.Down
+    ) {
+      losses += 1;
+      netPnl -= stakeUnits;
+    }
+  }
+
+  return {
+    bets,
+    wins,
+    losses,
+    refunds,
+    pending,
+    totalWagered,
+    netPnl,
+  };
+}
+

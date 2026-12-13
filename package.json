@@ -10,19 +10,20 @@
   "scripts": {
     "dev": "npm --workspace=apps/app run dev --",
     "dev:landing": "npm --workspace=apps/landing run dev",
-    "build": "npm --workspace=apps/landing run build && npm --workspace=apps/app run build",
+    "dev:admin": "npm --workspace=apps/admin run dev",
+    "build": "npm --workspace=apps/landing run build && npm --workspace=apps/app run build && npm --workspace=apps/admin run build",
     "build:app": "npm --workspace=apps/app run build",
     "build:landing": "npm --workspace=apps/landing run build",
+    "build:admin": "npm --workspace=apps/admin run build",
     "preview": "npm --workspace=apps/app run preview",
     "clean": "rm -rf apps/*/dist dist server.js",
-    "lint": "npm --workspace=apps/landing run lint && npm --workspace=apps/app run lint",
-    "test": "npm --workspace=apps/app run test"
+    "lint": "npm --workspace=apps/landing run lint && npm --workspace=apps/app run lint && npm --workspace=apps/admin run lint",
+    "test": "npm --workspace=apps/app run test && npm --workspace=apps/admin run test"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",
     "@privy-io/react-auth": "^3.52.1",
     "@privy-io/wagmi": "^4.0.20",
-    "@supabase/supabase-js": "^2.120.0",
     "@tailwindcss/vite": "^4.3.3",
     "@tanstack/react-query": "^5.108.4",
     "@vitejs/plugin-react": "^6.1.1",

@@ -16,15 +16,11 @@ import {
   Wallet,
 } from 'lucide-react';
 import type { MarketAsset } from '../lib/assets';
-import type { PositionData, RoundData } from '../lib/constants';
-import {
-  calculateHistorySummary,
-  filterMyBetRounds,
-  formatDollarUsdc,
-  shortenAddress,
-} from '../lib/predictionMath';
+import type { ActivityRow, PositionData, RoundData } from '../lib/constants';
+import { formatDollarUsdc, shortenAddress } from '../lib/predictionMath';
 import { playClaimSound, playTapSound } from '../lib/soundEffects';
 import type { ThemePreference } from '../lib/theme';
+import { computeWalletActivityStats } from '../lib/walletHistory';
 import type { LegalPageType } from './LegalPage';
 
 interface ProfilePageProps {
@@ -35,6 +31,7 @@ interface ProfilePageProps {
   isAdmin: boolean;
   rounds: RoundData[];
   positions: Record<string, PositionData>;
+  walletActivityRows: ActivityRow[];
   soundEnabled: boolean;
   winCelebrationEnabled: boolean;
   theme: ThemePreference;
@@ -58,6 +55,7 @@ export function ProfilePage({
   isAdmin,
   rounds,
   positions,
+  walletActivityRows,
   soundEnabled,
   winCelebrationEnabled,
   theme,
@@ -74,14 +72,11 @@ export function ProfilePage({
 }: ProfilePageProps) {
   const [betaOpen, setBetaOpen] = useState(false);
 
-  const myBetRounds = filterMyBetRounds(rounds, positions);
-  const summary = calculateHistorySummary(myBetRounds, positions);
-
-  let totalWagered = 0n;
-  for (const r of myBetRounds) {
-    const pos = positions[r.id.toString()];
-    if (pos) totalWagered += pos.amount;
-  }
+  const stats = computeWalletActivityStats({
+    rows: walletActivityRows,
+    rounds,
+    positions,
+  });
 
   return (
     <main className="flex-1 min-h-0 h-full w-full overflow-y-auto overflow-x-hidden overscroll-contain chat-scroll md:rounded-2xl bg-[#F4F6F8] dark:bg-[#08090A] px-3 sm:px-4 py-4 md:p-6 flex flex-col gap-5">
@@ -150,10 +145,10 @@ export function ProfilePage({
         <div className="grid grid-cols-3 gap-2 sm:gap-2.5">
           <div className="rounded-2xl bg-white dark:bg-[#141517] border border-slate-200/75 dark:border-white/[0.06] p-2.5 sm:p-3.5 min-w-0">
             <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
-              Rounds
+              Bets
             </div>
             <div className="font-display font-bold text-base min-[390px]:text-lg sm:text-xl text-slate-900 dark:text-white tabular-nums text-right mt-1 whitespace-nowrap">
-              {myBetRounds.length}
+              {stats.bets}
             </div>
           </div>
 
@@ -163,12 +158,12 @@ export function ProfilePage({
             </div>
             <div
               className={`font-display font-bold text-base min-[390px]:text-lg sm:text-xl tabular-nums text-right mt-1 whitespace-nowrap ${
-                summary.wins > 0
+                stats.wins > 0
                   ? 'text-green-600 dark:text-green-400'
                   : 'text-slate-900 dark:text-white'
               }`}
             >
-              {summary.wins}
+              {stats.wins}
             </div>
           </div>
 
@@ -177,7 +172,7 @@ export function ProfilePage({
               Wagered
             </div>
             <div className="font-display font-bold text-sm min-[390px]:text-base sm:text-xl text-slate-900 dark:text-white tabular-nums text-right mt-1 whitespace-nowrap">
-              {formatDollarUsdc(totalWagered)}
+              {formatDollarUsdc(stats.totalWagered)}
             </div>
           </div>
         </div>

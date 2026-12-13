@@ -65,12 +65,33 @@ function brandAssetsPlugin(): Plugin {
   };
 }
 
+function localActivityApiPlugin(): Plugin {
+  return {
+    name: 'predock-local-activity-api',
+    configureServer(server) {
+      server.middlewares.use('/api/activity', async (req, res, next) => {
+        try {
+          const mod = await server.ssrLoadModule('/api/activity.ts');
+          const handler = mod.default as (
+            request: unknown,
+            response: unknown,
+          ) => Promise<void>;
+          await handler(req, res);
+        } catch (err) {
+          next(err as Error);
+        }
+      });
+    },
+  };
+}
+
 export default defineConfig(() => {
   return {
     plugins: [
       react(),
       tailwindcss(),
       brandAssetsPlugin(),
+      localActivityApiPlugin(),
       {
         name: 'iframe-safe-wallet-shims',
         enforce: 'pre',

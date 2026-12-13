@@ -1,63 +1,114 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ActivityRow } from '../lib/constants';
 import {
-  fetchRecentActivity,
-  isSupabaseConfigured,
-  subscribeToActivity,
-} from '../lib/supabase';
+  POLL_IDLE_STOP_MS,
+  POLL_INTERVAL_MS,
+  fetchActivityFeed,
+  mergeFeedRows,
+} from '../lib/activityApi';
 
 export function useActivityFeed() {
   const [rows, setRows] = useState<ActivityRow[]>([]);
-  const [loading, setLoading] = useState<boolean>(isSupabaseConfigured);
+  const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
+  const [pollingStopped, setPollingStopped] = useState<boolean>(false);
 
-  const load = useCallback(async () => {
-    if (!isSupabaseConfigured) {
-      setLoading(false);
+  const cursorRef = useRef<string | null>(null);
+  const lastActivityMsRef = useRef<number>(Date.now());
+  const inFlightRef = useRef<boolean>(false);
+  const stoppedRef = useRef<boolean>(false);
+
+  const pollOnce = useCallback(async (resetIdle = false) => {
+    if (inFlightRef.current) return;
+    if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
       return;
     }
+
+    if (resetIdle) {
+      lastActivityMsRef.current = Date.now();
+      stoppedRef.current = false;
+      setPollingStopped(false);
+    }
+
+    if (stoppedRef.current) return;
+
+    inFlightRef.current = true;
     try {
-      const data = await fetchRecentActivity();
-      setRows(data);
+      const page = await fetchActivityFeed(cursorRef.current, 50);
+      if (page.cursor) {
+        cursorRef.current = page.cursor;
+      }
+
+      let added = 0;
+      setRows((prev) => {
+        const merged = mergeFeedRows(prev, page.rows, 50);
+        added = merged.addedCount;
+        return merged.rows;
+      });
+
+      if (added > 0) {
+        lastActivityMsRef.current = Date.now();
+      } else if (Date.now() - lastActivityMsRef.current >= POLL_IDLE_STOP_MS) {
+        stoppedRef.current = true;
+        setPollingStopped(true);
+      }
+
       setError(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to load activity feed.');
     } finally {
+      inFlightRef.current = false;
       setLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    void load();
+    void pollOnce(true);
 
-    if (!isSupabaseConfigured) return;
+    const intervalId = window.setInterval(() => {
+      if (stoppedRef.current) return;
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+        return;
+      }
+      if (Date.now() - lastActivityMsRef.current >= POLL_IDLE_STOP_MS) {
+        stoppedRef.current = true;
+        setPollingStopped(true);
+        return;
+      }
+      void pollOnce(false);
+    }, POLL_INTERVAL_MS);
 
-    const unsubscribe = subscribeToActivity((newRow) => {
-      setRows((prev) => {
-        if (prev.some((r) => r.id === newRow.id || r.tx_hash === newRow.tx_hash)) {
-          return prev;
-        }
-        return [...prev, newRow].slice(-50);
-      });
-    });
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible' && !stoppedRef.current) {
+        void pollOnce(false);
+      }
+    };
 
-    return unsubscribe;
-  }, [load]);
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => {
+      window.clearInterval(intervalId);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+    };
+  }, [pollOnce]);
 
   const appendRow = useCallback((row: ActivityRow) => {
-    setRows((prev) => {
-      if (prev.some((r) => r.id === row.id || r.tx_hash === row.tx_hash)) {
-        return prev;
-      }
-      return [...prev, row].slice(-50);
-    });
+    lastActivityMsRef.current = Date.now();
+    stoppedRef.current = false;
+    setPollingStopped(false);
+    setRows((prev) => mergeFeedRows(prev, [row], 50).rows);
   }, []);
+
+  const refresh = useCallback(async () => {
+    cursorRef.current = null;
+    await pollOnce(true);
+  }, [pollOnce]);
 
   return {
     rows,
     loading,
     error,
+    pollingStopped,
     appendRow,
-    refresh: load,
+    refresh,
   };
 }

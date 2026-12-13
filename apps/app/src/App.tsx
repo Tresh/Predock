@@ -25,6 +25,7 @@ import { AppProviders, useAuthWallet } from './hooks/useAuthWallet';
 import { useCountryGate } from './hooks/useCountryGate';
 import { usePoolPriceChart } from './hooks/usePoolPriceChart';
 import { usePredictionMarket, type TxFeedback } from './hooks/usePredictionMarket';
+import { useWalletActivity } from './hooks/useWalletActivity';
 import { findAssetById, getConfiguredAssets } from './lib/assets';
 import {
   IS_MARKET_CONFIGURED,
@@ -60,7 +61,7 @@ import {
   setSoundEnabled,
   unlockAudio,
 } from './lib/soundEffects';
-import { insertActivityRow, isSupabaseConfigured } from './lib/supabase';
+import { postConfirmedBet } from './lib/activityApi';
 import {
   getInitialChartDisplayMetric,
   type ChartDisplayMetric,
@@ -159,6 +160,8 @@ function PredockGame({
     error: activityError,
     appendRow,
   } = useActivityFeed();
+
+  const walletActivity = useWalletActivity(address);
 
   const [selectedAssetId, setSelectedAssetId] = useState<number | null>(
     () => configuredAssets[0]?.id ?? null,
@@ -587,37 +590,42 @@ function PredockGame({
 
         const assetIdForBet = selectedAsset?.id ?? round.assetId;
 
-        // Always reflect user's confirmed bet immediately in the live bets feed
-        appendRow({
+        const confirmedAmountStr = formatUsdc(amount, 6);
+        const optimisticRow = {
           id: betHash,
           wallet: address,
           round_id: Number(round.id),
           asset_id: assetIdForBet,
-          side: side === Side.Up ? 'UP' : 'DOWN',
+          side: (side === Side.Up ? 'UP' : 'DOWN') as 'UP' | 'DOWN',
           amount: stakeNum,
           tx_hash: betHash,
           created_at: new Date().toISOString(),
-        });
+        };
 
-        if (isSupabaseConfigured && amount > 0n) {
+        // Always reflect user's confirmed bet immediately in the live feed & wallet history
+        appendRow(optimisticRow);
+        walletActivity.prependRow(optimisticRow);
+
+        if (amount > 0n) {
           try {
-            const inserted = await insertActivityRow({
+            const inserted = await postConfirmedBet({
               wallet: address,
-              round_id: Number(round.id),
-              asset_id: assetIdForBet,
+              assetId: assetIdForBet,
+              roundId: Number(round.id),
               side: side === Side.Up ? 'UP' : 'DOWN',
-              amount: stakeNum,
-              tx_hash: betHash,
+              amount: confirmedAmountStr,
+              txHash: betHash,
             });
             if (inserted) {
               appendRow(inserted);
+              walletActivity.prependRow(inserted);
             }
           } catch {
-            // Chain transaction succeeded; do not mask confirmation on chat log error
+            // Chain transaction succeeded; do not mask confirmation on activity log error
           }
         }
 
-        await refresh();
+        await Promise.all([refresh(), walletActivity.refresh()]);
       } catch (err) {
         setTxFeedback({
           stage: 'failed',
@@ -634,6 +642,7 @@ function PredockGame({
       approveUsdc,
       submitBet,
       appendRow,
+      walletActivity,
       refresh,
       poolChart.livePrice,
       selectedAsset?.id,
@@ -892,9 +901,15 @@ function PredockGame({
                       address={address}
                       rounds={rounds}
                       positions={positions}
-                      activityRows={activityRows}
-                      loading={roundsLoading || positionsLoading}
-                      onRefresh={refresh}
+                      walletActivityRows={walletActivity.rows}
+                      hasMore={walletActivity.hasMore}
+                      loading={roundsLoading || positionsLoading || walletActivity.loading}
+                      loadingMore={walletActivity.loadingMore}
+                      error={walletActivity.error}
+                      onLoadMore={walletActivity.loadMore}
+                      onRefresh={async () => {
+                        await Promise.all([refresh(), walletActivity.refresh()]);
+                      }}
                       onClaim={handleClaim}
                     />
                   )}
@@ -913,12 +928,17 @@ function PredockGame({
                       rounds={rounds}
                       positions={positions}
                       positionsReady={!positionsLoading}
-                      activityRows={activityRows}
+                      activityRows={walletActivity.rows}
+                      hasMoreHistory={walletActivity.hasMore}
+                      loadingMoreHistory={walletActivity.loadingMore}
                       claimableRounds={claimableRounds}
+                      onLoadMoreHistory={walletActivity.loadMore}
                       onConnect={() => openConnectChooser()}
                       onDisconnect={disconnectWallet}
                       onSwitchNetwork={handleSwitchNetwork}
-                      onRefresh={refresh}
+                      onRefresh={async () => {
+                        await Promise.all([refresh(), walletActivity.refresh()]);
+                      }}
                       onClaim={handleClaim}
                     />
                   )}
@@ -932,6 +952,7 @@ function PredockGame({
                       isAdmin={isAdmin}
                       rounds={rounds}
                       positions={positions}
+                      walletActivityRows={walletActivity.rows}
                       soundEnabled={soundOn}
                       winCelebrationEnabled={winPopupOn}
                       theme={theme}

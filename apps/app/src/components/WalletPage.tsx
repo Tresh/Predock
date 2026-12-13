@@ -41,8 +41,6 @@ import {
   validateWalletHistoryRows,
 } from '../lib/walletHistory';
 
-const WALLET_HISTORY_PAGE_SIZE = 10;
-
 interface WalletPageProps {
   assets: ReadonlyArray<MarketAsset>;
   authenticated: boolean;
@@ -57,7 +55,10 @@ interface WalletPageProps {
   positions: Record<string, PositionData>;
   positionsReady: boolean;
   activityRows: ActivityRow[];
+  hasMoreHistory: boolean;
+  loadingMoreHistory: boolean;
   claimableRounds: RoundData[];
+  onLoadMoreHistory: () => Promise<void>;
   onConnect: () => void;
   onDisconnect: () => Promise<void>;
   onSwitchNetwork: () => Promise<void>;
@@ -78,7 +79,10 @@ export function WalletPage({
   positions,
   positionsReady,
   activityRows,
+  hasMoreHistory,
+  loadingMoreHistory,
   claimableRounds,
+  onLoadMoreHistory,
   onConnect,
   onDisconnect,
   onSwitchNetwork,
@@ -88,7 +92,6 @@ export function WalletPage({
   const [copied, setCopied] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [contractsOpen, setContractsOpen] = useState(false);
-  const [visibleCount, setVisibleCount] = useState(WALLET_HISTORY_PAGE_SIZE);
   const [expandedRowKey, setExpandedRowKey] = useState<string | null>(null);
 
   useEffect(() => {
@@ -129,7 +132,7 @@ export function WalletPage({
   const validatedHistory = useMemo(
     () =>
       validateWalletHistoryRows({
-        activityRows,
+        activityRows: activityRows.slice().reverse(),
         walletAddress: address,
         configuredMarketAddress: PREDICTION_MARKET_ADDRESS,
         isMarketConfigured: IS_MARKET_CONFIGURED,
@@ -140,8 +143,7 @@ export function WalletPage({
     [activityRows, address, rounds, positions, positionsReady],
   );
 
-  const visibleHistory = validatedHistory.slice(0, visibleCount);
-  const hasMoreHistory = visibleCount < validatedHistory.length;
+  const visibleHistory = validatedHistory;
 
   return (
     <main className="flex-1 min-h-0 h-full w-full overflow-y-auto overflow-x-hidden overscroll-contain chat-scroll md:rounded-2xl bg-[#F4F6F8] dark:bg-[#08090A] px-3 sm:px-4 py-4 md:p-6 flex flex-col gap-5">
@@ -572,13 +574,14 @@ export function WalletPage({
                   {hasMoreHistory ? (
                     <button
                       type="button"
+                      disabled={loadingMoreHistory}
                       onClick={() => {
                         playTapSound();
-                        setVisibleCount((prev) => prev + WALLET_HISTORY_PAGE_SIZE);
+                        void onLoadMoreHistory();
                       }}
-                      className="min-h-[44px] px-5 rounded-xl bg-white hover:bg-slate-100 dark:bg-[#141517] dark:hover:bg-[#1B1D20] border border-slate-200/75 dark:border-white/[0.06] text-slate-700 dark:text-slate-200 text-xs font-semibold whitespace-nowrap cursor-pointer"
+                      className="min-h-[44px] px-5 rounded-xl bg-white hover:bg-slate-100 dark:bg-[#141517] dark:hover:bg-[#1B1D20] border border-slate-200/75 dark:border-white/[0.06] text-slate-700 dark:text-slate-200 text-xs font-semibold whitespace-nowrap cursor-pointer disabled:opacity-60"
                     >
-                      See more
+                      {loadingMoreHistory ? 'Loading...' : 'See more'}
                     </button>
                   ) : (
                     <p className="py-2 text-xs text-slate-500 dark:text-slate-400">

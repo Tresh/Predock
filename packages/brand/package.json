@@ -1,0 +1,13 @@
+{
+  "name": "@predock/brand",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./logo": "./src/Logo.tsx",
+    "./colors": "./src/colors.ts",
+    "./theme.css": "./src/theme.css",
+    "./assets/*": "./assets/*"
+  }
+}

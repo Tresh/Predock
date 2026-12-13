@@ -27,6 +27,7 @@ import {
   parseGeckoTerminalTokenStats,
   parseGeckoTerminalTrades,
   seedSecondTicksFromData,
+  selectChartSeriesForTimeframe,
   summarizePoolPriceWindow,
 } from './poolChart';
 
@@ -376,6 +377,47 @@ test('market cap parsers skip USDC, scale live mcap, and format compact USD valu
   assert.equal(formatCompactUsd(1_450_000_000), '$1.45B');
   assert.equal(formatCompactUsd(null), '--');
   assert.equal(formatPctChange(1.25), '+1.25%');
+});
+
+test('micro-jitter price noise does not spike to top edge and downtrend history seeds accurately', () => {
+  // Tiny $0.01 noise on a $200 asset (0.005%) should stay close to center instead of stretching 0 -> 100% height
+  const microNoise = Array.from({ length: 10 }, (_, idx) => ({
+    timestamp: 1000 + idx,
+    close: idx === 9 ? 200.01 : 200.0,
+  }));
+  const geom = buildSparklineGeometry(microNoise, 380, 148, 8, 14, undefined, 58);
+  assert.ok(geom);
+  const firstY = geom.coords[0].y;
+  const lastY = geom.coords[9].y;
+  const verticalJump = Math.abs(firstY - lastY);
+  // With 0.08% minimum visual span ($0.16), a $0.01 step is ~6.25% of plot height (~7.5px), NOT 120px!
+  assert.equal(verticalJump < 15, true);
+
+  // Downtrending candle history should summarize as 'down' rather than flat or falsely 'up'
+  const nowSec = 1_796_000_300;
+  const downCandles = [
+    { timestamp: nowSec - 120, open: 205, high: 205.2, low: 202.8, close: 203 },
+    { timestamp: nowSec - 60, open: 203, high: 203.1, low: 200.5, close: 201 },
+  ];
+  const downTicks = seedSecondTicksFromData(downCandles, [], 200.5, nowSec, 120);
+  const summary = summarizePoolPriceWindow(downTicks.slice(-60));
+  assert.ok(summary);
+  assert.equal(summary.direction, 'down');
+  assert.equal(summary.changeUsd < 0, true);
+
+  // Timeframe selector switches cleanly between live ticks, 5s live candles, 15m, and 1h
+  const liveLine = selectChartSeriesForTimeframe('live', downCandles, downTicks, 'line');
+  assert.equal(liveLine.series.length, 60);
+  assert.equal(liveLine.includeSeconds, true);
+
+  const liveCandles = selectChartSeriesForTimeframe('live', downCandles, downTicks, 'candles');
+  assert.equal(liveCandles.label, 'Live · 5s');
+  assert.equal(liveCandles.series.length <= 18, true);
+
+  const tf15m = selectChartSeriesForTimeframe('15m', downCandles, downTicks, 'line');
+  assert.equal(tf15m.label, '15m');
+  assert.equal(tf15m.includeSeconds, false);
+  assert.equal(tf15m.series.length, 2);
 });
 
 

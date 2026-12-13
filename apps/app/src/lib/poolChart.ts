@@ -61,6 +61,8 @@ export const CURRENT_WINDOW_CANDLES = 20 as const;
 export const MAX_WINDOW_CANDLES = 60 as const;
 
 export type ChartTimeframe = '1s' | '10s' | '1m' | '15m' | '30m' | '1h';
+export type ChartViewTimeframe = 'live' | '15m' | '1h';
+export type ChartVisualMode = 'line' | 'candles';
 
 export interface PoolPricePoint {
   timestamp: number;
@@ -446,14 +448,25 @@ export function seedSecondTicksFromData(
 
   const baseEvents: Array<{ timestamp: number; price: number }> = [];
   for (const c of candles) {
+    const open = c.open && c.open > 0 ? c.open : c.close;
+    const isBullish = c.close >= open;
     if (c.open && c.open > 0) {
       baseEvents.push({ timestamp: c.timestamp, price: c.open });
     }
-    if (c.high && c.high > 0) {
-      baseEvents.push({ timestamp: c.timestamp + 20, price: c.high });
-    }
-    if (c.low && c.low > 0) {
-      baseEvents.push({ timestamp: c.timestamp + 40, price: c.low });
+    if (isBullish) {
+      if (c.low && c.low > 0) {
+        baseEvents.push({ timestamp: c.timestamp + 18, price: c.low });
+      }
+      if (c.high && c.high > 0) {
+        baseEvents.push({ timestamp: c.timestamp + 38, price: c.high });
+      }
+    } else {
+      if (c.high && c.high > 0) {
+        baseEvents.push({ timestamp: c.timestamp + 18, price: c.high });
+      }
+      if (c.low && c.low > 0) {
+        baseEvents.push({ timestamp: c.timestamp + 38, price: c.low });
+      }
     }
     baseEvents.push({ timestamp: c.timestamp + 55, price: c.close });
   }
@@ -574,6 +587,60 @@ export function aggregateTicksToSecondsBuckets(
     return sorted.slice(-maxBuckets);
   }
   return sorted;
+}
+
+export function selectChartSeriesForTimeframe(
+  timeframe: ChartViewTimeframe,
+  points: PoolPricePoint[],
+  secondTicks: PoolPricePoint[],
+  visualMode: ChartVisualMode = 'line',
+): {
+  series: PoolPricePoint[];
+  includeSeconds: boolean;
+  label: string;
+} {
+  if (timeframe === '15m') {
+    const base = points.length >= 2 ? points.slice(-15) : aggregateTicksToSecondsBuckets(secondTicks, 15, 40);
+    return {
+      series: base,
+      includeSeconds: false,
+      label: '15m',
+    };
+  }
+
+  if (timeframe === '1h') {
+    const base = points.length >= 2 ? points.slice(-60) : aggregateTicksToSecondsBuckets(secondTicks, 60, 60);
+    return {
+      series: base,
+      includeSeconds: false,
+      label: '1h',
+    };
+  }
+
+  // 'live': 60-second 1s stream (or 5s candles if visualMode === 'candles')
+  if (visualMode === 'candles') {
+    const liveTicks = secondTicks.length > 0 ? secondTicks.slice(-90) : points.slice(-15);
+    const series =
+      secondTicks.length > 0
+        ? aggregateTicksToSecondsBuckets(liveTicks, 5, 18)
+        : liveTicks;
+    return {
+      series,
+      includeSeconds: true,
+      label: 'Live · 5s',
+    };
+  }
+
+  const liveLine =
+    secondTicks.length > 0
+      ? secondTicks.slice(-60)
+      : points.slice(-60);
+
+  return {
+    series: liveLine,
+    includeSeconds: secondTicks.length > 0,
+    label: secondTicks.length > 0 ? 'Live · 1s' : '1m',
+  };
 }
 
 export function computeLiveMomentum(ticks: PoolPricePoint[]): LiveMomentum {
@@ -703,6 +770,28 @@ export function analyzePoolPriceWindow(
   };
 }
 
+function computeVisualPriceBounds(
+  rawMin: number,
+  rawMax: number,
+): { minPrice: number; maxPrice: number; span: number } {
+  const rawSpan = rawMax - rawMin;
+  if (rawSpan <= 1e-9) {
+    return { minPrice: rawMin, maxPrice: rawMax, span: 0 };
+  }
+  const mid = (rawMin + rawMax) / 2;
+  // Prevent sub-0.08% micro-jitter or USDC rounding diffs from stretching full chart height
+  const minVisualSpan = mid > 0 ? mid * 0.0008 : 0;
+  if (minVisualSpan > 0 && rawSpan < minVisualSpan) {
+    const half = minVisualSpan / 2;
+    return {
+      minPrice: mid - half,
+      maxPrice: mid + half,
+      span: minVisualSpan,
+    };
+  }
+  return { minPrice: rawMin, maxPrice: rawMax, span: rawSpan };
+}
+
 export function buildSparklineGeometry(
   points: PoolPricePoint[],
   width: number,
@@ -721,7 +810,7 @@ export function buildSparklineGeometry(
   const allPrices = [...prices, ...validAnchors];
   const rawMin = Math.min(...allPrices);
   const rawMax = Math.max(...allPrices);
-  const span = rawMax - rawMin;
+  const { minPrice, maxPrice, span } = computeVisualPriceBounds(rawMin, rawMax);
   const plotW = width - padX - padRight;
   const plotH = height - padY * 2;
 
@@ -729,7 +818,7 @@ export function buildSparklineGeometry(
     if (span <= 1e-9) {
       return padY + plotH / 2;
     }
-    const norm = (price - rawMin) / span;
+    const norm = (price - minPrice) / span;
     return padY + (1 - norm) * plotH;
   };
 
@@ -750,8 +839,8 @@ export function buildSparklineGeometry(
       linePath,
       areaPath,
       smaPath: linePath,
-      minPrice: rawMin,
-      maxPrice: rawMax,
+      minPrice,
+      maxPrice,
       lastX: width - padRight,
       lastY: only.y,
       baselineY: only.y,
@@ -783,8 +872,8 @@ export function buildSparklineGeometry(
     linePath,
     areaPath,
     smaPath,
-    minPrice: rawMin,
-    maxPrice: rawMax,
+    minPrice,
+    maxPrice,
     lastX: last.x,
     lastY: last.y,
     baselineY: first.y,
@@ -812,9 +901,9 @@ export function buildCandlesGeometry(
     p.high !== undefined && p.high > 0 ? Math.max(p.high, p.open ?? p.close, p.close) : p.close,
   );
   const validAnchors = (anchorPrices ?? []).filter((p) => Number.isFinite(p) && p > 0);
-  const minPrice = Math.min(...lows, ...validAnchors);
-  const maxPrice = Math.max(...highs, ...validAnchors);
-  const span = maxPrice - minPrice;
+  const rawMin = Math.min(...lows, ...validAnchors);
+  const rawMax = Math.max(...highs, ...validAnchors);
+  const { minPrice, maxPrice, span } = computeVisualPriceBounds(rawMin, rawMax);
   const plotW = width - padX - padRight;
   const plotH = height - padY * 2;
 

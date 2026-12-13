@@ -65,7 +65,10 @@ export function DesktopSidebar({
   ];
 
   const spotPrice = livePrice ?? priceSummary?.latestPrice ?? null;
-  const isBettingOpen = Boolean(activeRound && activeRound.phase === RoundPhase.Betting);
+  const isMarketLive = Boolean(
+    activeRound &&
+      (activeRound.phase === RoundPhase.Betting || activeRound.phase === RoundPhase.Locked),
+  );
   const currentPot = activeRound ? activeRound.upPool + activeRound.downPool : 0n;
   const isUp = priceSummary?.direction === 'up';
   const isDown = priceSummary?.direction === 'down';
@@ -117,7 +120,7 @@ export function DesktopSidebar({
               {locked ? (
                 <Lock className="w-3.5 h-3.5 opacity-60 shrink-0" aria-hidden="true" />
               ) : item.badge && item.badge > 0 ? (
-                <span className="min-w-[20px] h-5 px-1.5 rounded-full bg-amber-400 text-slate-950 font-mono text-[11px] font-bold flex items-center justify-center shrink-0 tabular-nums">
+                <span className="min-w-[20px] h-5 px-1.5 rounded-full bg-emerald-500 text-slate-950 font-mono text-[11px] font-bold flex items-center justify-center shrink-0 tabular-nums">
                   {item.badge}
                 </span>
               ) : null}
@@ -140,12 +143,12 @@ export function DesktopSidebar({
 
           <span
             className={`text-xs font-semibold ${
-              isBettingOpen
+              isMarketLive
                 ? 'text-emerald-600 dark:text-emerald-400'
                 : 'text-slate-500 dark:text-slate-400'
             }`}
           >
-            {isBettingOpen ? 'Betting open' : 'Locked'}
+            {isMarketLive ? 'Live' : 'Next batch'}
           </span>
         </div>
 

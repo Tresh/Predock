@@ -63,7 +63,6 @@ import {
 import { insertActivityRow, isSupabaseConfigured } from './lib/supabase';
 import {
   getInitialChartDisplayMetric,
-  saveChartDisplayMetric,
   type ChartDisplayMetric,
 } from './lib/chartPreferences';
 import {
@@ -103,14 +102,12 @@ interface PredockGameProps {
   theme: ThemePreference;
   chartMetric: ChartDisplayMetric;
   onChangeTheme: (next: ThemePreference) => void;
-  onChangeChartMetric: (next: ChartDisplayMetric) => void;
 }
 
 function PredockGame({
   theme,
   chartMetric,
   onChangeTheme,
-  onChangeChartMetric,
 }: PredockGameProps) {
   const {
     ready,
@@ -892,8 +889,10 @@ function PredockGame({
                   {authenticated && activeTab === 'history' && (
                     <HistoryPage
                       assets={configuredAssets}
+                      address={address}
                       rounds={rounds}
                       positions={positions}
+                      activityRows={activityRows}
                       loading={roundsLoading || positionsLoading}
                       onRefresh={refresh}
                       onClaim={handleClaim}
@@ -913,6 +912,7 @@ function PredockGame({
                       allowance={allowance}
                       rounds={rounds}
                       positions={positions}
+                      positionsReady={!positionsLoading}
                       activityRows={activityRows}
                       claimableRounds={claimableRounds}
                       onConnect={() => openConnectChooser()}
@@ -935,13 +935,12 @@ function PredockGame({
                       soundEnabled={soundOn}
                       winCelebrationEnabled={winPopupOn}
                       theme={theme}
-                      chartMetric={chartMetric}
                       onToggleSound={handleToggleSound}
                       onToggleWinCelebration={handleToggleWinCelebration}
                       onChangeTheme={onChangeTheme}
-                      onChangeChartMetric={onChangeChartMetric}
                       onConnect={() => openConnectChooser()}
-                      onClaim={handleClaim}
+                      onDisconnect={disconnectWallet}
+                      onNavigateHistory={() => handleTabChange('history')}
                       onOpenAdmin={() => setAdminOpen(true)}
                       onShowOnboarding={() => setManualOnboarding(true)}
                       onStartTour={() => {
@@ -1070,11 +1069,14 @@ function PredockGame({
 }
 
 export default function App() {
-  const [theme, setTheme] = useState<ThemePreference>(() => getInitialTheme());
+  const [theme, setTheme] = useState<ThemePreference>(() => {
+    const initial = getInitialTheme();
+    return initial === 'light' ? 'light' : 'dark';
+  });
   const [systemPrefersDark, setSystemPrefersDark] = useState<boolean>(() =>
     getSystemPrefersDark(),
   );
-  const [chartMetric, setChartMetric] = useState<ChartDisplayMetric>(() =>
+  const [chartMetric] = useState<ChartDisplayMetric>(() =>
     getInitialChartDisplayMetric(),
   );
 
@@ -1098,18 +1100,12 @@ export default function App() {
     setTheme(nextTheme);
   }, []);
 
-  const handleChangeChartMetric = useCallback((nextMetric: ChartDisplayMetric) => {
-    setChartMetric(nextMetric);
-    saveChartDisplayMetric(nextMetric);
-  }, []);
-
   return (
     <AppProviders theme={resolvedTheme}>
       <PredockGame
         theme={theme}
         chartMetric={chartMetric}
         onChangeTheme={handleChangeTheme}
-        onChangeChartMetric={handleChangeChartMetric}
       />
     </AppProviders>
   );

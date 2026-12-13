@@ -8,7 +8,7 @@
     "packages/*"
   ],
   "scripts": {
-    "dev": "npm --workspace=apps/app run dev",
+    "dev": "npm --workspace=apps/app run dev --",
     "dev:landing": "npm --workspace=apps/landing run dev",
     "build": "npm --workspace=apps/landing run build && npm --workspace=apps/app run build",
     "build:app": "npm --workspace=apps/app run build",

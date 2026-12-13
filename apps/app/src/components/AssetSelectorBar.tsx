@@ -112,7 +112,7 @@ export function AssetSelectorBar({
                     data-testid={`asset-card-${asset.id}`}
                     aria-pressed={isSelected}
                     onClick={() => handleSelect(asset.id, true)}
-                    className={`shrink-0 flex-1 min-w-[110px] ${showAllToggle ? 'max-w-[210px]' : 'max-w-none md:max-w-[230px]'} rounded-xl border px-3 py-2 text-left flex items-center justify-between gap-2 transition-colors cursor-pointer ${
+                    className={`shrink-0 flex-1 min-w-[110px] min-h-[44px] ${showAllToggle ? 'max-w-[210px]' : 'max-w-none md:max-w-[230px]'} rounded-xl border px-3 py-2 text-left flex items-center justify-between gap-2 transition-colors cursor-pointer ${
                       isSelected
                         ? 'bg-emerald-500/10 border-emerald-500/50 text-slate-950 dark:text-white'
                         : 'bg-white/80 hover:bg-white border-slate-200/80 text-slate-700 dark:bg-white/[0.04] dark:hover:bg-white/[0.07] dark:border-white/[0.08] dark:text-slate-300'
@@ -147,7 +147,7 @@ export function AssetSelectorBar({
                   playTapSound();
                   setAllOpen((prev) => !prev);
                 }}
-                className={`shrink-0 min-h-[38px] px-2.5 sm:px-3 rounded-xl border flex items-center gap-1.5 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                className={`shrink-0 min-h-[44px] px-2.5 sm:px-3 rounded-xl border flex items-center gap-1.5 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                   allOpen
                     ? 'bg-emerald-500/15 border-emerald-500/50 text-emerald-700 dark:text-emerald-300'
                     : 'bg-white/80 hover:bg-white border-slate-200/80 text-slate-700 dark:bg-white/[0.04] dark:hover:bg-white/[0.07] dark:border-white/[0.08] dark:text-slate-200'

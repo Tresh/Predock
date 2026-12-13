@@ -1,25 +1,24 @@
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
-  ArrowDownRight,
-  ArrowUpRight,
+  ArrowDown,
+  ArrowUp,
   Check,
+  ChevronDown,
   Copy,
   ExternalLink,
-  History,
-  LogOut,
+  Info,
   RefreshCw,
-  ShieldCheck,
-  Trophy,
   Wallet,
+  X,
 } from 'lucide-react';
 import { formatEther } from 'viem';
 import { findAssetById, type MarketAsset } from '../lib/assets';
 import {
   BASESCAN_ADDRESS_BASE_URL,
-  BASESCAN_TX_BASE_URL,
   IS_MARKET_CONFIGURED,
   PREDICTION_MARKET_ADDRESS,
+  RoundOutcome,
   RoundStatus,
   Side,
   USDC_ADDRESS,
@@ -28,16 +27,21 @@ import {
   type RoundData,
 } from '../lib/constants';
 import {
-  describeOutcome,
   formatDollarNumber,
   formatDollarUsdc,
-  formatRelativeShortTime,
   formatRoundPriceCell,
-  getSettlementDetailNote,
+  getUserRoundResultLabel,
   isPositionClaimable,
+  shortenAddress,
   sideLabel,
 } from '../lib/predictionMath';
 import { playTapSound } from '../lib/soundEffects';
+import {
+  computePositionPayoutUsdc,
+  validateWalletHistoryRows,
+} from '../lib/walletHistory';
+
+const WALLET_HISTORY_PAGE_SIZE = 10;
 
 interface WalletPageProps {
   assets: ReadonlyArray<MarketAsset>;
@@ -51,6 +55,7 @@ interface WalletPageProps {
   allowance: bigint;
   rounds: RoundData[];
   positions: Record<string, PositionData>;
+  positionsReady: boolean;
   activityRows: ActivityRow[];
   claimableRounds: RoundData[];
   onConnect: () => void;
@@ -69,9 +74,9 @@ export function WalletPage({
   privyError,
   usdcBalance,
   ethBalance,
-  allowance,
   rounds,
   positions,
+  positionsReady,
   activityRows,
   claimableRounds,
   onConnect,
@@ -82,6 +87,20 @@ export function WalletPage({
 }: WalletPageProps) {
   const [copied, setCopied] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  const [contractsOpen, setContractsOpen] = useState(false);
+  const [visibleCount, setVisibleCount] = useState(WALLET_HISTORY_PAGE_SIZE);
+  const [expandedRowKey, setExpandedRowKey] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!contractsOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setContractsOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [contractsOpen]);
 
   const handleCopy = async () => {
     if (!address) return;
@@ -107,61 +126,79 @@ export function WalletPage({
 
   const ethFormatted = Number(formatEther(ethBalance)).toFixed(4);
 
-  const walletActivity = address
-    ? activityRows
-        .filter((r) => r.wallet.toLowerCase() === address.toLowerCase())
-        .slice()
-        .reverse()
-    : [];
+  const validatedHistory = useMemo(
+    () =>
+      validateWalletHistoryRows({
+        activityRows,
+        walletAddress: address,
+        configuredMarketAddress: PREDICTION_MARKET_ADDRESS,
+        isMarketConfigured: IS_MARKET_CONFIGURED,
+        rounds,
+        positions,
+        positionsReady,
+      }),
+    [activityRows, address, rounds, positions, positionsReady],
+  );
 
-  const walletRounds = rounds
-    .map((round) => ({
-      round,
-      position: positions[round.id.toString()],
-    }))
-    .filter((entry) => entry.position && entry.position.amount > 0n);
+  const visibleHistory = validatedHistory.slice(0, visibleCount);
+  const hasMoreHistory = visibleCount < validatedHistory.length;
 
   return (
-    <main className="flex-1 min-h-0 h-full w-full overflow-y-auto overscroll-contain chat-scroll md:rounded-2xl bg-[#F4F6F8] dark:bg-[#0B1117] p-3.5 md:p-5 flex flex-col gap-3">
-      <div className="flex items-center justify-between">
-        <div>
+    <main className="flex-1 min-h-0 h-full w-full overflow-y-auto overflow-x-hidden overscroll-contain chat-scroll md:rounded-2xl bg-[#F4F6F8] dark:bg-[#0B1117] px-4 py-4 md:p-6 flex flex-col gap-5">
+      {/* Header */}
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2 min-w-0">
           <h1 className="font-display font-bold text-xl tracking-tight text-slate-900 dark:text-white">
             Wallet
           </h1>
-          <p className="text-xs text-slate-500 dark:text-slate-400">
-            Base · Chain ID 8453
-          </p>
+          <span className="px-2 py-0.5 rounded-md bg-slate-200/80 dark:bg-white/[0.07] text-[11px] font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap">
+            Base
+          </span>
         </div>
 
-        <button
-          type="button"
-          onClick={() => void handleRefresh()}
-          aria-label="Refresh wallet balances"
-          className="min-h-[36px] px-3 rounded-xl bg-white hover:bg-slate-50 dark:bg-[#111822] dark:hover:bg-white/[0.06] text-slate-700 dark:text-slate-200 text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
-        >
-          <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin' : ''}`} />
-          <span>Refresh</span>
-        </button>
+        <div className="flex items-center gap-1.5 shrink-0">
+          <button
+            type="button"
+            onClick={() => {
+              playTapSound();
+              setContractsOpen(true);
+            }}
+            aria-label="Base mainnet contracts"
+            className="min-h-[44px] min-w-[44px] rounded-xl bg-white hover:bg-slate-100 dark:bg-[#111822] dark:hover:bg-white/[0.06] text-slate-600 dark:text-slate-300 flex items-center justify-center cursor-pointer"
+          >
+            <Info className="w-4 h-4" />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => void handleRefresh()}
+            aria-label="Refresh wallet balances"
+            className="min-h-[44px] px-3 rounded-xl bg-white hover:bg-slate-100 dark:bg-[#111822] dark:hover:bg-white/[0.06] text-slate-700 dark:text-slate-200 text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin' : ''}`} />
+            <span>Refresh</span>
+          </button>
+        </div>
       </div>
 
       {!authenticated || !address ? (
-        <div className="rounded-2xl bg-white dark:bg-[#111822] border border-slate-200 dark:border-slate-800 p-4 flex flex-col gap-3 shadow-2xs">
-          <div className="flex items-center gap-2.5">
-            <div className="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200 dark:border-emerald-500/35 flex items-center justify-center shrink-0">
+        <div className="rounded-2xl bg-white dark:bg-[#111822] p-5 flex flex-col gap-4">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-emerald-500/10 flex items-center justify-center shrink-0">
               <Wallet className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
             </div>
             <div>
               <h2 className="font-display font-bold text-base text-slate-900 dark:text-white">
                 Sign in to view wallet
               </h2>
-              <p className="text-xs text-slate-600 dark:text-slate-300">
-                Sign in with email to create or access your Base wallet and bet history.
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Access your Base wallet balances and claimable payouts.
               </p>
             </div>
           </div>
 
           {!isPrivyConfigured && (
-            <p className="text-xs text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-white/[0.04] border border-slate-200 dark:border-white/10 rounded-xl p-2.5">
+            <p className="text-xs text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-white/[0.04] rounded-xl p-3">
               {privyError
                 ? privyError
                 : 'Set VITE_PRIVY_APP_ID in your environment variables to enable email and wallet login.'}
@@ -174,314 +211,465 @@ export function WalletPage({
               playTapSound();
               onConnect();
             }}
-            className="w-full min-h-[46px] rounded-xl bg-slate-900 hover:bg-slate-800 dark:bg-emerald-500 dark:hover:bg-emerald-400 active:scale-[0.99] text-white dark:text-slate-950 font-display font-black text-sm flex items-center justify-center gap-2 transition-all cursor-pointer"
+            className="w-full min-h-[44px] rounded-xl bg-emerald-600 hover:bg-emerald-500 dark:bg-emerald-500 dark:hover:bg-emerald-400 text-white dark:text-slate-950 font-display font-bold text-sm flex items-center justify-center gap-2 transition-colors cursor-pointer"
           >
-            <Wallet className="w-4 h-4 text-emerald-400 dark:text-slate-950" />
+            <Wallet className="w-4 h-4" />
             <span>Connect wallet</span>
           </button>
         </div>
       ) : (
         <>
           {isWrongNetwork && (
-            <div className="rounded-2xl bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/30 p-3 flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2 text-xs text-rose-800 dark:text-rose-200 font-semibold">
-                <AlertTriangle className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0" />
+            <div className="rounded-2xl bg-rose-500/10 p-3.5 flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2 text-xs text-rose-700 dark:text-rose-300 font-semibold">
+                <AlertTriangle className="w-4 h-4 shrink-0" />
                 <span>Switch your wallet to Base.</span>
               </div>
               <button
                 type="button"
                 onClick={() => void onSwitchNetwork()}
-                className="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-950 text-xs font-bold shrink-0 cursor-pointer"
+                className="min-h-[44px] px-4 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer"
               >
                 Switch
               </button>
             </div>
           )}
 
-          {/* Connected Wallet Address & Balances */}
-          <div className="rounded-2xl bg-white dark:bg-[#111822] p-4 flex flex-col gap-3">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
-                Connected address
-              </span>
-              <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
-                <ShieldCheck className="w-3.5 h-3.5" />
-                Base
-              </span>
-            </div>
-
-            <div className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-50 dark:bg-white/[0.03]">
-              <span className="font-mono text-xs text-slate-900 dark:text-white break-all">
-                {address}
-              </span>
-              <button
-                type="button"
-                onClick={() => void handleCopy()}
-                aria-label="Copy wallet address"
-                className="min-h-[34px] min-w-[34px] rounded-lg bg-white hover:bg-slate-100 dark:bg-white/[0.06] dark:hover:bg-white/[0.1] text-slate-700 dark:text-slate-200 flex items-center justify-center shrink-0 cursor-pointer"
-              >
-                {copied ? (
-                  <Check className="w-3.5 h-3.5 text-emerald-500" />
-                ) : (
-                  <Copy className="w-3.5 h-3.5" />
-                )}
-              </button>
-            </div>
-
-            <div className="grid grid-cols-2 gap-2.5">
-              <div className="rounded-xl bg-slate-50 dark:bg-white/[0.03] p-3">
-                <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                  USDC balance
-                </div>
-                <div className="font-display font-bold text-lg text-slate-900 dark:text-white tabular-nums text-right mt-0.5">
-                  {formatDollarUsdc(usdcBalance)}
-                </div>
+          {/* Address + Two Balances Only */}
+          <section
+            aria-label="Wallet balances"
+            className="rounded-2xl bg-white dark:bg-[#111822] p-4 flex flex-col gap-4"
+          >
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <div className="flex items-center gap-1 min-w-0">
+                <span className="font-mono text-sm font-semibold text-slate-900 dark:text-white">
+                  {shortenAddress(address)}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => void handleCopy()}
+                  aria-label="Copy wallet address"
+                  className="min-h-[44px] min-w-[44px] rounded-xl hover:bg-slate-100 dark:hover:bg-white/[0.06] text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white flex items-center justify-center shrink-0 cursor-pointer"
+                >
+                  {copied ? (
+                    <Check className="w-4 h-4 text-emerald-500" />
+                  ) : (
+                    <Copy className="w-4 h-4" />
+                  )}
+                </button>
               </div>
-              <div className="rounded-xl bg-slate-50 dark:bg-white/[0.03] p-3">
-                <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                  Gas balance
-                </div>
-                <div className="font-display font-bold text-lg text-slate-900 dark:text-white tabular-nums text-right mt-0.5">
-                  {ethFormatted}{' '}
-                  <span className="text-xs font-mono text-slate-500 dark:text-slate-400">
-                    ETH
-                  </span>
-                </div>
-              </div>
-            </div>
 
-            <div className="flex items-center justify-between text-xs pt-1">
-              <span className="text-slate-500 dark:text-slate-400">
-                Ready-to-bet limit
-              </span>
-              <span className="font-mono font-bold text-slate-800 dark:text-slate-200 tabular-nums text-right">
-                {formatDollarUsdc(allowance)} USDC
-              </span>
-            </div>
-
-            <div className="grid grid-cols-2 gap-2 pt-1">
               <a
                 href={`${BASESCAN_ADDRESS_BASE_URL}${address}`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="min-h-[40px] rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 text-xs font-semibold flex items-center justify-center gap-1.5"
+                className="min-h-[44px] px-2.5 rounded-xl hover:bg-slate-100 dark:hover:bg-white/[0.06] text-xs font-medium text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
               >
                 <span>Basescan</span>
-                <ExternalLink className="w-3.5 h-3.5" />
+                <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
               </a>
-              <button
-                type="button"
-                onClick={() => void onDisconnect()}
-                className="min-h-[40px] rounded-xl bg-rose-50 hover:bg-rose-100 dark:bg-rose-500/15 dark:hover:bg-rose-500/25 border border-rose-200 dark:border-rose-500/35 text-rose-700 dark:text-rose-300 text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
-              >
-                <LogOut className="w-3.5 h-3.5" />
-                <span>Disconnect</span>
-              </button>
             </div>
-          </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="rounded-xl bg-slate-50 dark:bg-[#0B1117] p-3.5 flex flex-col justify-between">
+                <div className="text-xs text-slate-500 dark:text-slate-400">
+                  USDC balance
+                </div>
+                <div className="font-display font-bold text-xl text-slate-900 dark:text-white tabular-nums text-right mt-1 whitespace-nowrap">
+                  {formatDollarUsdc(usdcBalance)}
+                </div>
+              </div>
+
+              <div className="rounded-xl bg-slate-50 dark:bg-[#0B1117] p-3.5 flex flex-col justify-between">
+                <div className="text-xs text-slate-500 dark:text-slate-400">
+                  ETH balance
+                </div>
+                <div className="font-display font-bold text-xl text-slate-900 dark:text-white tabular-nums text-right mt-1 whitespace-nowrap">
+                  {ethFormatted}{' '}
+                  <span className="text-xs font-mono font-semibold text-slate-500 dark:text-slate-400">
+                    ETH
+                  </span>
+                </div>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
+                  You need a little ETH to claim.
+                </p>
+              </div>
+            </div>
+          </section>
 
           {/* Claimable Payouts */}
-          <div className="rounded-2xl bg-white dark:bg-[#111822] border border-slate-200 dark:border-slate-800 p-4 flex flex-col gap-2.5 shadow-2xs">
-            <div className="flex items-center justify-between">
-              <h2 className="font-display font-bold text-sm text-slate-900 dark:text-white flex items-center gap-1.5">
-                <Trophy className="w-4 h-4 text-amber-500 dark:text-amber-400" />
-                <span>Claimable Payouts</span>
+          <section
+            aria-label="Claimable payouts"
+            className="rounded-2xl bg-white dark:bg-[#111822] p-4 flex flex-col gap-3"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="font-display font-bold text-sm text-slate-900 dark:text-white">
+                Claimable payouts
               </h2>
-              <span className="font-mono text-xs text-slate-500 dark:text-slate-400">
+              <span className="font-mono text-xs font-semibold text-slate-500 dark:text-slate-400 tabular-nums">
                 {claimableRounds.length}
               </span>
             </div>
 
             {claimableRounds.length === 0 ? (
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                No unclaimed payouts in the most recent 200 rounds.
+                Nothing to claim.
               </p>
             ) : (
               <div className="flex flex-col gap-2">
-                {claimableRounds.map((r) => (
-                  <div
-                    key={r.id.toString()}
-                    className="p-2.5 rounded-xl bg-amber-50 dark:bg-amber-500/15 border border-amber-200 dark:border-amber-500/35 flex items-center justify-between gap-2"
-                  >
-                    <div className="text-xs">
-                      <div className="font-mono font-bold text-slate-900 dark:text-white">
-                        Round #{r.id.toString()} · {r.duration}s
-                      </div>
-                      <div className="text-slate-600 dark:text-slate-300">
-                        {describeOutcome(r.outcome)}
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => void onClaim(r.id)}
-                      className="px-3.5 py-2 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 font-display font-black text-xs cursor-pointer"
-                    >
-                      Claim
-                    </button>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
+                {claimableRounds.map((r) => {
+                  const pos = positions[r.id.toString()];
+                  const ticker =
+                    findAssetById(assets, r.assetId)?.ticker ?? `#${r.assetId}`;
+                  const payout = pos ? computePositionPayoutUsdc(r, pos) : null;
+                  const isRefund = r.outcome === RoundOutcome.Refund;
 
-          {/* Wallet History (Positions + Transactions) */}
-          <div className="rounded-2xl bg-white dark:bg-[#111822] border border-slate-200 dark:border-slate-800 p-4 flex flex-col gap-2.5 shadow-2xs">
-            <h2 className="font-display font-bold text-sm text-slate-900 dark:text-white flex items-center gap-1.5">
-              <History className="w-4 h-4 text-slate-700 dark:text-slate-300" />
-              <span>Wallet History</span>
-            </h2>
-
-            {walletActivity.length === 0 && walletRounds.length === 0 ? (
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                No wallet bets recorded yet.
-              </p>
-            ) : (
-              <div className="flex flex-col gap-2">
-                {walletActivity.map((tx) => {
-                  const isUp = tx.side === 'UP';
                   return (
                     <div
-                      key={tx.id || tx.tx_hash}
-                      className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2 text-xs"
+                      key={r.id.toString()}
+                      className="rounded-xl bg-slate-50 dark:bg-[#0B1117] px-3.5 py-2.5 flex items-center justify-between gap-3"
                     >
-                      <div className="flex items-center gap-2 min-w-0">
+                      <div className="min-w-0 flex items-center gap-2 flex-wrap">
+                        <span className="font-display font-bold text-xs text-slate-900 dark:text-white">
+                          {ticker}
+                        </span>
+                        <span className="font-mono text-[11px] text-slate-500 dark:text-slate-400">
+                          #{r.id.toString()}
+                        </span>
                         <span
-                          className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded font-display font-bold text-[10px] shrink-0 ${
-                            isUp
-                              ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-300'
-                              : 'bg-rose-100 text-rose-800 dark:bg-rose-500/20 dark:text-rose-300'
+                          className={`text-xs font-semibold ${
+                            isRefund
+                              ? 'text-slate-500 dark:text-slate-400'
+                              : 'text-emerald-600 dark:text-emerald-400'
                           }`}
                         >
-                          {isUp ? (
-                            <ArrowUpRight className="w-3 h-3" />
-                          ) : (
-                            <ArrowDownRight className="w-3 h-3" />
-                          )}
-                          {tx.side}
+                          {isRefund ? 'Refunded' : 'Won'}
                         </span>
-                        <div className="min-w-0">
-                          <div className="font-mono font-bold text-slate-900 dark:text-white tabular-nums">
-                            {formatDollarNumber(Number(tx.amount))} · Round #{tx.round_id}
-                          </div>
-                          <div className="font-mono text-[10px] text-slate-500 dark:text-slate-400">
-                            {formatRelativeShortTime(tx.created_at) || 'Confirmed'}
-                          </div>
-                        </div>
                       </div>
 
-                      {tx.tx_hash && (
-                        <a
-                          href={`${BASESCAN_TX_BASE_URL}${tx.tx_hash}`}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 font-mono text-[11px] font-semibold text-slate-700 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white underline shrink-0"
+                      <div className="flex items-center gap-3 shrink-0">
+                        {payout !== null && (
+                          <span className="font-mono font-bold text-xs text-emerald-600 dark:text-emerald-400 tabular-nums text-right whitespace-nowrap">
+                            {formatDollarUsdc(payout)}
+                          </span>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => void onClaim(r.id)}
+                          className="min-h-[44px] px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 dark:bg-emerald-500 dark:hover:bg-emerald-400 text-white dark:text-slate-950 font-display font-bold text-xs whitespace-nowrap cursor-pointer"
                         >
-                          <span>Tx</span>
-                          <ExternalLink className="w-3 h-3" />
-                        </a>
-                      )}
+                          Claim
+                        </button>
+                      </div>
                     </div>
                   );
                 })}
+              </div>
+            )}
+          </section>
 
-                {walletActivity.length === 0 &&
-                  walletRounds.map(({ round, position }) => {
-                    if (!position) return null;
-                    const claimable = isPositionClaimable(
-                      round.status,
-                      round.outcome,
-                      position,
-                    );
-                    const isUp = position.side === Side.Up;
-                    return (
-                      <div
-                        key={round.id.toString()}
-                        className="p-2.5 rounded-xl bg-slate-50 dark:bg-white/[0.03] flex items-center justify-between gap-2 text-xs"
-                      >
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-1.5">
-                            <span className="px-1.5 py-0.5 rounded bg-slate-200/80 dark:bg-white/[0.06] font-display font-bold text-[10px] text-slate-800 dark:text-slate-200">
-                              {findAssetById(assets, round.assetId)?.ticker ?? `#${round.assetId}`}
-                            </span>
-                            <span className="font-mono font-bold text-slate-900 dark:text-white">
-                              Round #{round.id.toString()}
-                            </span>
+          {/* Wallet History (Validated + Basescan tx links + 10 per page) */}
+          <section
+            aria-label="Wallet history"
+            className="flex flex-col gap-2.5"
+          >
+            <h2 className="font-display font-bold text-sm text-slate-900 dark:text-white px-0.5">
+              Wallet history
+            </h2>
+
+            {validatedHistory.length === 0 ? (
+              <div className="rounded-2xl bg-white dark:bg-[#111822] p-5">
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  No verified bets yet.
+                </p>
+              </div>
+            ) : (
+              <div className="flex flex-col gap-2">
+                {visibleHistory.map(({ row, round, position, txUrl }) => {
+                  const rowKey = row.id || row.tx_hash;
+                  const isExpanded = expandedRowKey === rowKey;
+                  const isUp = position
+                    ? position.side === Side.Up
+                    : row.side === 'UP';
+                  const ticker =
+                    findAssetById(assets, round?.assetId ?? row.asset_id)?.ticker ??
+                    `#${row.asset_id}`;
+                  const stakeText = position
+                    ? formatDollarUsdc(position.amount)
+                    : formatDollarNumber(Number(row.amount));
+                  const resultLabel =
+                    round && position
+                      ? (getUserRoundResultLabel(round, position) ?? 'Open')
+                      : 'Open';
+                  const claimable = Boolean(
+                    round &&
+                      position &&
+                      isPositionClaimable(round.status, round.outcome, position),
+                  );
+                  const payout =
+                    round && position
+                      ? computePositionPayoutUsdc(round, position)
+                      : null;
+
+                  return (
+                    <div
+                      key={rowKey}
+                      data-testid="wallet-history-row"
+                      className="rounded-2xl bg-white dark:bg-[#111822] overflow-hidden"
+                    >
+                      <div className="flex items-center justify-between gap-1 px-3.5 py-2">
+                        <button
+                          type="button"
+                          aria-expanded={isExpanded}
+                          onClick={() => {
+                            playTapSound();
+                            setExpandedRowKey((prev) =>
+                              prev === rowKey ? null : rowKey,
+                            );
+                          }}
+                          className="flex-1 min-w-0 min-h-[44px] flex items-center justify-between gap-2 text-left cursor-pointer"
+                        >
+                          <div className="flex items-center gap-2 min-w-0">
                             <span
-                              className={`px-1.5 py-0.5 rounded font-display font-bold text-[10px] ${
+                              className={`inline-flex items-center gap-0.5 px-2 py-0.5 rounded-md font-display font-bold text-[11px] shrink-0 whitespace-nowrap ${
                                 isUp
                                   ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
                                   : 'bg-rose-500/15 text-rose-700 dark:text-rose-300'
                               }`}
                             >
-                              {sideLabel(position.side)}
+                              {isUp ? (
+                                <ArrowUp className="w-3 h-3" aria-hidden="true" />
+                              ) : (
+                                <ArrowDown className="w-3 h-3" aria-hidden="true" />
+                              )}
+                              {position ? sideLabel(position.side) : row.side}
                             </span>
-                            <span className="font-mono text-slate-800 dark:text-slate-200 tabular-nums">
-                              {formatDollarUsdc(position.amount)}
+
+                            <span className="font-display font-bold text-xs text-slate-900 dark:text-white whitespace-nowrap">
+                              {ticker}
+                            </span>
+
+                            <span className="font-mono text-[11px] text-slate-500 dark:text-slate-400 whitespace-nowrap">
+                              #{row.round_id}
                             </span>
                           </div>
-                          <div className="font-mono text-[11px] text-slate-500 dark:text-slate-400">
-                            {round.status === RoundStatus.Settled
-                              ? round.openPrice > 0n || round.closePrice > 0n
-                                ? `Start ${formatRoundPriceCell(round.openPrice, round)} → End ${formatRoundPriceCell(round.closePrice, round)} · ${describeOutcome(round.outcome)}`
-                                : getSettlementDetailNote(round)
-                              : 'Price pending until settlement'}
+
+                          <div className="flex items-center gap-2.5 shrink-0">
+                            <span className="font-mono font-semibold text-xs text-slate-900 dark:text-white tabular-nums text-right whitespace-nowrap">
+                              {stakeText}
+                            </span>
+
+                            <span
+                              className={`min-w-[54px] text-right text-xs font-semibold whitespace-nowrap ${
+                                resultLabel === 'Won'
+                                  ? 'text-emerald-600 dark:text-emerald-400'
+                                  : resultLabel === 'Lost'
+                                    ? 'text-rose-600 dark:text-rose-400'
+                                    : 'text-slate-500 dark:text-slate-400'
+                              }`}
+                            >
+                              {resultLabel}
+                            </span>
+
+                            <ChevronDown
+                              aria-hidden="true"
+                              className={`w-4 h-4 text-slate-400 transition-transform ${
+                                isExpanded ? 'rotate-180' : ''
+                              }`}
+                            />
+                          </div>
+                        </button>
+
+                        <a
+                          href={txUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          aria-label={`View round #${row.round_id} transaction on Basescan`}
+                          onClick={(e) => e.stopPropagation()}
+                          className="min-h-[44px] min-w-[44px] rounded-xl hover:bg-slate-100 dark:hover:bg-white/[0.06] text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white flex items-center justify-center shrink-0"
+                        >
+                          <ExternalLink className="w-3.5 h-3.5" />
+                        </a>
+                      </div>
+
+                      {isExpanded && (
+                        <div className="px-3.5 pb-3.5 pt-1 flex flex-col gap-2.5 bg-slate-50/70 dark:bg-white/[0.02]">
+                          {round && (
+                            <div className="grid grid-cols-3 gap-2 text-xs">
+                              <div className="rounded-xl bg-white dark:bg-[#0B1117] px-2.5 py-2">
+                                <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                                  Entry
+                                </div>
+                                <div className="font-mono font-semibold text-slate-900 dark:text-white tabular-nums text-right mt-0.5 whitespace-nowrap">
+                                  {formatRoundPriceCell(round.openPrice, round)}
+                                </div>
+                              </div>
+
+                              <div className="rounded-xl bg-white dark:bg-[#0B1117] px-2.5 py-2">
+                                <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                                  Settled
+                                </div>
+                                <div className="font-mono font-semibold text-slate-900 dark:text-white tabular-nums text-right mt-0.5 whitespace-nowrap">
+                                  {formatRoundPriceCell(round.closePrice, round)}
+                                </div>
+                              </div>
+
+                              <div className="rounded-xl bg-white dark:bg-[#0B1117] px-2.5 py-2">
+                                <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                                  Payout
+                                </div>
+                                <div
+                                  className={`font-mono font-semibold tabular-nums text-right mt-0.5 whitespace-nowrap ${
+                                    round.status === RoundStatus.Settled &&
+                                    position &&
+                                    round.outcome === position.side
+                                      ? 'text-emerald-600 dark:text-emerald-400'
+                                      : round.status === RoundStatus.Settled &&
+                                          round.outcome !== RoundOutcome.Refund
+                                        ? 'text-rose-600 dark:text-rose-400'
+                                        : 'text-slate-900 dark:text-white'
+                                  }`}
+                                >
+                                  {payout !== null ? formatDollarUsdc(payout) : 'Pending'}
+                                </div>
+                              </div>
+                            </div>
+                          )}
+
+                          <div className="flex items-center justify-between gap-2 text-xs">
+                            <a
+                              href={txUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="min-h-[44px] inline-flex items-center gap-1.5 font-medium text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white underline whitespace-nowrap"
+                            >
+                              <span>View on Basescan</span>
+                              <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
+                            </a>
+
+                            {claimable && round ? (
+                              <button
+                                type="button"
+                                onClick={() => void onClaim(round.id)}
+                                className="min-h-[44px] px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 dark:bg-emerald-500 dark:hover:bg-emerald-400 text-white dark:text-slate-950 font-display font-bold text-xs whitespace-nowrap cursor-pointer shrink-0"
+                              >
+                                Claim
+                              </button>
+                            ) : position?.claimed ? (
+                              <span className="text-xs font-semibold text-emerald-600 dark:text-emerald-400 whitespace-nowrap">
+                                Claimed
+                              </span>
+                            ) : null}
                           </div>
                         </div>
+                      )}
+                    </div>
+                  );
+                })}
 
-                        {claimable ? (
-                          <button
-                            type="button"
-                            onClick={() => void onClaim(round.id)}
-                            className="px-2.5 py-1 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 font-display font-black text-[11px] shrink-0 cursor-pointer"
-                          >
-                            Claim
-                          </button>
-                        ) : (
-                          <span className="font-mono text-[11px] text-slate-500 dark:text-slate-400 shrink-0">
-                            {position.claimed ? 'Claimed' : describeOutcome(round.outcome)}
-                          </span>
-                        )}
-                      </div>
-                    );
-                  })}
+                <div className="pt-2 flex justify-center">
+                  {hasMoreHistory ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        playTapSound();
+                        setVisibleCount((prev) => prev + WALLET_HISTORY_PAGE_SIZE);
+                      }}
+                      className="min-h-[44px] px-5 rounded-xl bg-white hover:bg-slate-100 dark:bg-[#111822] dark:hover:bg-white/[0.06] text-slate-700 dark:text-slate-200 text-xs font-semibold whitespace-nowrap cursor-pointer"
+                    >
+                      See more
+                    </button>
+                  ) : (
+                    <p className="py-2 text-xs text-slate-500 dark:text-slate-400">
+                      No more bets
+                    </p>
+                  )}
+                </div>
               </div>
             )}
+          </section>
+
+          {/* Disconnect as secondary text button at bottom */}
+          <div className="pt-2 pb-4 flex justify-center">
+            <button
+              type="button"
+              onClick={() => {
+                playTapSound();
+                void onDisconnect();
+              }}
+              className="min-h-[44px] px-4 rounded-xl text-xs font-medium text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white cursor-pointer"
+            >
+              Disconnect
+            </button>
           </div>
         </>
       )}
 
-      {/* Contracts Reference */}
-      <div className="rounded-2xl bg-white dark:bg-[#111822] border border-slate-200 dark:border-slate-800 p-4 flex flex-col gap-2 text-xs shadow-2xs">
-        <h2 className="font-display font-bold text-sm text-slate-900 dark:text-white">
-          Base Mainnet Contracts
-        </h2>
-        <div>
-          <div className="text-slate-500 dark:text-slate-400">PredictionMarket</div>
-          <div className="font-mono text-[11px] text-slate-800 dark:text-slate-200 break-all">
-            {IS_MARKET_CONFIGURED
-              ? PREDICTION_MARKET_ADDRESS
-              : 'Set VITE_MARKET_ADDRESS in environment variables'}
+      {/* Base Mainnet Contracts Info Sheet */}
+      {contractsOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Base Mainnet Contracts"
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-4"
+        >
+          <button
+            type="button"
+            aria-label="Close contracts sheet"
+            onClick={() => setContractsOpen(false)}
+            className="fixed inset-0 bg-black/60 cursor-default"
+          />
+
+          <div className="relative z-10 w-full max-w-md rounded-2xl bg-white dark:bg-[#111822] p-5 flex flex-col gap-4">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="font-display font-bold text-base text-slate-900 dark:text-white">
+                Base Mainnet Contracts
+              </h2>
+              <button
+                type="button"
+                aria-label="Close contracts modal"
+                onClick={() => setContractsOpen(false)}
+                className="min-h-[44px] min-w-[44px] rounded-xl hover:bg-slate-100 dark:hover:bg-white/[0.06] text-slate-500 dark:text-slate-400 flex items-center justify-center cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="flex flex-col gap-3 text-xs">
+              <div>
+                <div className="text-slate-500 dark:text-slate-400">
+                  PredictionMarket
+                </div>
+                <div className="font-mono text-[11px] text-slate-900 dark:text-slate-200 break-all mt-0.5">
+                  {IS_MARKET_CONFIGURED
+                    ? PREDICTION_MARKET_ADDRESS
+                    : 'Set VITE_MARKET_ADDRESS in environment variables'}
+                </div>
+              </div>
+
+              <div>
+                <div className="text-slate-500 dark:text-slate-400">
+                  USDC (6 decimals)
+                </div>
+                <div className="font-mono text-[11px] text-slate-900 dark:text-slate-200 break-all mt-0.5">
+                  {USDC_ADDRESS}
+                </div>
+              </div>
+
+              {assets.map((asset) => (
+                <div key={asset.id}>
+                  <div className="text-slate-500 dark:text-slate-400">
+                    Aerodrome {asset.ticker}/USDC Pool
+                  </div>
+                  <div className="font-mono text-[11px] text-slate-900 dark:text-slate-200 break-all mt-0.5">
+                    {asset.pool}
+                  </div>
+                </div>
+              ))}
+            </div>
           </div>
         </div>
-        <div>
-          <div className="text-slate-500 dark:text-slate-400">
-            USDC (6 decimals)
-          </div>
-          <div className="font-mono text-[11px] text-slate-800 dark:text-slate-200 break-all">
-            {USDC_ADDRESS}
-          </div>
-        </div>
-        {assets.map((asset) => (
-          <div key={asset.id}>
-            <div className="text-slate-500 dark:text-slate-400">
-              Aerodrome {asset.ticker}/USDC Pool
-            </div>
-            <div className="font-mono text-[11px] text-slate-800 dark:text-slate-200 break-all">
-              {asset.pool}
-            </div>
-          </div>
-        ))}
-      </div>
+      )}
     </main>
   );
 }

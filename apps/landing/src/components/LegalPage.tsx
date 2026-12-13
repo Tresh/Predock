@@ -1,79 +1,176 @@
-import { ArrowLeft, FileText, ShieldAlert } from 'lucide-react';
+import { ArrowLeft, ExternalLink, FileText, ShieldAlert, ShieldCheck } from 'lucide-react';
+import {
+  BASESCAN_ADDRESS_BASE_URL,
+  getLandingContractInfo,
+  type LandingMarketAsset,
+} from '../lib/config';
 
-export type LegalPageType = 'terms' | 'risk';
+export type LegalPageType = 'terms' | 'risk' | 'contracts';
 
 interface LegalPageProps {
   page: LegalPageType;
+  assets?: LandingMarketAsset[];
   onBack: () => void;
   onSwitchPage: (page: LegalPageType) => void;
 }
 
-export function LegalPage({ page, onBack, onSwitchPage }: LegalPageProps) {
+export function LegalPage({ page, assets = [], onBack, onSwitchPage }: LegalPageProps) {
   const isTerms = page === 'terms';
+  const isContracts = page === 'contracts';
+  const { marketAddress, isMarketConfigured, usdcAddress } = getLandingContractInfo();
 
   return (
     <main
       data-testid={`legal-page-${page}`}
-      className="flex-1 min-h-0 h-full w-full overflow-y-auto overscroll-contain chat-scroll bg-[#F4F6F8] dark:bg-[#0B1117] p-3.5 md:p-6"
+      className="flex-1 min-h-0 h-full w-full overflow-y-auto overscroll-contain chat-scroll bg-[#F4F6F8] dark:bg-[#0B1117] p-4 md:p-8"
     >
-      <div className="max-w-2xl mx-auto flex flex-col gap-3.5">
+      <div className="max-w-2xl mx-auto flex flex-col gap-4">
         <div className="flex items-center justify-between gap-2">
           <button
             type="button"
             data-testid="legal-back-button"
             onClick={onBack}
-            className="min-h-[38px] px-3 rounded-xl bg-white hover:bg-slate-50 dark:bg-[#111822] dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-800 text-slate-800 dark:text-slate-100 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+            className="min-h-[44px] px-3.5 rounded-xl bg-white hover:bg-slate-50 dark:bg-[#111822] dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-800 text-slate-800 dark:text-slate-100 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
             <span>Back</span>
           </button>
 
           <div className="inline-flex items-center gap-1 p-1 rounded-xl bg-slate-200/70 dark:bg-slate-800">
-            <button
-              type="button"
-              onClick={() => onSwitchPage('terms')}
-              className={`px-3 py-1 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
-                isTerms
-                  ? 'bg-white text-slate-900 dark:bg-[#111822] dark:text-white shadow-2xs'
-                  : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
-              }`}
-            >
-              Terms
-            </button>
-            <button
-              type="button"
-              onClick={() => onSwitchPage('risk')}
-              className={`px-3 py-1 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
-                !isTerms
-                  ? 'bg-white text-slate-900 dark:bg-[#111822] dark:text-white shadow-2xs'
-                  : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
-              }`}
-            >
-              Risk
-            </button>
+            {(
+              [
+                { id: 'contracts', label: 'Contracts' },
+                { id: 'terms', label: 'Terms' },
+                { id: 'risk', label: 'Risk' },
+              ] as const
+            ).map((tab) => {
+              const active = page === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => onSwitchPage(tab.id)}
+                  className={`min-h-[36px] px-3 py-1 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+                    active
+                      ? 'bg-white text-slate-900 dark:bg-[#111822] dark:text-white'
+                      : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              );
+            })}
           </div>
         </div>
 
-        <article className="rounded-2xl bg-white dark:bg-[#111822] border border-slate-200 dark:border-slate-800 p-4 md:p-6 flex flex-col gap-4 shadow-2xs">
-          <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-slate-100 dark:bg-white/[0.06] border border-slate-200 dark:border-white/10 flex items-center justify-center shrink-0">
-              {isTerms ? (
-                <FileText className="w-4 h-4 text-slate-700 dark:text-slate-200" />
+        <article className="rounded-2xl bg-white dark:bg-[#111822] border border-slate-200 dark:border-slate-800 p-5 md:p-6 flex flex-col gap-5">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-slate-100 dark:bg-white/[0.06] flex items-center justify-center shrink-0">
+              {isContracts ? (
+                <ShieldCheck className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
+              ) : isTerms ? (
+                <FileText className="w-5 h-5 text-slate-700 dark:text-slate-200" />
               ) : (
-                <ShieldAlert className="w-4 h-4 text-slate-700 dark:text-slate-200" />
+                <ShieldAlert className="w-5 h-5 text-slate-700 dark:text-slate-200" />
               )}
             </div>
             <div>
               <h1 className="font-display font-black text-lg md:text-xl text-slate-900 dark:text-white tracking-tight">
-                {isTerms ? 'PREDOCK Beta Terms of Use' : 'PREDOCK Beta Risk Disclosure'}
+                {isContracts
+                  ? 'Base Mainnet Contracts & Rules'
+                  : isTerms
+                    ? 'PREDOCK Beta Terms of Use'
+                    : 'PREDOCK Beta Risk Disclosure'}
               </h1>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                Placeholder summary for Base mainnet beta testing.
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                {isContracts
+                  ? 'On-chain network parameters and verified Base mainnet addresses.'
+                  : 'Summary for Base mainnet beta testing.'}
               </p>
             </div>
           </div>
 
-          {isTerms ? (
+          {isContracts ? (
+            <div className="space-y-4 text-xs md:text-sm">
+              <dl className="divide-y divide-slate-200/80 dark:divide-white/[0.06]">
+                <div className="py-3 flex items-center justify-between gap-4">
+                  <dt className="text-slate-500 dark:text-slate-400">Network</dt>
+                  <dd className="font-mono font-semibold text-slate-900 dark:text-white text-right tabular-nums">
+                    Base Mainnet (8453)
+                  </dd>
+                </div>
+                <div className="py-3 flex items-center justify-between gap-4">
+                  <dt className="text-slate-500 dark:text-slate-400">Round timing</dt>
+                  <dd className="font-mono font-semibold text-slate-900 dark:text-white text-right tabular-nums">
+                    60s (30s open / 30s locked)
+                  </dd>
+                </div>
+                <div className="py-3 flex items-center justify-between gap-4">
+                  <dt className="text-slate-500 dark:text-slate-400">Protocol fee</dt>
+                  <dd className="font-mono font-semibold text-slate-900 dark:text-white text-right tabular-nums">
+                    3.00% on two-sided pools
+                  </dd>
+                </div>
+                <div className="py-3 flex flex-col gap-1">
+                  <dt className="text-slate-500 dark:text-slate-400">PredictionMarket contract</dt>
+                  <dd className="font-mono text-xs text-slate-900 dark:text-white break-all flex items-center justify-between gap-2">
+                    <span>
+                      {isMarketConfigured ? marketAddress : 'Configured in app environment'}
+                    </span>
+                    {isMarketConfigured && (
+                      <a
+                        href={`${BASESCAN_ADDRESS_BASE_URL}${marketAddress}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400 hover:underline shrink-0"
+                      >
+                        <span>BaseScan</span>
+                        <ExternalLink className="w-3.5 h-3.5" />
+                      </a>
+                    )}
+                  </dd>
+                </div>
+                <div className="py-3 flex flex-col gap-1">
+                  <dt className="text-slate-500 dark:text-slate-400">USDC token (6 decimals)</dt>
+                  <dd className="font-mono text-xs text-slate-900 dark:text-white break-all flex items-center justify-between gap-2">
+                    <span>{usdcAddress}</span>
+                    <a
+                      href={`${BASESCAN_ADDRESS_BASE_URL}${usdcAddress}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400 hover:underline shrink-0"
+                    >
+                      <span>BaseScan</span>
+                      <ExternalLink className="w-3.5 h-3.5" />
+                    </a>
+                  </dd>
+                </div>
+              </dl>
+
+              {assets.length > 0 && (
+                <div className="space-y-2 pt-1">
+                  <h2 className="font-display font-bold text-slate-900 dark:text-white text-sm">
+                    Configured Markets ({assets.length})
+                  </h2>
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                    {assets.map((asset) => (
+                      <div
+                        key={asset.id}
+                        className="rounded-xl bg-slate-50 dark:bg-white/[0.03] px-3 py-2"
+                      >
+                        <div className="font-display font-bold text-xs text-slate-900 dark:text-white">
+                          {asset.ticker}
+                        </div>
+                        <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                          {asset.name}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          ) : isTerms ? (
             <div className="space-y-3 text-xs md:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
               <section className="space-y-1">
                 <h2 className="font-display font-bold text-slate-900 dark:text-white text-sm">

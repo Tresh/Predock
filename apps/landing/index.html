@@ -3,10 +3,14 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <title>PREDOCK | 24/7 Prediction Market on Base</title>
+    <title>PREDOCK | 60-Second UP or DOWN Prediction Markets on Base</title>
     <meta
       name="description"
-      content="Predict UP or DOWN in fast 60s rounds on Base. Live 24/7 markets, capped USDC stakes, on-chain settlement, and instant claims."
+      content="Predict UP or DOWN in 60-second USDC rounds on Base. Sign in with email or wallet, watch live pool odds, and claim on-chain payouts."
+    />
+    <meta
+      name="keywords"
+      content="PREDOCK, prediction market, Base, USDC, 60 second prediction, UP or DOWN, on-chain prediction, crypto prediction app"
     />
     <meta name="robots" content="index, follow" />
     <link rel="canonical" href="https://predock.xyz/" />
@@ -24,47 +28,79 @@
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://predock.xyz/" />
     <meta property="og:site_name" content="PREDOCK" />
-    <meta property="og:title" content="PREDOCK | 24/7 Prediction Market on Base" />
+    <meta property="og:title" content="PREDOCK | 60-Second UP or DOWN Prediction Markets on Base" />
     <meta
       property="og:description"
-      content="Predict UP or DOWN in fast 60s rounds on Base. Live 24/7 markets, capped USDC stakes, on-chain settlement, and instant claims."
+      content="Predict UP or DOWN in 60-second USDC rounds on Base. Sign in with email or wallet, watch live pool odds, and claim on-chain payouts."
     />
     <meta property="og:image" content="https://predock.xyz/og-image.png" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content="PREDOCK 24/7 UP or DOWN Prediction Market on Base" />
+    <meta property="og:image:alt" content="PREDOCK 60-second UP or DOWN Prediction Market on Base" />
 
     <!-- Twitter / X Card -->
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:url" content="https://predock.xyz/" />
-    <meta name="twitter:title" content="PREDOCK | 24/7 Prediction Market on Base" />
+    <meta name="twitter:title" content="PREDOCK | 60-Second UP or DOWN Prediction Markets on Base" />
     <meta
       name="twitter:description"
-      content="Predict UP or DOWN in fast 60s rounds on Base. Live 24/7 markets, capped USDC stakes, on-chain settlement, and instant claims."
+      content="Predict UP or DOWN in 60-second USDC rounds on Base. Sign in with email or wallet, watch live pool odds, and claim on-chain payouts."
     />
     <meta name="twitter:image" content="https://predock.xyz/og-image.png" />
 
     <!-- Schema.org Structured Data -->
     <script type="application/ld+json">
-      {
-        "@context": "https://schema.org",
-        "@type": "WebApplication",
-        "name": "PREDOCK",
-        "url": "https://predock.xyz/",
-        "sameAs": [
-          "https://www.predock.xyz/",
-          "https://app.predock.xyz/"
-        ],
-        "applicationCategory": "FinanceApplication",
-        "operatingSystem": "Web",
-        "description": "Predict UP or DOWN in fast 60s rounds on Base. Live 24/7 markets, capped USDC stakes, on-chain settlement, and instant claims.",
-        "image": "https://predock.xyz/og-image.png",
-        "offers": {
-          "@type": "Offer",
-          "price": "0",
-          "priceCurrency": "USD"
+      [
+        {
+          "@context": "https://schema.org",
+          "@type": "WebApplication",
+          "name": "PREDOCK",
+          "url": "https://predock.xyz/",
+          "sameAs": [
+            "https://www.predock.xyz/",
+            "https://app.predock.xyz/"
+          ],
+          "applicationCategory": "FinanceApplication",
+          "operatingSystem": "Web",
+          "description": "Predict UP or DOWN in 60-second USDC rounds on Base. Sign in with email or wallet, watch live pool odds, and claim on-chain payouts.",
+          "image": "https://predock.xyz/og-image.png",
+          "offers": {
+            "@type": "Offer",
+            "price": "0",
+            "priceCurrency": "USD"
+          }
+        },
+        {
+          "@context": "https://schema.org",
+          "@type": "FAQPage",
+          "mainEntity": [
+            {
+              "@type": "Question",
+              "name": "How does a 60-second PREDOCK round work?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Pick UP or DOWN with USDC during the first 30 seconds while betting is open. The pool locks for the final 30 seconds and settles automatically at 60 seconds against on-chain price data on Base."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "What happens if a round ends flat or only one side has bets?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "If the open and close prices match or only one side received stakes, the round settles as a refund and 100% of your USDC stake is claimable."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "How do I start playing on PREDOCK?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Open app.predock.xyz and sign in with your email to get an instant Base wallet, or connect an existing Ethereum wallet."
+              }
+            }
+          ]
         }
-      }
+      ]
     </script>
     <script>
       (function () {

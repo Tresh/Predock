@@ -118,9 +118,11 @@ function PredockGame({
     isWrongNetwork,
     isAdmin,
     isPrivyConfigured,
+    walletCreating,
     privyError,
     sendEmailCode,
     verifyEmailCode,
+    ensureWallet,
     connectInjectedWallet,
     connectWalletConnectFallback,
     disconnectWallet,
@@ -246,6 +248,7 @@ function PredockGame({
   const [legalPage, setLegalPage] = useState<LegalPageType | null>(null);
 
   const wasAuthenticatedRef = useRef(authenticated);
+  const wasSignedInWithWalletRef = useRef(Boolean(authenticated && address));
   const hasAutoPromptedTourRef = useRef(false);
   const seenWinIdsRef = useRef<Set<string>>(loadSeenWinIds(address));
   const audioUnlockedRef = useRef(false);
@@ -349,22 +352,29 @@ function PredockGame({
   }, []);
 
   useEffect(() => {
-    const prev = wasAuthenticatedRef.current;
+    const prevAuth = wasAuthenticatedRef.current;
     wasAuthenticatedRef.current = authenticated;
 
-    if (authenticated && !prev) {
+    const hasWalletNow = Boolean(authenticated && address);
+    const prevWithWallet = wasSignedInWithWalletRef.current;
+    wasSignedInWithWalletRef.current = hasWalletNow;
+
+    if (authenticated && !prevAuth) {
       markOnboardingCompleted();
       setOnboardingDone(true);
       setManualOnboarding(false);
+      setActiveTab('play');
+    }
+
+    if (hasWalletNow && !prevWithWallet) {
       setConnectModalOpen(false);
       setConnectReason(null);
-      setActiveTab('play');
 
       const tourCompleted = isTourCompleted(address);
       if (
         shouldAutoOpenTour({
-          authenticated,
-          wasAuthenticated: prev,
+          authenticated: hasWalletNow,
+          wasAuthenticated: prevWithWallet,
           tourCompleted,
           alreadyPromptedThisSession: hasAutoPromptedTourRef.current,
         })
@@ -374,7 +384,7 @@ function PredockGame({
       }
     }
 
-    if (!authenticated && prev) {
+    if (!authenticated && prevAuth) {
       setActiveTab('play');
       setTourOpen(false);
     }
@@ -652,7 +662,11 @@ function PredockGame({
 
   const handlePlaceBet = useCallback(
     async (round: RoundData, side: number, amount: bigint) => {
-      if (!address || amount <= 0n) return;
+      if (amount <= 0n) return;
+      if (!address) {
+        openConnectChooser('Finish setting up your Base wallet to play.');
+        return;
+      }
       if (!riskConfirmed) {
         setPendingBet({ round, side, amount });
         setRiskModalOpen(true);
@@ -660,7 +674,7 @@ function PredockGame({
       }
       await executeBet(round, side, amount);
     },
-    [address, riskConfirmed, executeBet],
+    [address, openConnectChooser, riskConfirmed, executeBet],
   );
 
   const handleClaim = useCallback(
@@ -773,6 +787,7 @@ function PredockGame({
           <TopBar
             address={address}
             authenticated={authenticated}
+            walletCreating={walletCreating}
             isWrongNetwork={isWrongNetwork}
             isAdmin={isAdmin}
             onConnectClick={() => openConnectChooser()}
@@ -919,6 +934,7 @@ function PredockGame({
                       assets={configuredAssets}
                       authenticated={authenticated}
                       address={address}
+                      walletCreating={walletCreating}
                       isWrongNetwork={isWrongNetwork}
                       isPrivyConfigured={isPrivyConfigured}
                       privyError={privyError}
@@ -1047,6 +1063,10 @@ function PredockGame({
         open={connectModalOpen}
         initialTab={connectTab}
         reason={connectReason}
+        authenticated={authenticated}
+        hasWallet={Boolean(address)}
+        walletCreating={walletCreating}
+        userEmail={userEmail}
         isPrivyConfigured={isPrivyConfigured}
         privyError={privyError}
         onClose={() => {
@@ -1055,6 +1075,8 @@ function PredockGame({
         }}
         onSendEmailCode={sendEmailCode}
         onVerifyEmailCode={verifyEmailCode}
+        onEnsureWallet={ensureWallet}
+        onDisconnect={disconnectWallet}
         onConnectInjectedWallet={connectInjectedWallet}
         onOpenWalletConnectFallback={connectWalletConnectFallback}
       />

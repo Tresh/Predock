@@ -1,11 +1,26 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import {
   createBaseChainVerifier,
+  createInMemoryActivityDb,
   createNeonActivityDb,
   handleActivityGetFeed,
   handleActivityGetWallet,
   handleActivityPost,
+  type ActivityDbClient,
 } from './_lib/activityService';
+
+let fallbackActivityDb: ActivityDbClient | null = null;
+
+function getActivityDb(): ActivityDbClient {
+  if (process.env.NEON_APP_URL?.trim()) {
+    return createNeonActivityDb();
+  }
+  if (!fallbackActivityDb) {
+    console.warn('[api/activity] NEON_APP_URL not set — using in-memory activity store');
+    fallbackActivityDb = createInMemoryActivityDb();
+  }
+  return fallbackActivityDb;
+}
 
 type ApiRequest = IncomingMessage & {
   body?: unknown;
@@ -69,7 +84,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
   res.setHeader('Cache-Control', 'no-store');
 
   try {
-    const db = createNeonActivityDb();
+    const db = getActivityDb();
 
     if (req.method === 'POST') {
       let body: unknown;
@@ -84,7 +99,9 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
         return;
       }
 
-      const verifier = createBaseChainVerifier();
+      const verifier = createBaseChainVerifier(
+        process.env.BASE_MAINNET_RPC_URL?.trim() || 'https://mainnet.base.org',
+      );
       const result = await handleActivityPost(body, { db, verifier });
       sendJson(res, result.status, result.body);
       return;

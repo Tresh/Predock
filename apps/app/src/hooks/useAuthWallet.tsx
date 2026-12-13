@@ -2,16 +2,24 @@ import React, { Component, createContext, useContext, useState } from 'react';
 import {
   PrivyProvider,
   useConnectWallet,
+  useCreateWallet,
   useLoginWithEmail,
   useLoginWithSiwe,
   usePrivy,
   useWallets,
+  type User,
 } from '@privy-io/react-auth';
 import { WagmiProvider as PrivyWagmiProvider, useSetActiveWallet } from '@privy-io/wagmi';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { getAddress, stringToHex } from 'viem';
 import { base } from 'viem/chains';
-import { useAccount, useConnect, useSwitchChain, WagmiProvider as StandardWagmiProvider } from 'wagmi';
+import {
+  useAccount,
+  useConnect,
+  useConnectors,
+  useSwitchChain,
+  WagmiProvider as StandardWagmiProvider,
+} from 'wagmi';
 import { injected } from 'wagmi/connectors';
 import { BASE_MAINNET_CHAIN_ID } from '../lib/constants';
 import type { DiscoveredWalletProvider } from '../lib/injectedWallets';
@@ -22,6 +30,36 @@ const adminAddress = ((import.meta.env.VITE_ADMIN_ADDRESS as string | undefined)
 
 export const isPrivyConfigured = Boolean(privyAppId);
 
+export function getLinkedEthereumWalletAddress(
+  user: Pick<User, 'linkedAccounts' | 'wallet'> | null | undefined,
+): `0x${string}` | undefined {
+  const linkedWallet = user?.linkedAccounts?.find(
+    (account) =>
+      account.type === 'wallet' &&
+      (!('chainType' in account) || !account.chainType || account.chainType === 'ethereum') &&
+      typeof account.address === 'string' &&
+      account.address.startsWith('0x'),
+  );
+
+  const candidateAddress =
+    linkedWallet && linkedWallet.type === 'wallet'
+      ? linkedWallet.address
+      : user?.wallet &&
+          (!('chainType' in user.wallet) || !user.wallet.chainType || user.wallet.chainType === 'ethereum') &&
+          typeof user.wallet.address === 'string' &&
+          user.wallet.address.startsWith('0x')
+        ? user.wallet.address
+        : undefined;
+
+  if (!candidateAddress) return undefined;
+
+  try {
+    return getAddress(candidateAddress) as `0x${string}`;
+  } catch {
+    return candidateAddress as `0x${string}`;
+  }
+}
+
 interface AuthWalletContextValue {
   ready: boolean;
   authenticated: boolean;
@@ -31,9 +69,11 @@ interface AuthWalletContextValue {
   isWrongNetwork: boolean;
   isAdmin: boolean;
   isPrivyConfigured: boolean;
+  walletCreating: boolean;
   privyError: string | null;
   sendEmailCode: (email: string) => Promise<void>;
   verifyEmailCode: (code: string) => Promise<void>;
+  ensureWallet: () => Promise<void>;
   connectInjectedWallet: (wallet: DiscoveredWalletProvider) => Promise<void>;
   connectWalletConnectFallback: () => void;
   disconnectWallet: () => Promise<void>;
@@ -69,22 +109,133 @@ function formatAuthError(err: unknown, fallback: string): string {
 function PrivyWalletBridge({ children }: { children: React.ReactNode }) {
   const { ready, authenticated, user, logout } = usePrivy();
   const { wallets } = useWallets();
+  const { createWallet } = useCreateWallet();
   const { setActiveWallet } = useSetActiveWallet();
   const { address, chainId } = useAccount();
+  const connectors = useConnectors();
   const { connectAsync } = useConnect();
   const { switchChainAsync } = useSwitchChain();
-  const { sendCode, loginWithCode } = useLoginWithEmail();
   const { generateSiweMessage, loginWithSiwe } = useLoginWithSiwe();
   const { connectWallet: openPrivyWalletConnect } = useConnectWallet();
 
-  const primaryWallet = wallets[0];
-  React.useEffect(() => {
-    if (authenticated && primaryWallet && !address) {
-      void setActiveWallet(primaryWallet);
-    }
-  }, [authenticated, primaryWallet, address, setActiveWallet]);
+  const latestLoggedInUserRef = React.useRef<User | null>(null);
+  const creatingWalletPromiseRef = React.useRef<Promise<`0x${string}` | undefined> | null>(null);
+  const [createdWalletAddress, setCreatedWalletAddress] = useState<`0x${string}` | undefined>(
+    undefined,
+  );
+  const [walletCreating, setWalletCreating] = useState(false);
 
-  const resolvedAddress = (address ?? primaryWallet?.address) as `0x${string}` | undefined;
+  const { sendCode, loginWithCode } = useLoginWithEmail({
+    onComplete: ({ user: loggedInUser }) => {
+      latestLoggedInUserRef.current = loggedInUser;
+    },
+  });
+
+  React.useEffect(() => {
+    if (!authenticated) {
+      latestLoggedInUserRef.current = null;
+      setCreatedWalletAddress(undefined);
+    }
+  }, [authenticated]);
+
+  const ethWallets = React.useMemo(
+    () =>
+      wallets.filter(
+        (wallet) =>
+          wallet.type === 'ethereum' &&
+          typeof wallet.address === 'string' &&
+          wallet.address.startsWith('0x'),
+      ),
+    [wallets],
+  );
+  const primaryWallet = ethWallets[0] ?? wallets[0];
+  const linkedEthAddress = getLinkedEthereumWalletAddress(user ?? latestLoggedInUserRef.current);
+
+  const ensureEmbeddedWallet = React.useCallback(
+    async (targetUser?: User | null): Promise<`0x${string}` | undefined> => {
+      const candidateUser = targetUser ?? user ?? latestLoggedInUserRef.current;
+      const existingLinked = getLinkedEthereumWalletAddress(candidateUser);
+      if (existingLinked) {
+        return existingLinked;
+      }
+
+      const existingConnected = ethWallets[0]?.address;
+      if (existingConnected && existingConnected.startsWith('0x')) {
+        return existingConnected as `0x${string}`;
+      }
+
+      if (createdWalletAddress) {
+        return createdWalletAddress;
+      }
+
+      if (creatingWalletPromiseRef.current) {
+        return creatingWalletPromiseRef.current;
+      }
+
+      const task = (async () => {
+        setWalletCreating(true);
+        try {
+          const created = await createWallet();
+          if (created?.address && created.address.startsWith('0x')) {
+            const formatted = getAddress(created.address) as `0x${string}`;
+            setCreatedWalletAddress(formatted);
+            return formatted;
+          }
+          return undefined;
+        } catch (err) {
+          const msg =
+            err instanceof Error ? err.message.toLowerCase() : String(err).toLowerCase();
+          if (msg.includes('already has an embedded wallet')) {
+            return (
+              getLinkedEthereumWalletAddress(user ?? latestLoggedInUserRef.current) ??
+              (ethWallets[0]?.address as `0x${string}` | undefined)
+            );
+          }
+          throw err;
+        } finally {
+          setWalletCreating(false);
+          creatingWalletPromiseRef.current = null;
+        }
+      })();
+
+      creatingWalletPromiseRef.current = task;
+      return task;
+    },
+    [user, ethWallets, createdWalletAddress, createWallet],
+  );
+
+  // Automatically provision an embedded wallet if an authenticated email user has none yet
+  // (e.g. restored session from before wallet provisioning).
+  React.useEffect(() => {
+    if (!ready || !authenticated) return;
+    if (primaryWallet || linkedEthAddress || createdWalletAddress) return;
+    void ensureEmbeddedWallet(user ?? latestLoggedInUserRef.current).catch(() => {
+      // Errors can be retried cleanly from the sign-in modal.
+    });
+  }, [
+    ready,
+    authenticated,
+    primaryWallet,
+    linkedEthAddress,
+    createdWalletAddress,
+    user,
+    ensureEmbeddedWallet,
+  ]);
+
+  // @privy-io/wagmi builds connectors asynchronously after Privy wallets appear;
+  // depend on reactive `connectors` so setActiveWallet retries as soon as the connector registers.
+  React.useEffect(() => {
+    if (!authenticated || !primaryWallet || address) return;
+    if (connectors.length === 0) return;
+    void setActiveWallet(primaryWallet);
+  }, [authenticated, primaryWallet, address, connectors, setActiveWallet]);
+
+  const resolvedAddress = (
+    address ??
+    primaryWallet?.address ??
+    linkedEthAddress ??
+    createdWalletAddress
+  ) as `0x${string}` | undefined;
   const resolvedChainId = chainId;
   const isWrongNetwork = Boolean(
     authenticated && resolvedAddress && resolvedChainId && resolvedChainId !== BASE_MAINNET_CHAIN_ID,
@@ -94,11 +245,21 @@ function PrivyWalletBridge({ children }: { children: React.ReactNode }) {
     adminAddress && resolvedAddress && resolvedAddress.toLowerCase() === adminAddress,
   );
 
-  const userEmail = user?.email?.address;
+  const userEmail = user?.email?.address ?? latestLoggedInUserRef.current?.email?.address;
 
   const sendEmailCode = async (email: string) => {
+    const cleanedEmail = email.trim();
     try {
-      await sendCode({ email: email.trim() });
+      if (authenticated) {
+        if (userEmail && userEmail.toLowerCase() === cleanedEmail.toLowerCase()) {
+          await ensureEmbeddedWallet(user ?? latestLoggedInUserRef.current);
+          return;
+        }
+        latestLoggedInUserRef.current = null;
+        setCreatedWalletAddress(undefined);
+        await logout();
+      }
+      await sendCode({ email: cleanedEmail });
     } catch (err) {
       throw new Error(formatAuthError(err, 'Could not send verification code.'));
     }
@@ -106,14 +267,31 @@ function PrivyWalletBridge({ children }: { children: React.ReactNode }) {
 
   const verifyEmailCode = async (code: string) => {
     try {
-      await loginWithCode({ code: code.trim() });
+      if (!authenticated) {
+        await loginWithCode({ code: code.trim() });
+      }
+      await ensureEmbeddedWallet(latestLoggedInUserRef.current ?? user);
     } catch (err) {
       throw new Error(formatAuthError(err, 'Invalid or expired code. Try again.'));
     }
   };
 
+  const ensureWallet = async () => {
+    try {
+      await ensureEmbeddedWallet(latestLoggedInUserRef.current ?? user);
+    } catch (err) {
+      throw new Error(formatAuthError(err, 'Could not create your Base wallet. Try again.'));
+    }
+  };
+
   const connectInjectedWallet = async (walletInfo: DiscoveredWalletProvider) => {
     try {
+      if (authenticated) {
+        latestLoggedInUserRef.current = null;
+        setCreatedWalletAddress(undefined);
+        await logout();
+      }
+
       const accounts = (await walletInfo.provider.request({
         method: 'eth_requestAccounts',
       })) as string[] | undefined;
@@ -195,12 +373,16 @@ function PrivyWalletBridge({ children }: { children: React.ReactNode }) {
         isWrongNetwork,
         isAdmin,
         isPrivyConfigured: true,
+        walletCreating,
         privyError: null,
         sendEmailCode,
         verifyEmailCode,
+        ensureWallet,
         connectInjectedWallet,
         connectWalletConnectFallback: () => openPrivyWalletConnect({ walletChainType: 'ethereum-only' }),
         disconnectWallet: async () => {
+          latestLoggedInUserRef.current = null;
+          setCreatedWalletAddress(undefined);
           await logout();
         },
         switchToBase,
@@ -238,9 +420,11 @@ function FallbackWalletBridge({
         isWrongNetwork: false,
         isAdmin: false,
         isPrivyConfigured: false,
+        walletCreating: false,
         privyError,
         sendEmailCode: openNotice,
         verifyEmailCode: openNotice,
+        ensureWallet: async () => {},
         connectInjectedWallet: openNotice,
         connectWalletConnectFallback: () => setSetupNoticeOpen(true),
         disconnectWallet: async () => {},

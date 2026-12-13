@@ -130,6 +130,119 @@ export function createNeonActivityDb(connectionString?: string): ActivityDbClien
   };
 }
 
+export function createInMemoryActivityDb(): ActivityDbClient {
+  const rows: ActivityDbRow[] = [];
+  let seq = 0;
+
+  return {
+    async query(sql: string, params: unknown[] = []): Promise<Record<string, unknown>[]> {
+      if (/WHERE\s+lower\(tx_hash\)\s*=\s*lower\(\$1\)/i.test(sql)) {
+        const target = String(params[0]).toLowerCase();
+        return rows.filter((r) => r.tx_hash.toLowerCase() === target) as unknown as Record<
+          string,
+          unknown
+        >[];
+      }
+
+      if (/INSERT INTO activity/i.test(sql)) {
+        const [chainId, wallet, assetId, roundId, side, amount, txHash] = params as [
+          number,
+          string,
+          number,
+          number,
+          'UP' | 'DOWN',
+          string,
+          string,
+        ];
+        if (rows.some((r) => r.tx_hash.toLowerCase() === txHash.toLowerCase())) {
+          return [];
+        }
+        seq += 1;
+        const row: ActivityDbRow = {
+          id: `00000000-0000-4000-8000-${String(seq).padStart(12, '0')}`,
+          chain_id: Number(chainId),
+          wallet: wallet.toLowerCase(),
+          asset_id: Number(assetId),
+          round_id: Number(roundId),
+          side,
+          amount: String(amount),
+          tx_hash: txHash.toLowerCase(),
+          created_at: new Date().toISOString(),
+        };
+        rows.push(row);
+        return [row as unknown as Record<string, unknown>];
+      }
+
+      if (/SELECT\s+COUNT\(\*\)::int\s+AS\s+total_count/i.test(sql)) {
+        const chainId = Number(params[0]);
+        const wallet = String(params[1]).toLowerCase();
+        const matching = rows.filter(
+          (r) => r.chain_id === chainId && r.wallet.toLowerCase() === wallet,
+        );
+        const sum = matching.reduce((acc, r) => acc + Number(r.amount), 0);
+        return [{ total_count: matching.length, total_amount: sum.toFixed(6) }];
+      }
+
+      if (/WHERE\s+chain_id\s*=\s*\$1[\s\S]*lower\(wallet\)\s*=\s*lower\(\$2\)/i.test(sql)) {
+        const chainId = Number(params[0]);
+        const wallet = String(params[1]).toLowerCase();
+        let filtered = rows
+          .filter((r) => r.chain_id === chainId && r.wallet.toLowerCase() === wallet)
+          .sort((a, b) => {
+            const dt = Date.parse(b.created_at) - Date.parse(a.created_at);
+            return dt !== 0 ? dt : b.id.localeCompare(a.id);
+          });
+
+        if (params.length === 5) {
+          const beforeMs = Date.parse(String(params[2]));
+          const beforeId = String(params[3]);
+          const limit = Number(params[4]);
+          filtered = filtered.filter((r) => {
+            const rMs = Date.parse(r.created_at);
+            return rMs < beforeMs || (rMs === beforeMs && r.id < beforeId);
+          });
+          return filtered.slice(0, limit) as unknown as Record<string, unknown>[];
+        }
+
+        const limit = Number(params[2]);
+        return filtered.slice(0, limit) as unknown as Record<string, unknown>[];
+      }
+
+      if (/WHERE\s+chain_id\s*=\s*\$1[\s\S]*created_at\s*>\s*\$2::timestamptz/i.test(sql)) {
+        const chainId = Number(params[0]);
+        const sinceMs = Date.parse(String(params[1]));
+        const sinceId = String(params[2]);
+        const limit = Number(params[3]);
+        return rows
+          .filter((r) => {
+            if (r.chain_id !== chainId) return false;
+            const rMs = Date.parse(r.created_at);
+            return rMs > sinceMs || (rMs === sinceMs && r.id > sinceId);
+          })
+          .sort((a, b) => {
+            const dt = Date.parse(a.created_at) - Date.parse(b.created_at);
+            return dt !== 0 ? dt : a.id.localeCompare(b.id);
+          })
+          .slice(0, limit) as unknown as Record<string, unknown>[];
+      }
+
+      if (/WHERE\s+chain_id\s*=\s*\$1[\s\S]*ORDER BY created_at DESC/i.test(sql)) {
+        const chainId = Number(params[0]);
+        const limit = Number(params[1]);
+        return rows
+          .filter((r) => r.chain_id === chainId)
+          .sort((a, b) => {
+            const dt = Date.parse(b.created_at) - Date.parse(a.created_at);
+            return dt !== 0 ? dt : b.id.localeCompare(a.id);
+          })
+          .slice(0, limit) as unknown as Record<string, unknown>[];
+      }
+
+      return [];
+    },
+  };
+}
+
 export function createBaseChainVerifier(rpcUrl?: string): ChainBetVerifier {
   const endpoint = (rpcUrl ?? process.env.BASE_MAINNET_RPC_URL ?? '').trim();
   if (!endpoint) {

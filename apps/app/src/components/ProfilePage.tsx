@@ -112,6 +112,15 @@ export function ProfilePage({
                   </p>
                 </>
               )
+            ) : authenticated ? (
+              <>
+                <h1 className="font-display font-bold text-base text-slate-900 dark:text-white truncate">
+                  {userEmail || 'Account'}
+                </h1>
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                  Setting up Base wallet...
+                </p>
+              </>
             ) : (
               <>
                 <h1 className="font-display font-bold text-base text-slate-900 dark:text-white">

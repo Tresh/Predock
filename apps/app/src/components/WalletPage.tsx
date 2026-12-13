@@ -45,6 +45,7 @@ interface WalletPageProps {
   assets: ReadonlyArray<MarketAsset>;
   authenticated: boolean;
   address?: `0x${string}`;
+  walletCreating?: boolean;
   isWrongNetwork: boolean;
   isPrivyConfigured: boolean;
   privyError: string | null;
@@ -70,6 +71,7 @@ export function WalletPage({
   assets,
   authenticated,
   address,
+  walletCreating = false,
   isWrongNetwork,
   isPrivyConfigured,
   privyError,
@@ -192,10 +194,14 @@ export function WalletPage({
             </div>
             <div>
               <h2 className="font-display font-bold text-base text-slate-900 dark:text-white">
-                Sign in to view wallet
+                {authenticated ? 'Setting up your Base wallet' : 'Sign in to view wallet'}
               </h2>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                Access your Base wallet balances and claimable payouts.
+                {authenticated
+                  ? walletCreating
+                    ? 'Creating your embedded Base wallet...'
+                    : 'Finish creating your embedded Base wallet to view balances.'
+                  : 'Access your Base wallet balances and claimable payouts.'}
               </p>
             </div>
           </div>
@@ -217,7 +223,7 @@ export function WalletPage({
             className="w-full min-h-[44px] rounded-xl bg-[#22C55E] hover:bg-green-400 text-[#04150B] font-display font-bold text-sm flex items-center justify-center gap-2 transition-colors cursor-pointer"
           >
             <Wallet className="w-4 h-4" />
-            <span>Connect wallet</span>
+            <span>{authenticated ? 'Finish wallet setup' : 'Connect wallet'}</span>
           </button>
         </div>
       ) : (

@@ -1,10 +1,11 @@
-import { Shield, Wallet } from 'lucide-react';
+import { Loader2, Shield, Wallet } from 'lucide-react';
 import { formatCompactWalletLabel } from '../lib/predictionMath';
 import { PredockLogo } from '@predock/brand';
 
 interface TopBarProps {
   address?: `0x${string}`;
   authenticated: boolean;
+  walletCreating?: boolean;
   isWrongNetwork: boolean;
   isAdmin: boolean;
   onConnectClick: () => void;
@@ -15,6 +16,7 @@ interface TopBarProps {
 export function TopBar({
   address,
   authenticated,
+  walletCreating = false,
   isWrongNetwork,
   isAdmin,
   onConnectClick,
@@ -53,6 +55,19 @@ export function TopBar({
             >
               <Wallet className="w-3.5 h-3.5 shrink-0 text-[#22C55E]" />
               <span>{formatCompactWalletLabel(address)}</span>
+            </button>
+          ) : authenticated ? (
+            <button
+              type="button"
+              onClick={onConnectClick}
+              className="min-h-[34px] px-3 rounded-xl bg-white/90 hover:bg-white dark:bg-[#141517] dark:hover:bg-[#1B1D20] border border-slate-200/80 dark:border-white/[0.08] text-slate-900 dark:text-slate-100 text-xs font-semibold flex items-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer"
+            >
+              {walletCreating ? (
+                <Loader2 className="w-3.5 h-3.5 shrink-0 text-[#22C55E] animate-spin" />
+              ) : (
+                <Wallet className="w-3.5 h-3.5 shrink-0 text-[#22C55E]" />
+              )}
+              <span>{walletCreating ? 'Creating wallet...' : 'Finish setup'}</span>
             </button>
           ) : (
             <button

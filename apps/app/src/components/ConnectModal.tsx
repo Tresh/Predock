@@ -13,11 +13,17 @@ interface ConnectModalProps {
   open: boolean;
   initialTab?: AuthModalTab;
   reason?: string | null;
+  authenticated?: boolean;
+  hasWallet?: boolean;
+  walletCreating?: boolean;
+  userEmail?: string;
   isPrivyConfigured: boolean;
   privyError: string | null;
   onClose: () => void;
   onSendEmailCode: (email: string) => Promise<void>;
   onVerifyEmailCode: (code: string) => Promise<void>;
+  onEnsureWallet?: () => Promise<void>;
+  onDisconnect?: () => Promise<void>;
   onConnectInjectedWallet: (wallet: DiscoveredWalletProvider) => Promise<void>;
   onOpenWalletConnectFallback: () => void;
 }
@@ -26,11 +32,17 @@ export function ConnectModal({
   open,
   initialTab = 'email',
   reason,
+  authenticated = false,
+  hasWallet = false,
+  walletCreating = false,
+  userEmail,
   isPrivyConfigured,
   privyError,
   onClose,
   onSendEmailCode,
   onVerifyEmailCode,
+  onEnsureWallet,
+  onDisconnect,
   onConnectInjectedWallet,
   onOpenWalletConnectFallback,
 }: ConnectModalProps) {
@@ -65,10 +77,43 @@ export function ConnectModal({
 
   if (!open) return null;
 
-  const isBusy = Boolean(busyLabel);
+  const isBusy = Boolean(busyLabel) || Boolean(authenticated && !hasWallet && walletCreating);
+  const needsWalletFinishOnly = Boolean(authenticated && !hasWallet && onEnsureWallet);
+
+  const handleEnsureWallet = async () => {
+    if (!onEnsureWallet || isBusy) return;
+    setErrorMsg(null);
+    setBusyLabel('Creating Base wallet...');
+    try {
+      await onEnsureWallet();
+      setEmailStep('enter_email');
+      setCode('');
+      onClose();
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Could not create your Base wallet.');
+    } finally {
+      setBusyLabel(null);
+    }
+  };
+
+  const handleSignOutRetry = async () => {
+    if (!onDisconnect || isBusy) return;
+    setErrorMsg(null);
+    setBusyLabel('Signing out...');
+    try {
+      await onDisconnect();
+      setEmailStep('enter_email');
+      setCode('');
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Could not sign out.');
+    } finally {
+      setBusyLabel(null);
+    }
+  };
 
   const handleSendCode = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isBusy) return;
     const cleaned = email.trim();
     if (!cleaned || !cleaned.includes('@')) {
       setErrorMsg('Enter a valid email address.');
@@ -91,6 +136,7 @@ export function ConnectModal({
 
   const handleVerifyCode = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isBusy) return;
     const cleanedCode = code.replace(/\s+/g, '').trim();
     if (cleanedCode.length < 6) {
       setErrorMsg('Enter the 6-digit code sent to your email.');
@@ -126,6 +172,7 @@ export function ConnectModal({
   };
 
   const handleWalletClick = async (wallet: DiscoveredWalletProvider) => {
+    if (isBusy) return;
     playTapSound();
     setErrorMsg(null);
     setBusyLabel(`Waiting for ${wallet.name}...`);
@@ -233,7 +280,45 @@ export function ConnectModal({
         )}
 
         {tab === 'email' ? (
-          emailStep === 'enter_email' ? (
+          needsWalletFinishOnly ? (
+            <div className="flex flex-col gap-3">
+              <div className="rounded-xl bg-slate-50 dark:bg-[#0D0E10] border border-slate-200 dark:border-white/10 px-3.5 py-3 space-y-1">
+                <div className="text-xs font-semibold text-slate-900 dark:text-white">
+                  Signed in{userEmail ? ` as ${userEmail}` : ''}
+                </div>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                  Finish creating your embedded Base wallet to start playing.
+                </p>
+              </div>
+
+              <button
+                type="button"
+                disabled={isBusy}
+                onClick={() => void handleEnsureWallet()}
+                className="w-full h-11 rounded-xl bg-green-600 hover:bg-green-500 dark:bg-[#22C55E] dark:hover:bg-[#36D36F] disabled:opacity-60 text-white dark:text-[#04150B] font-display font-bold text-sm flex items-center justify-center gap-2 transition-colors cursor-pointer"
+              >
+                {isBusy ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    <span>{busyLabel || 'Creating Base wallet...'}</span>
+                  </>
+                ) : (
+                  <span>Finish Base Wallet Setup</span>
+                )}
+              </button>
+
+              {onDisconnect && (
+                <button
+                  type="button"
+                  disabled={isBusy}
+                  onClick={() => void handleSignOutRetry()}
+                  className="min-h-[44px] text-xs font-semibold text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white disabled:opacity-50 py-1 cursor-pointer"
+                >
+                  Sign out and use another email
+                </button>
+              )}
+            </div>
+          ) : emailStep === 'enter_email' ? (
             <form onSubmit={handleSendCode} className="flex flex-col gap-3">
               <div className="space-y-1.5">
                 <label

@@ -267,11 +267,16 @@ function PredockGame({
     !countryGate.blocked &&
     legalPage === null;
 
-  const { wakeStatus, wakeAfterBet } = useWorkerWake({
+  const { wakeStatus, waitingTimedOut, wakeAfterBet, retryWake } = useWorkerWake({
     assetId: selectedAsset?.id ?? null,
     enabled: playWakeEnabled,
     rounds,
   });
+
+  const handleRetryWake = useCallback(() => {
+    void retryWake(selectedAsset?.id ?? null);
+    void refresh();
+  }, [retryWake, selectedAsset?.id, refresh]);
 
   const wasAuthenticatedRef = useRef(authenticated);
   const wasSignedInWithWalletRef = useRef(Boolean(authenticated && address));
@@ -921,11 +926,13 @@ function PredockGame({
                         }
                         loading={roundsLoading}
                         wakeStatus={wakeStatus}
+                        waitingTimedOut={waitingTimedOut}
                         authenticated={authenticated}
                         isWrongNetwork={isWrongNetwork}
                         txFeedback={txFeedback}
                         infoOpen={infoOpen}
                         onInfoOpenChange={setInfoOpen}
+                        onRetryWake={handleRetryWake}
                         onResetTxFeedback={resetTxFeedback}
                         onQuotePayout={quotePayout}
                         onConnectWallet={() => openConnectChooser()}
@@ -1102,9 +1109,11 @@ function PredockGame({
                   : undefined
             }
             wakeStatus={wakeStatus}
+            waitingTimedOut={waitingTimedOut}
             authenticated={authenticated}
             isWrongNetwork={isWrongNetwork}
             txFeedback={txFeedback}
+            onRetryWake={handleRetryWake}
             onResetTxFeedback={resetTxFeedback}
             onConnectWallet={() => openConnectChooser()}
             onSwitchNetwork={handleSwitchNetwork}

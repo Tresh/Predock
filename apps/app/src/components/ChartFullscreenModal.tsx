@@ -60,7 +60,11 @@ import {
   playSideSelectSound,
   playTapSound,
 } from '../lib/soundEffects';
-import type { WakeAssetStatus } from '../lib/workerWake';
+import {
+  WAKE_ERROR_MESSAGE,
+  WAKE_TIMEOUT_MESSAGE,
+  type WakeAssetStatus,
+} from '../lib/workerWake';
 
 interface ChartFullscreenModalProps {
   open: boolean;
@@ -80,9 +84,11 @@ interface ChartFullscreenModalProps {
   roundCap: bigint | null;
   assetConfig?: AssetConfig;
   wakeStatus?: WakeAssetStatus | null;
+  waitingTimedOut?: boolean;
   authenticated: boolean;
   isWrongNetwork: boolean;
   txFeedback: TxFeedback;
+  onRetryWake?: () => void;
   onResetTxFeedback: () => void;
   onConnectWallet: () => void;
   onSwitchNetwork: () => Promise<void>;
@@ -122,9 +128,11 @@ export function ChartFullscreenModal({
   roundCap,
   assetConfig,
   wakeStatus = null,
+  waitingTimedOut = false,
   authenticated,
   isWrongNetwork,
   txFeedback,
+  onRetryWake,
   onResetTxFeedback,
   onConnectWallet,
   onSwitchNetwork,
@@ -369,6 +377,12 @@ export function ChartFullscreenModal({
   );
   const isWaitingForNextRound =
     !isBettingActive && !isLockedCounting && !isLockTransition;
+  const wakeFailed = Boolean(wakeStatus?.failed);
+  const wakeInFlight = Boolean(wakeStatus?.inFlight);
+  const isWakeTimedOut = Boolean(waitingTimedOut && !wakeFailed && !wakeInFlight);
+  const stopWaitingSpinner = Boolean(
+    isWaitingForNextRound && !isLockTransition && (wakeFailed || isWakeTimedOut),
+  );
   const isBusy =
     txFeedback.stage === 'confirm_wallet' || txFeedback.stage === 'pending';
 
@@ -1098,22 +1112,55 @@ export function ChartFullscreenModal({
                   className={
                     isBettingActive
                       ? 'text-green-600 dark:text-green-400 font-semibold'
-                      : isWaitingForNextRound || isLockTransition
-                        ? 'text-green-600 dark:text-green-400 font-medium'
-                        : 'text-slate-500 dark:text-slate-400'
+                      : stopWaitingSpinner
+                        ? wakeFailed
+                          ? 'text-red-600 dark:text-red-400 font-medium'
+                          : 'text-slate-600 dark:text-slate-300 font-medium'
+                        : isWaitingForNextRound || isLockTransition
+                          ? 'text-green-600 dark:text-green-400 font-medium'
+                          : 'text-slate-500 dark:text-slate-400'
                   }
                 >
-                  {isBettingActive
-                    ? 'Betting open'
-                    : isLockedCounting
-                      ? 'Locked'
-                      : isLockTransition
-                        ? 'Locking round'
-                        : 'Next round'}
+                  {stopWaitingSpinner
+                    ? wakeFailed
+                      ? 'Market unreachable'
+                      : 'Market starting'
+                    : isBettingActive
+                      ? 'Betting open'
+                      : isLockedCounting
+                        ? 'Locked'
+                        : isLockTransition
+                          ? 'Locking round'
+                          : 'Next round'}
                 </span>
               </div>
 
-              {isWaitingForNextRound || isLockTransition ? (
+              {stopWaitingSpinner ? (
+                <div className="flex items-center flex-wrap gap-2">
+                  <span
+                    className={`font-display font-bold text-xs sm:text-sm ${
+                      wakeFailed
+                        ? 'text-red-600 dark:text-red-400'
+                        : 'text-slate-700 dark:text-slate-200'
+                    }`}
+                  >
+                    {wakeFailed ? WAKE_ERROR_MESSAGE : WAKE_TIMEOUT_MESSAGE}
+                  </span>
+                  {onRetryWake && (
+                    <button
+                      type="button"
+                      data-testid="fs-wake-retry-button"
+                      onClick={() => {
+                        playTapSound();
+                        onRetryWake();
+                      }}
+                      className="px-3 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-950 font-display font-bold text-xs cursor-pointer transition-colors"
+                    >
+                      Retry
+                    </button>
+                  )}
+                </div>
+              ) : isWaitingForNextRound || isLockTransition ? (
                 <div className="flex items-center gap-1.5 font-display font-bold text-sm text-slate-700 dark:text-slate-200 tabular-nums whitespace-nowrap">
                   <Loader2 className="w-3.5 h-3.5 animate-spin text-[#22C55E] shrink-0" />
                   <span>
@@ -1220,11 +1267,14 @@ export function ChartFullscreenModal({
             </div>
           </div>
 
-          {!isLockTransition && isWaitingForNextRound && wakeStatus?.notAwakeYet && (
-            <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
-              Round starts at the next shared start
-            </p>
-          )}
+          {!isLockTransition &&
+            !stopWaitingSpinner &&
+            isWaitingForNextRound &&
+            wakeStatus?.notAwakeYet && (
+              <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                Round starts at the next shared start
+              </p>
+            )}
 
           {!stakeValidation.valid && stakeValidation.error && (
             <p className="text-xs font-medium text-red-500 dark:text-red-400">

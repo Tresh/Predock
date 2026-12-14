@@ -42,7 +42,11 @@ import {
   playTapSound,
 } from '../lib/soundEffects';
 import type { TxFeedback } from '../hooks/usePredictionMarket';
-import type { WakeAssetStatus } from '../lib/workerWake';
+import {
+  WAKE_ERROR_MESSAGE,
+  WAKE_TIMEOUT_MESSAGE,
+  type WakeAssetStatus,
+} from '../lib/workerWake';
 
 interface RoundPanelProps {
   assetTicker?: string;
@@ -51,12 +55,14 @@ interface RoundPanelProps {
   roundCap: bigint | null;
   assetConfig?: AssetConfig;
   wakeStatus?: WakeAssetStatus | null;
+  waitingTimedOut?: boolean;
   loading: boolean;
   authenticated: boolean;
   isWrongNetwork: boolean;
   txFeedback: TxFeedback;
   infoOpen?: boolean;
   onInfoOpenChange?: (open: boolean) => void;
+  onRetryWake?: () => void;
   onResetTxFeedback: () => void;
   onQuotePayout: (roundId: bigint, side: number, amount: bigint) => Promise<bigint | null>;
   onConnectWallet: () => void;
@@ -74,12 +80,14 @@ export function RoundPanel({
   roundCap,
   assetConfig,
   wakeStatus = null,
+  waitingTimedOut = false,
   loading,
   authenticated,
   isWrongNetwork,
   txFeedback,
   infoOpen: controlledInfoOpen,
   onInfoOpenChange,
+  onRetryWake,
   onResetTxFeedback,
   onQuotePayout,
   onConnectWallet,
@@ -275,6 +283,13 @@ export function RoundPanel({
   const isWaitingForNextRound =
     !isBettingActive && !isLockedCounting && !isLockTransition;
 
+  const wakeFailed = Boolean(wakeStatus?.failed);
+  const wakeInFlight = Boolean(wakeStatus?.inFlight);
+  const isWakeTimedOut = Boolean(waitingTimedOut && !wakeFailed && !wakeInFlight);
+  const stopWaitingSpinner = Boolean(
+    isWaitingForNextRound && !isLockTransition && (wakeFailed || isWakeTimedOut),
+  );
+
   let actionLabel = 'Sign in to play';
   let actionDisabled = false;
   let actionTone: 'up' | 'down' | 'claim' | 'warn' | 'neutral' =
@@ -293,10 +308,22 @@ export function RoundPanel({
     actionDisabled = isBusy;
     actionTone = 'claim';
   } else if (isWaitingForNextRound) {
-    actionLabel = 'Loading next round...';
-    actionDisabled = true;
-    actionTone = 'neutral';
-    actionLoading = true;
+    if (wakeFailed) {
+      actionLabel = 'Market unavailable';
+      actionDisabled = true;
+      actionTone = 'neutral';
+      actionLoading = false;
+    } else if (isWakeTimedOut) {
+      actionLabel = 'Waiting for round';
+      actionDisabled = true;
+      actionTone = 'neutral';
+      actionLoading = false;
+    } else {
+      actionLabel = 'Loading next round...';
+      actionDisabled = true;
+      actionTone = 'neutral';
+      actionLoading = true;
+    }
   } else if (!round || !isBettingOpen || isLockTransition) {
     actionLabel = isLockTransition ? 'Locking round...' : 'Round locked';
     actionDisabled = true;
@@ -344,17 +371,21 @@ export function RoundPanel({
     countdown.secondsLeft > 0 &&
     countdown.secondsLeft <= 5;
 
-  const isMovingState = isWaitingForNextRound || isLockTransition;
+  const isMovingState = (isWaitingForNextRound && !stopWaitingSpinner) || isLockTransition;
 
-  const statusText = !round && loading
-    ? 'Loading...'
-    : isBettingActive
-      ? 'Betting open'
-      : isLockedCounting
-        ? 'Locked'
-        : isLockTransition
-          ? 'Locking round'
-          : 'Next round';
+  const statusText = stopWaitingSpinner
+    ? wakeFailed
+      ? 'Market unreachable'
+      : 'Market starting'
+    : !round && loading
+      ? 'Loading...'
+      : isBettingActive
+        ? 'Betting open'
+        : isLockedCounting
+          ? 'Locked'
+          : isLockTransition
+            ? 'Locking round'
+            : 'Next round';
 
   return (
     <section
@@ -387,7 +418,38 @@ export function RoundPanel({
 
         {/* 2. Large centered countdown (focal point) + 3. Thin progress bar */}
         <div className="flex flex-col items-center gap-1.5 sm:gap-2">
-          {isMovingState ? (
+          {stopWaitingSpinner ? (
+            <div
+              data-testid="round-countdown"
+              aria-live="polite"
+              className="min-h-[42px] min-[390px]:min-h-[48px] lg:min-h-[60px] flex flex-col items-center justify-center gap-2 text-center px-2"
+            >
+              <p
+                data-testid={wakeFailed ? 'wake-error-message' : 'wake-timeout-message'}
+                className={`text-sm sm:text-base font-display font-bold leading-snug ${
+                  wakeFailed
+                    ? 'text-red-600 dark:text-red-400'
+                    : 'text-slate-700 dark:text-slate-200'
+                }`}
+              >
+                {wakeFailed ? WAKE_ERROR_MESSAGE : WAKE_TIMEOUT_MESSAGE}
+              </p>
+
+              {onRetryWake && (
+                <button
+                  type="button"
+                  data-testid="wake-retry-button"
+                  onClick={() => {
+                    playTapSound();
+                    onRetryWake();
+                  }}
+                  className="px-4 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-950 font-display font-bold text-xs cursor-pointer transition-colors"
+                >
+                  Retry
+                </button>
+              )}
+            </div>
+          ) : isMovingState ? (
             <div
               data-testid="round-countdown"
               aria-live="polite"
@@ -427,7 +489,7 @@ export function RoundPanel({
             aria-hidden="true"
             className="w-full h-1 rounded-full bg-slate-200/80 dark:bg-white/[0.08] overflow-hidden"
           >
-            {isMovingState ? (
+            {stopWaitingSpinner ? null : isMovingState ? (
               <div
                 data-testid="round-loading-bar"
                 className="h-full rounded-full bg-[#22C55E] animate-progress-sweep"

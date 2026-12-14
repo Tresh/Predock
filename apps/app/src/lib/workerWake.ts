@@ -1,13 +1,21 @@
 export const DEFAULT_WORKER_URL = 'https://web3-stocks-prediction-worker.onrender.com';
 export const WAKE_COOLDOWN_MS = 60_000;
+export const WAKE_TIMEOUT_MS = 150_000;
+export const WAKE_REQUEST_TIMEOUT_MS = 15_000;
 export const DEFAULT_RETRY_AFTER_MS = 60_000;
 export const MAX_RETRY_AFTER_MS = 10 * 60_000;
+
+export const WAKE_ERROR_MESSAGE = "Can't reach the market right now";
+export const WAKE_TIMEOUT_MESSAGE = 'Market is starting, try again in a moment';
 
 export interface WakeAssetStatus {
   assetId: number;
   awake: boolean;
   notAwakeYet: boolean;
   paused: boolean;
+  failed: boolean;
+  inFlight: boolean;
+  wakeSucceededAtMs: number | null;
   rateLimitedUntilMs: number | null;
   lastAttemptAtMs: number | null;
   message: string | null;
@@ -95,6 +103,16 @@ export function isNotAwakeResponse(payload: unknown, assetId: number): boolean {
   return false;
 }
 
+export function isWakeWaitingTimedOut(
+  status: Pick<WakeAssetStatus, 'failed' | 'wakeSucceededAtMs'> | null | undefined,
+  nowMs: number = Date.now(),
+): boolean {
+  if (!status || status.failed || status.wakeSucceededAtMs === null) {
+    return false;
+  }
+  return nowMs - status.wakeSucceededAtMs >= WAKE_TIMEOUT_MS;
+}
+
 function defaultSleep(ms: number): Promise<void> {
   if (ms <= 0) return Promise.resolve();
   return new Promise((resolve) => {
@@ -131,6 +149,9 @@ export class WorkerWakeClient {
         awake: true,
         notAwakeYet: false,
         paused: false,
+        failed: false,
+        inFlight: false,
+        wakeSucceededAtMs: null,
         rateLimitedUntilMs: null,
         lastAttemptAtMs: null,
         message: null,
@@ -146,32 +167,52 @@ export class WorkerWakeClient {
 
   clearNotAwakeFlag(assetId: number): void {
     const existing = this.statusByAsset.get(assetId);
-    if (!existing || !existing.notAwakeYet) return;
+    if (!existing) return;
+    if (!existing.notAwakeYet && !existing.failed && existing.wakeSucceededAtMs === null) {
+      return;
+    }
     this.setStatus({
       ...existing,
       awake: true,
       notAwakeYet: false,
+      failed: false,
+      wakeSucceededAtMs: null,
+      message: existing.failed ? null : existing.message,
     });
   }
 
   async wakeOnVisit(assetId: number): Promise<WakeAssetStatus> {
-    return this.wake(assetId, { bypassVisitThrottle: false });
+    return this.wake(assetId, { bypassVisitThrottle: false, resetTimer: false });
   }
 
   async wakeAfterBet(assetId: number): Promise<WakeAssetStatus> {
-    return this.wake(assetId, { bypassVisitThrottle: true });
+    return this.wake(assetId, { bypassVisitThrottle: true, resetTimer: false });
+  }
+
+  async retry(assetId: number): Promise<WakeAssetStatus> {
+    this.rateLimitedUntilMs = 0;
+    this.lastVisitAttemptByAsset.delete(assetId);
+    return this.wake(assetId, {
+      bypassVisitThrottle: true,
+      resetTimer: true,
+      ignoreRateLimit: true,
+    });
   }
 
   private async wake(
     assetId: number,
-    options: { bypassVisitThrottle: boolean },
+    options: {
+      bypassVisitThrottle: boolean;
+      resetTimer: boolean;
+      ignoreRateLimit?: boolean;
+    },
   ): Promise<WakeAssetStatus> {
     if (!Number.isInteger(assetId) || assetId <= 0) {
       return this.getStatus(assetId);
     }
 
     const nowMs = this.nowFn();
-    if (nowMs < this.rateLimitedUntilMs) {
+    if (!options.ignoreRateLimit && nowMs < this.rateLimitedUntilMs) {
       return this.getStatus(assetId);
     }
 
@@ -188,11 +229,26 @@ export class WorkerWakeClient {
     }
 
     this.lastVisitAttemptByAsset.set(assetId, nowMs);
+    const prevStatus = this.getStatus(assetId);
+    this.setStatus({
+      ...prevStatus,
+      failed: false,
+      inFlight: true,
+      wakeSucceededAtMs: options.resetTimer ? null : prevStatus.wakeSucceededAtMs,
+      message: options.resetTimer ? null : prevStatus.message,
+    });
 
     const requestPromise = (async (): Promise<WakeAssetStatus> => {
+      const controller =
+        typeof AbortController !== 'undefined' ? new AbortController() : null;
+      const abortTimer = controller
+        ? setTimeout(() => controller.abort(), WAKE_REQUEST_TIMEOUT_MS)
+        : null;
+
       try {
         const res = await this.fetchFn(`${this.baseUrl}/wake/${assetId}`, {
           method: 'POST',
+          ...(controller ? { signal: controller.signal } : {}),
         });
 
         if (res.status === 429) {
@@ -207,9 +263,12 @@ export class WorkerWakeClient {
             awake: false,
             notAwakeYet: true,
             paused: true,
+            failed: true,
+            inFlight: false,
+            wakeSucceededAtMs: null,
             rateLimitedUntilMs: this.rateLimitedUntilMs,
             lastAttemptAtMs: nowMs,
-            message: 'Rate limited',
+            message: WAKE_ERROR_MESSAGE,
           });
           await this.sleepFn(retryMs);
           return pausedStatus;
@@ -224,7 +283,18 @@ export class WorkerWakeClient {
         }
 
         if (!res.ok) {
-          return this.getStatus(assetId);
+          return this.setStatus({
+            assetId,
+            awake: false,
+            notAwakeYet: false,
+            paused: false,
+            failed: true,
+            inFlight: false,
+            wakeSucceededAtMs: null,
+            rateLimitedUntilMs: null,
+            lastAttemptAtMs: nowMs,
+            message: WAKE_ERROR_MESSAGE,
+          });
         }
 
         const obj =
@@ -234,20 +304,41 @@ export class WorkerWakeClient {
         const notAwakeYet = isNotAwakeResponse(payload, assetId);
         const paused = Boolean(obj?.paused === true);
         const msg = typeof obj?.message === 'string' ? obj.message : null;
+        const current = this.getStatus(assetId);
+        const wakeSucceededAtMs =
+          options.resetTimer || current.wakeSucceededAtMs === null
+            ? nowMs
+            : current.wakeSucceededAtMs;
 
         return this.setStatus({
           assetId,
           awake: !notAwakeYet,
           notAwakeYet,
           paused,
+          failed: false,
+          inFlight: false,
+          wakeSucceededAtMs,
           rateLimitedUntilMs: null,
           lastAttemptAtMs: nowMs,
           message: msg,
         });
       } catch {
-        // Non-blocking: contract polling remains source of truth
-        return this.getStatus(assetId);
+        return this.setStatus({
+          assetId,
+          awake: false,
+          notAwakeYet: false,
+          paused: false,
+          failed: true,
+          inFlight: false,
+          wakeSucceededAtMs: null,
+          rateLimitedUntilMs: null,
+          lastAttemptAtMs: nowMs,
+          message: WAKE_ERROR_MESSAGE,
+        });
       } finally {
+        if (abortTimer !== null) {
+          clearTimeout(abortTimer);
+        }
         this.inFlightByAsset.delete(assetId);
       }
     })();

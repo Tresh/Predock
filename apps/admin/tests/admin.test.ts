@@ -1,12 +1,18 @@
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import test from 'node:test';
+import type { Pool } from 'pg';
 import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts';
 import { createAdminApp } from '../src/server/app';
-import { verifyAuditChain } from '../src/server/audit';
+import { buildAuditHashInput, verifyAuditChain } from '../src/server/audit';
 import { RESIGN_FRESH_MS, SESSION_IDLE_MS, SESSION_MAX_MS } from '../src/server/auth';
 import type { ChainReader, MarketChainSnapshot } from '../src/server/chain';
-import { MemoryAdminStore } from '../src/server/store';
+import {
+  ADMIN_MIGRATION_FILES,
+  AUDIT_LOG_ADVISORY_LOCK_KEY,
+  MemoryAdminStore,
+  PgAdminStore,
+} from '../src/server/store';
 
 interface WalletActor {
   address: `0x${string}`;
@@ -726,4 +732,171 @@ test('Two-admin account management, idempotency replay, analytics privacy, and a
   } finally {
     await srv.close();
   }
+});
+
+test('Audit hash chain: 3 entries verify intact, temporary-copy mutation reports broken row id, and PgAdminStore uses pg_advisory_xact_lock + exact migration names', async () => {
+  // 1. Write 3 entries cleanly in an isolated store -> verify 'intact' locally & via /api/audit/verify
+  const fx = setupFixture();
+  const srv = await startTestServer(fx.app);
+  try {
+    const viewerToken = await signInActor(srv.baseUrl, fx.viewer1); // viewerToken adds 1st audit row -> total 3 after 2 explicit writes
+    await fx.store.appendAudit({
+      who: fx.admin1.address,
+      role: 'admin',
+      action: 'risk_setting.propose',
+      target: 'spot_deviation_ticks',
+      oldValue: 200,
+      newValue: 250,
+      result: 'pending_confirmation',
+    });
+    await fx.store.appendAudit({
+      who: fx.admin2.address,
+      role: 'admin',
+      action: 'risk_setting.confirm',
+      target: 'spot_deviation_ticks',
+      oldValue: 200,
+      newValue: 250,
+      result: 'ok',
+    });
+
+    assert.equal(fx.store.auditEntries.length, 3);
+    assert.equal(fx.store.auditEntries[0].prevHash, 'GENESIS');
+    assert.equal(fx.store.auditEntries[1].prevHash, fx.store.auditEntries[0].entryHash);
+    assert.equal(fx.store.auditEntries[2].prevHash, fx.store.auditEntries[1].entryHash);
+
+    // Fixed-order hash input includes created_at (ISO), who, role, action, target, old_value, new_value, result, prev_hash
+    const parsedInput = JSON.parse(buildAuditHashInput(fx.store.auditEntries[1])) as string[];
+    assert.equal(parsedInput.length, 9);
+    assert.equal(parsedInput[0], new Date(fx.store.auditEntries[1].createdAt).toISOString());
+    assert.equal(parsedInput[5], '200');
+    assert.equal(parsedInput[6], '250');
+    assert.equal(parsedInput[8], fx.store.auditEntries[0].entryHash);
+
+    // Read-only route /api/audit/verify returns 'intact'
+    const routeCheck = await apiReq<{
+      status: 'intact' | number;
+      intact: boolean;
+      checkedCount: number;
+      mismatchId: number | null;
+    }>(srv.baseUrl, '/api/audit/verify', { token: viewerToken });
+    assert.equal(routeCheck.status, 200);
+    assert.equal(routeCheck.data.status, 'intact');
+    assert.equal(routeCheck.data.intact, true);
+    assert.equal(routeCheck.data.checkedCount, 3);
+    assert.equal(routeCheck.data.mismatchId, null);
+
+    // Edit one value directly in a temporary copy of the table -> reports broken row id
+    const copyTable = fx.store.auditEntries.map((row) => ({ ...row }));
+    copyTable[1].newValue = 999;
+    const copyVerify = verifyAuditChain(copyTable);
+    assert.equal(copyVerify.status, copyTable[1].id);
+    assert.equal(copyVerify.intact, false);
+    assert.equal(copyVerify.mismatchId, copyTable[1].id);
+
+    // Original table remains intact
+    assert.equal(verifyAuditChain(fx.store.auditEntries).status, 'intact');
+  } finally {
+    await srv.close();
+  }
+
+  // 2. Verify PgAdminStore takes pg_advisory_xact_lock inside BEGIN/COMMIT and skips migrations properly
+  assert.deepEqual([...ADMIN_MIGRATION_FILES], ['001_admin_core.sql', '002_roles_and_worker.sql']);
+
+  const recordedQueries: Array<{ text: string; params?: unknown[] }> = [];
+  const mockPool = {
+    async connect() {
+      return {
+        async query(text: string, params?: unknown[]) {
+          recordedQueries.push({ text, params });
+          if (text.includes('SELECT current_user')) {
+            return {
+              rows: [
+                {
+                  current_user: 'predock_admin_login',
+                  has_admin_rw: true,
+                  has_migrations_table: true,
+                  has_admin_accounts: true,
+                  has_audit_log: true,
+                },
+              ],
+              rowCount: 1,
+            };
+          }
+          if (text.includes('SELECT version FROM schema_migrations')) {
+            return { rows: [{ version: params?.[0] }], rowCount: 1 };
+          }
+          if (text.includes('SELECT entry_hash FROM audit_log')) {
+            return { rows: [], rowCount: 0 };
+          }
+          if (text.includes('INSERT INTO audit_log')) {
+            return {
+              rows: [
+                {
+                  id: 1,
+                  who: params?.[0],
+                  role: params?.[1],
+                  created_at: params?.[2],
+                  action: params?.[3],
+                  target: params?.[4],
+                  old_value: params?.[5] ? JSON.parse(String(params[5])) : null,
+                  new_value: params?.[6] ? JSON.parse(String(params[6])) : null,
+                  result: params?.[7],
+                  prev_hash: params?.[8],
+                  entry_hash: params?.[9],
+                },
+              ],
+              rowCount: 1,
+            };
+          }
+          return { rows: [], rowCount: 0 };
+        },
+        release() {},
+      };
+    },
+  } as unknown as Pool;
+
+  const pgStore = new PgAdminStore(undefined, mockPool);
+  await pgStore.ensureInitialized();
+  await pgStore.appendAudit({
+    who: '0x0000000000000000000000000000000000000001',
+    role: 'admin',
+    action: 'auth.signin',
+    target: '0x0000000000000000000000000000000000000001',
+    result: 'ok',
+  });
+
+  const sqlTexts = recordedQueries.map((q) => q.text.trim());
+  const beginIdx = sqlTexts.indexOf('BEGIN');
+  const lockIdx = sqlTexts.findIndex((s) => s.includes('pg_advisory_xact_lock'));
+  const readIdx = sqlTexts.findIndex((s) => s.includes('SELECT entry_hash FROM audit_log'));
+  const insertIdx = sqlTexts.findIndex((s) => s.includes('INSERT INTO audit_log'));
+  const commitIdx = sqlTexts.indexOf('COMMIT');
+  assert.ok(beginIdx >= 0 && lockIdx > beginIdx && readIdx > lockIdx && insertIdx > readIdx && commitIdx > insertIdx);
+  assert.deepEqual(recordedQueries[lockIdx].params, [AUDIT_LOG_ADVISORY_LOCK_KEY]);
+  assert.equal(recordedQueries[insertIdx].params?.[8], 'GENESIS');
+
+  // Verify predock_app is rejected at startup
+  const appRolePool = {
+    async connect() {
+      return {
+        async query() {
+          return {
+            rows: [
+              {
+                current_user: 'predock_app',
+                has_admin_rw: false,
+                has_migrations_table: true,
+                has_admin_accounts: true,
+                has_audit_log: true,
+              },
+            ],
+            rowCount: 1,
+          };
+        },
+        release() {},
+      };
+    },
+  } as unknown as Pool;
+  const badRoleStore = new PgAdminStore(undefined, appRolePool);
+  await assert.rejects(() => badRoleStore.ensureInitialized(), /predock_app/);
 });

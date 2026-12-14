@@ -194,11 +194,22 @@ function toIso(value: unknown): string {
   return new Date().toISOString();
 }
 
+export const ADMIN_MIGRATION_FILES = [
+  '001_admin_core.sql',
+  '002_roles_and_worker.sql',
+] as const;
+
+export const AUDIT_LOG_ADVISORY_LOCK_KEY = 742910421;
+
 export class PgAdminStore implements AdminStore {
   private pool: Pool;
   private initialized = false;
 
-  constructor(connectionString?: string) {
+  constructor(connectionString?: string, poolOverride?: Pool) {
+    if (poolOverride) {
+      this.pool = poolOverride;
+      return;
+    }
     const url = (connectionString ?? process.env.NEON_DATABASE_URL ?? '').trim();
     if (!url) {
       throw new Error('NEON_DATABASE_URL is not configured');
@@ -221,26 +232,76 @@ export class PgAdminStore implements AdminStore {
 
     const client = await this.pool.connect();
     try {
-      await client.query(
-        'CREATE TABLE IF NOT EXISTS schema_migrations (version TEXT PRIMARY KEY, applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW())',
+      const checkRes = await client.query(
+        `SELECT current_user AS current_user,
+                CASE
+                  WHEN EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'predock_admin_rw')
+                  THEN pg_has_role(current_user, 'predock_admin_rw', 'MEMBER')
+                  ELSE FALSE
+                END AS has_admin_rw,
+                to_regclass('public.schema_migrations') IS NOT NULL AS has_migrations_table,
+                to_regclass('public.admin_accounts') IS NOT NULL AS has_admin_accounts,
+                to_regclass('public.audit_log') IS NOT NULL AS has_audit_log`,
       );
-      const files = fs
+      const meta = checkRes.rows[0] as
+        | {
+            current_user?: string;
+            has_admin_rw?: boolean;
+            has_migrations_table?: boolean;
+            has_admin_accounts?: boolean;
+            has_audit_log?: boolean;
+          }
+        | undefined;
+
+      const currentUser = String(meta?.current_user ?? '').toLowerCase();
+      if (currentUser === 'predock_app') {
+        throw new Error(
+          'FORBIDDEN:Admin server must not connect as predock_app; configure NEON_DATABASE_URL with predock_admin_login',
+        );
+      }
+      if (currentUser && currentUser !== 'predock_admin_login' && !meta?.has_admin_rw) {
+        console.warn(
+          `[PREDOCK Admin] Connected as "${currentUser}" instead of predock_admin_login (predock_admin_rw).`,
+        );
+      }
+
+      const filesOnDisk = fs
         .readdirSync(migrationsDir)
         .filter((f) => f.endsWith('.sql'))
         .sort();
+      const files = ADMIN_MIGRATION_FILES.filter((name) => filesOnDisk.includes(name));
+
+      const schemaReady = Boolean(meta?.has_admin_accounts && meta?.has_audit_log);
+      if (!meta?.has_migrations_table) {
+        await client.query(
+          'CREATE TABLE IF NOT EXISTS schema_migrations (version TEXT PRIMARY KEY, applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW())',
+        );
+      }
 
       for (const file of files) {
-        const applied = await client.query(
-          'SELECT version FROM schema_migrations WHERE version = $1 LIMIT 1',
-          [file],
-        );
-        if (applied.rowCount && applied.rowCount > 0) continue;
+        try {
+          const applied = await client.query(
+            'SELECT version FROM schema_migrations WHERE version = $1 LIMIT 1',
+            [file],
+          );
+          if (applied.rowCount && applied.rowCount > 0) continue;
+        } catch (err) {
+          const code = (err as { code?: string })?.code;
+          if (code === '42501' && schemaReady) {
+            this.initialized = true;
+            return;
+          }
+          throw err;
+        }
 
         const sql = fs.readFileSync(path.join(migrationsDir, file), 'utf8');
         await client.query('BEGIN');
         try {
           await client.query(sql);
-          await client.query('INSERT INTO schema_migrations (version) VALUES ($1)', [file]);
+          await client.query(
+            'INSERT INTO schema_migrations (version) VALUES ($1) ON CONFLICT (version) DO NOTHING',
+            [file],
+          );
           await client.query('COMMIT');
         } catch (err) {
           await client.query('ROLLBACK');
@@ -1052,10 +1113,12 @@ export class PgAdminStore implements AdminStore {
     client: PoolClient,
     input: AppendAuditInput,
   ): Promise<AuditEntry> {
-    await client.query('LOCK TABLE audit_log IN SHARE ROW EXCLUSIVE MODE');
+    await client.query('SELECT pg_advisory_xact_lock($1)', [AUDIT_LOG_ADVISORY_LOCK_KEY]);
     const latest = await client.query('SELECT entry_hash FROM audit_log ORDER BY id DESC LIMIT 1');
     const prevHash = latest.rows[0]?.entry_hash ? String(latest.rows[0].entry_hash) : 'GENESIS';
     const createdAt = new Date().toISOString();
+    const oldVal = input.oldValue ?? null;
+    const newVal = input.newValue ?? null;
     const entryHash = computeAuditEntryHash({
       prevHash,
       who: input.who,
@@ -1063,8 +1126,8 @@ export class PgAdminStore implements AdminStore {
       createdAt,
       action: input.action,
       target: input.target,
-      oldValue: input.oldValue ?? null,
-      newValue: input.newValue ?? null,
+      oldValue: oldVal,
+      newValue: newVal,
       result: input.result,
     });
     const ins = await client.query(
@@ -1077,8 +1140,8 @@ export class PgAdminStore implements AdminStore {
         createdAt,
         input.action,
         input.target,
-        JSON.stringify(input.oldValue ?? null),
-        JSON.stringify(input.newValue ?? null),
+        oldVal === null ? null : JSON.stringify(oldVal),
+        newVal === null ? null : JSON.stringify(newVal),
         input.result,
         prevHash,
         entryHash,

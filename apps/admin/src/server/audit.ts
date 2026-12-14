@@ -12,6 +12,36 @@ function canonicalize(value: unknown): string {
   return `{${keys.map((k) => `${JSON.stringify(k)}:${canonicalize(obj[k])}`).join(',')}}`;
 }
 
+export function buildAuditHashInput(input: {
+  prevHash: string;
+  who: string;
+  role: string;
+  createdAt: string;
+  action: string;
+  target: string;
+  oldValue: unknown;
+  newValue: unknown;
+  result: string;
+}): string {
+  const createdAtIso = new Date(input.createdAt).toISOString();
+  const oldJson =
+    input.oldValue === null || input.oldValue === undefined ? '' : canonicalize(input.oldValue);
+  const newJson =
+    input.newValue === null || input.newValue === undefined ? '' : canonicalize(input.newValue);
+
+  return JSON.stringify([
+    createdAtIso,
+    input.who.toLowerCase(),
+    input.role,
+    input.action,
+    input.target,
+    oldJson,
+    newJson,
+    input.result,
+    input.prevHash,
+  ]);
+}
+
 export function computeAuditEntryHash(input: {
   prevHash: string;
   who: string;
@@ -23,21 +53,12 @@ export function computeAuditEntryHash(input: {
   newValue: unknown;
   result: string;
 }): string {
-  const payload = canonicalize({
-    prevHash: input.prevHash,
-    who: input.who.toLowerCase(),
-    role: input.role,
-    createdAt: new Date(input.createdAt).toISOString(),
-    action: input.action,
-    target: input.target,
-    oldValue: input.oldValue ?? null,
-    newValue: input.newValue ?? null,
-    result: input.result,
-  });
+  const payload = buildAuditHashInput(input);
   return crypto.createHash('sha256').update(payload).digest('hex');
 }
 
 export function verifyAuditChain(entriesAsc: ReadonlyArray<AuditEntry>): {
+  status: 'intact' | number;
   intact: boolean;
   checkedCount: number;
   mismatchId: number | null;
@@ -47,6 +68,7 @@ export function verifyAuditChain(entriesAsc: ReadonlyArray<AuditEntry>): {
   for (const entry of entriesAsc) {
     if (entry.prevHash !== expectedPrev) {
       return {
+        status: entry.id,
         intact: false,
         checkedCount: entriesAsc.length,
         mismatchId: entry.id,
@@ -68,6 +90,7 @@ export function verifyAuditChain(entriesAsc: ReadonlyArray<AuditEntry>): {
 
     if (entry.entryHash !== expectedHash) {
       return {
+        status: entry.id,
         intact: false,
         checkedCount: entriesAsc.length,
         mismatchId: entry.id,
@@ -79,6 +102,7 @@ export function verifyAuditChain(entriesAsc: ReadonlyArray<AuditEntry>): {
   }
 
   return {
+    status: 'intact',
     intact: true,
     checkedCount: entriesAsc.length,
     mismatchId: null,

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AdminModal } from './components/AdminModal';
 import { AssetSelectorBar } from './components/AssetSelectorBar';
 import { BottomNav, type AppTab } from './components/BottomNav';
+import { ChartFullscreenModal } from './components/ChartFullscreenModal';
 import { ChatFeed } from './components/ChatFeed';
 import { ConnectModal, type AuthModalTab } from './components/ConnectModal';
 import { DesktopSidebar } from './components/DesktopSidebar';
@@ -229,6 +230,7 @@ function PredockGame({
   const duration: RoundDuration = 60;
   const [adminOpen, setAdminOpen] = useState(false);
   const [infoOpen, setInfoOpen] = useState(false);
+  const [chartFullscreenOpen, setChartFullscreenOpen] = useState(false);
   const [walletOpen, setWalletOpen] = useState(false);
   const [soundOn, setSoundOn] = useState(() => isSoundEnabled());
   const [winPopupOn, setWinPopupOn] = useState(() => isWinCelebrationEnabled());
@@ -902,6 +904,7 @@ function PredockGame({
                         error={poolChart.error}
                         entryMarker={activeEntryMarker}
                         soundEnabled={soundOn}
+                        onOpenFullscreen={() => setChartFullscreenOpen(true)}
                       />
 
                       <RoundPanel
@@ -1074,6 +1077,40 @@ function PredockGame({
               onLoadAdapter={fetchPriceAdapter}
             />
           )}
+
+          <ChartFullscreenModal
+            open={chartFullscreenOpen && activeTab === 'play' && legalPage === null}
+            onClose={() => setChartFullscreenOpen(false)}
+            assetTicker={selectedAsset?.ticker ?? ''}
+            poolAddress={selectedAsset?.pool ?? null}
+            points={poolChart.points}
+            secondTicks={poolChart.secondTicks}
+            summary={poolChart.summary}
+            livePrice={poolChart.livePrice}
+            marketStats={selectedMarketStats}
+            loading={poolChart.loading}
+            error={poolChart.error}
+            entryMarker={activeEntryMarker}
+            round={activeRound}
+            position={activePosition}
+            roundCap={roundCap}
+            assetConfig={
+              selectedAsset
+                ? assetConfigs[selectedAsset.id]
+                : activeRound
+                  ? assetConfigs[activeRound.assetId]
+                  : undefined
+            }
+            wakeStatus={wakeStatus}
+            authenticated={authenticated}
+            isWrongNetwork={isWrongNetwork}
+            txFeedback={txFeedback}
+            onResetTxFeedback={resetTxFeedback}
+            onConnectWallet={() => openConnectChooser()}
+            onSwitchNetwork={handleSwitchNetwork}
+            onPlaceBet={handlePlaceBet}
+            onClaim={handleClaim}
+          />
         </>
       )}
 

@@ -162,6 +162,26 @@ export interface EntryMarkerRenderInfo {
   projectedNetProfitUsdc: number;
 }
 
+export interface RoundLockReference {
+  roundId: string;
+  lockTimeSec: number;
+  endTimeSec: number;
+  lockPrice: number;
+  priceDiffUsd: number;
+  priceDiffPct: number;
+  leadingSide: number;
+  isEstimatedFromPool: boolean;
+}
+
+export interface RoundWatchRenderInfo {
+  lockX: number | null;
+  lockY: number;
+  endX: number | null;
+  priceDiffUsd: number;
+  priceDiffPct: number;
+  leadingSide: number;
+}
+
 export function parseGeckoTerminalOhlcv(
   payload: unknown,
   maxPoints: number = CURRENT_WINDOW_CANDLES,
@@ -1035,6 +1055,71 @@ export function computeEntryMarkerRenderInfo(
     isTied,
     projectedReturnUsdc,
     projectedNetProfitUsdc,
+  };
+}
+
+export function computeRoundWatchRenderInfo(
+  watch: RoundLockReference,
+  currentPrice: number,
+  points: PoolPricePoint[],
+  width: number,
+  height: number,
+  minPrice: number,
+  maxPrice: number,
+  padX = 6,
+  padY = 12,
+  padRight = padX,
+): RoundWatchRenderInfo | null {
+  if (
+    points.length === 0 ||
+    !Number.isFinite(watch.lockPrice) ||
+    watch.lockPrice <= 0
+  ) {
+    return null;
+  }
+
+  const plotW = width - padX - padRight;
+  const plotH = height - padY * 2;
+  const span = maxPrice - minPrice;
+
+  const mapY = (price: number): number => {
+    if (span <= 1e-9) return padY + plotH / 2;
+    const norm = Math.max(0, Math.min(1, (price - minPrice) / span));
+    return padY + (1 - norm) * plotH;
+  };
+
+  const firstTs = points[0].timestamp;
+  const lastTs = points[points.length - 1].timestamp;
+  const tsSpan = Math.max(1, lastTs - firstTs);
+
+  const lockX =
+    watch.lockTimeSec >= firstTs && watch.lockTimeSec <= lastTs
+      ? Number((padX + ((watch.lockTimeSec - firstTs) / tsSpan) * plotW).toFixed(2))
+      : null;
+
+  const endX =
+    watch.endTimeSec >= firstTs && watch.endTimeSec <= lastTs
+      ? Number((padX + ((watch.endTimeSec - firstTs) / tsSpan) * plotW).toFixed(2))
+      : null;
+
+  const lockY = Number(mapY(watch.lockPrice).toFixed(2));
+  const spot = Number.isFinite(currentPrice) && currentPrice > 0 ? currentPrice : watch.lockPrice;
+  const priceDiffUsd = spot - watch.lockPrice;
+  const priceDiffPct = (priceDiffUsd / watch.lockPrice) * 100;
+  const leadingSide =
+    priceDiffUsd > 1e-6
+      ? Side.Up
+      : priceDiffUsd < -1e-6
+        ? Side.Down
+        : Side.None;
+
+  return {
+    lockX,
+    lockY,
+    endX,
+    priceDiffUsd,
+    priceDiffPct,
+    leadingSide,
   };
 }
 

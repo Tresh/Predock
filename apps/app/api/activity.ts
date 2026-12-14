@@ -8,7 +8,7 @@ import {
   handleActivityPost,
   resolveNeonDatabaseUrl,
   type ActivityDbClient,
-} from './_lib/activityService';
+} from './_lib/activityService.js';
 
 let fallbackActivityDb: ActivityDbClient | null = null;
 

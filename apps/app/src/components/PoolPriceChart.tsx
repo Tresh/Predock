@@ -11,6 +11,7 @@ import {
   buildSparklineGeometry,
   computeEntryMarkerRenderInfo,
   computeLiveMarketCapUsd,
+  computeRoundWatchRenderInfo,
   formatCompactUsd,
   formatPctChange,
   formatUsdPrice,
@@ -20,6 +21,7 @@ import {
   type PoolMarketStats,
   type PoolPricePoint,
   type PoolPriceSummary,
+  type RoundLockReference,
 } from '../lib/poolChart';
 import { playPriceTickSound, playTapSound } from '../lib/soundEffects';
 
@@ -37,6 +39,7 @@ interface PoolPriceChartProps {
   loading: boolean;
   error: string | null;
   entryMarker?: ChartEntryMarker | null;
+  roundWatch?: RoundLockReference | null;
   soundEnabled?: boolean;
   onOpenFullscreen?: () => void;
 }
@@ -61,6 +64,7 @@ export function PoolPriceChart({
   loading,
   error,
   entryMarker = null,
+  roundWatch = null,
   soundEnabled = false,
   onOpenFullscreen,
 }: PoolPriceChartProps) {
@@ -98,10 +102,15 @@ export function PoolPriceChart({
     [points, secondTicks],
   );
 
-  const anchorPrices = useMemo(
-    () => (entryMarker && entryMarker.entryPrice > 0 ? [entryMarker.entryPrice] : undefined),
-    [entryMarker],
-  );
+  const anchorPrices = useMemo(() => {
+    const anchors: number[] = [];
+    if (entryMarker && entryMarker.entryPrice > 0) {
+      anchors.push(entryMarker.entryPrice);
+    } else if (roundWatch && roundWatch.lockPrice > 0) {
+      anchors.push(roundWatch.lockPrice);
+    }
+    return anchors.length > 0 ? anchors : undefined;
+  }, [entryMarker, roundWatch]);
 
   const summary = useMemo(
     () => summarizePoolPriceWindow(activePoints) ?? fallbackSummary,
@@ -153,6 +162,22 @@ export function PoolPriceChart({
     );
   }, [entryMarker, currentSpotPrice, activePoints, minPrice, maxPrice]);
 
+  const watchInfo = useMemo(() => {
+    if (entryInfo || !roundWatch || minPrice <= 0 || maxPrice <= 0) return null;
+    return computeRoundWatchRenderInfo(
+      roundWatch,
+      currentSpotPrice,
+      activePoints,
+      CHART_VIEW_W,
+      CHART_VIEW_H,
+      minPrice,
+      maxPrice,
+      PLOT_PAD_X,
+      PLOT_PAD_Y,
+      PLOT_PAD_RIGHT,
+    );
+  }, [entryInfo, roundWatch, currentSpotPrice, activePoints, minPrice, maxPrice]);
+
   const isUp = summary?.direction === 'up';
   const isDown = summary?.direction === 'down';
   const hasPriceMoved = Boolean(
@@ -164,11 +189,17 @@ export function PoolPriceChart({
     ? entryInfo.isWinning || entryInfo.isTied
       ? '#22C55E'
       : '#EF4444'
-    : isDown
-      ? '#EF4444'
-      : isUp && hasPriceMoved
+    : watchInfo
+      ? watchInfo.leadingSide === Side.Up
         ? '#22C55E'
-        : '#64748B';
+        : watchInfo.leadingSide === Side.Down
+          ? '#EF4444'
+          : '#64748B'
+      : isDown
+        ? '#EF4444'
+        : isUp && hasPriceMoved
+          ? '#22C55E'
+          : '#64748B';
 
   const changeTone = isDown
     ? 'text-red-600 dark:text-red-400 bg-red-500/10'
@@ -207,6 +238,15 @@ export function PoolPriceChart({
   const entryBadgeTopPct = entryInfo
     ? Math.max(12, Math.min(88, (entryInfo.entryY / CHART_VIEW_H) * 100))
     : 50;
+  const watchBadgeTopPct = watchInfo
+    ? Math.max(12, Math.min(88, (watchInfo.lockY / CHART_VIEW_H) * 100))
+    : 50;
+  const watchLineColor =
+    watchInfo?.leadingSide === Side.Up
+      ? '#22C55E'
+      : watchInfo?.leadingSide === Side.Down
+        ? '#EF4444'
+        : '#94A3B8';
 
   return (
     <section
@@ -232,6 +272,29 @@ export function PoolPriceChart({
           >
             Live
           </span>
+          {watchInfo && roundWatch && (
+            <>
+              <span className="text-slate-300 dark:text-slate-700" aria-hidden="true">
+                ·
+              </span>
+              <span
+                data-testid="chart-watch-leader"
+                className={`text-xs font-mono font-semibold whitespace-nowrap truncate ${
+                  watchInfo.leadingSide === Side.Up
+                    ? 'text-green-600 dark:text-green-400'
+                    : watchInfo.leadingSide === Side.Down
+                      ? 'text-red-600 dark:text-red-400'
+                      : 'text-slate-500 dark:text-slate-400'
+                }`}
+              >
+                {watchInfo.leadingSide === Side.Up
+                  ? 'UP ahead'
+                  : watchInfo.leadingSide === Side.Down
+                    ? 'DOWN ahead'
+                    : 'Even at lock'}
+              </span>
+            </>
+          )}
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
@@ -430,6 +493,24 @@ export function PoolPriceChart({
                   </g>
                 )}
 
+                {/* Dashed horizontal lock-price guide for spectators watching a running round */}
+                {watchInfo && (
+                  <g data-testid="chart-watch-marker">
+                    <line
+                      data-testid="chart-watch-horizontal-line"
+                      x1={PLOT_PAD_X}
+                      y1={watchInfo.lockY}
+                      x2={CHART_VIEW_W - PLOT_PAD_RIGHT}
+                      y2={watchInfo.lockY}
+                      stroke={watchLineColor}
+                      strokeOpacity="0.75"
+                      strokeWidth="1.4"
+                      strokeDasharray="5 4"
+                      vectorEffect="non-scaling-stroke"
+                    />
+                  </g>
+                )}
+
                 {/* Subtle crosshair vertical + horizontal lines on pointer scrub */}
                 {hoverPointCoords && (
                   <>
@@ -493,6 +574,20 @@ export function PoolPriceChart({
                 />
               )}
 
+              {/* Circular lock-start dot for spectators watching running round */}
+              {watchInfo && watchInfo.lockX !== null && (
+                <span
+                  data-testid="chart-watch-dot"
+                  aria-hidden="true"
+                  style={{
+                    left: `${(watchInfo.lockX / CHART_VIEW_W) * 100}%`,
+                    top: `${(watchInfo.lockY / CHART_VIEW_H) * 100}%`,
+                    backgroundColor: watchLineColor,
+                  }}
+                  className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 w-2.5 h-2.5 rounded-full border border-white dark:border-[#08090A]"
+                />
+              )}
+
               {/* Circular scrub point indicator */}
               {hoverPointCoords && (
                 <span
@@ -531,11 +626,17 @@ export function PoolPriceChart({
                       ? entryInfo.isWinning || entryInfo.isTied
                         ? 'bg-[#22C55E] text-[#04150B]'
                         : 'bg-[#EF4444] text-white'
-                      : isDown
-                        ? 'bg-[#EF4444] text-white'
-                        : isUp && hasPriceMoved
+                      : watchInfo
+                        ? watchInfo.leadingSide === Side.Up
                           ? 'bg-[#22C55E] text-[#04150B]'
-                          : 'bg-slate-700 text-white dark:bg-slate-200 dark:text-slate-900'
+                          : watchInfo.leadingSide === Side.Down
+                            ? 'bg-[#EF4444] text-white'
+                            : 'bg-slate-700 text-white dark:bg-slate-200 dark:text-slate-900'
+                        : isDown
+                          ? 'bg-[#EF4444] text-white'
+                          : isUp && hasPriceMoved
+                            ? 'bg-[#22C55E] text-[#04150B]'
+                            : 'bg-slate-700 text-white dark:bg-slate-200 dark:text-slate-900'
                   }`}
                 >
                   {formatUsdPrice(currentSpotPrice)}
@@ -554,6 +655,17 @@ export function PoolPriceChart({
                   }`}
                 >
                   In {formatUsdPrice(entryMarker.entryPrice)}
+                </div>
+              )}
+
+              {watchInfo &&
+                roundWatch &&
+                Math.abs(liveBadgeTopPct - watchBadgeTopPct) >= 18 && (
+                <div
+                  style={{ top: `${watchBadgeTopPct.toFixed(2)}%` }}
+                  className="pointer-events-none absolute right-1 -translate-y-1/2 px-1 py-0.5 rounded border border-slate-300/80 dark:border-white/20 font-mono font-semibold text-[9px] tabular-nums whitespace-nowrap bg-white/95 dark:bg-[#141517]/95 text-slate-700 dark:text-slate-200"
+                >
+                  Lock {formatUsdPrice(roundWatch.lockPrice)}
                 </div>
               )}
             </div>

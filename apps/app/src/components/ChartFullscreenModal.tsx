@@ -32,8 +32,10 @@ import {
   buildSparklineGeometry,
   computeEntryMarkerRenderInfo,
   computeLiveMarketCapUsd,
+  computeRoundWatchRenderInfo,
   formatCandleTime,
   formatCompactUsd,
+  formatShortSignedUsd,
   formatUsdChange,
   formatUsdPrice,
   getFullChartWebUrl,
@@ -45,13 +47,14 @@ import {
   type PoolMarketStats,
   type PoolPricePoint,
   type PoolPriceSummary,
+  type RoundLockReference,
 } from '../lib/poolChart';
 import {
+  computePoolSplit,
   estimateSidePayoutUsdc,
   formatDollarNumber,
   formatDollarUsdc,
-  getCountdownInfo,
-  getSharedRoundCountdown,
+  getRoundDisplayState,
   isPositionClaimable,
   parseUsdcInput,
   validateStake,
@@ -79,6 +82,7 @@ interface ChartFullscreenModalProps {
   loading: boolean;
   error: string | null;
   entryMarker?: ChartEntryMarker | null;
+  roundWatch?: RoundLockReference | null;
   round: RoundData | null;
   position: PositionData | undefined;
   roundCap: bigint | null;
@@ -123,6 +127,7 @@ export function ChartFullscreenModal({
   loading,
   error,
   entryMarker = null,
+  roundWatch = null,
   round,
   position,
   roundCap,
@@ -204,10 +209,15 @@ export function ChartFullscreenModal({
     [timeframe, points, secondTicks, visualMode],
   );
 
-  const anchorPrices = useMemo(
-    () => (entryMarker && entryMarker.entryPrice > 0 ? [entryMarker.entryPrice] : undefined),
-    [entryMarker],
-  );
+  const anchorPrices = useMemo(() => {
+    const anchors: number[] = [];
+    if (entryMarker && entryMarker.entryPrice > 0) {
+      anchors.push(entryMarker.entryPrice);
+    } else if (roundWatch && roundWatch.lockPrice > 0) {
+      anchors.push(roundWatch.lockPrice);
+    }
+    return anchors.length > 0 ? anchors : undefined;
+  }, [entryMarker, roundWatch]);
 
   const summary = useMemo(
     () => summarizePoolPriceWindow(activePoints) ?? fallbackSummary,
@@ -282,6 +292,22 @@ export function ChartFullscreenModal({
       FS_PAD_RIGHT,
     );
   }, [entryMarker, currentSpotPrice, activePoints, minPrice, maxPrice]);
+
+  const watchInfo = useMemo(() => {
+    if (entryInfo || !roundWatch || minPrice <= 0 || maxPrice <= 0) return null;
+    return computeRoundWatchRenderInfo(
+      roundWatch,
+      currentSpotPrice,
+      activePoints,
+      FS_VIEW_W,
+      FS_VIEW_H,
+      minPrice,
+      maxPrice,
+      FS_PAD_X,
+      FS_PAD_Y,
+      FS_PAD_RIGHT,
+    );
+  }, [entryInfo, roundWatch, currentSpotPrice, activePoints, minPrice, maxPrice]);
 
   const mapPriceToSvgY = (price: number): number => {
     const plotH = FS_VIEW_H - FS_PAD_Y * 2;
@@ -359,29 +385,25 @@ export function ChartFullscreenModal({
     [parsedStake, existingAmount, effectiveMinStake, effectiveMaxStake, roundCap, currentPot],
   );
 
-  const isBettingOpen = Boolean(round && round.phase === RoundPhase.Betting);
+  const displayState = getRoundDisplayState(round, nowSeconds);
+  const {
+    isBettingActive,
+    isRunningRound,
+    isSettlingWithBets,
+    isWaitingForNextRound,
+    activeSecondsLeft,
+    activeFormatted,
+    nextRoundLabel,
+  } = displayState;
+  const isBettingOpen = Boolean(round && round.phase === RoundPhase.Betting && isBettingActive);
   const currentRoundClaimable = Boolean(
     round && isPositionClaimable(round.status, round.outcome, position),
   );
-  const countdown = getCountdownInfo(round, nowSeconds);
-  const sharedCountdown = getSharedRoundCountdown(nowSeconds);
-  const isBettingActive = Boolean(isBettingOpen && countdown.secondsLeft > 0);
-  const isLockedCounting = Boolean(
-    round && round.phase === RoundPhase.Locked && countdown.secondsLeft > 0,
-  );
-  const isLockTransition = Boolean(
-    round &&
-      round.phase === RoundPhase.Betting &&
-      countdown.secondsLeft <= 0 &&
-      nowSeconds < Number(round.endTime),
-  );
-  const isWaitingForNextRound =
-    !isBettingActive && !isLockedCounting && !isLockTransition;
   const wakeFailed = Boolean(wakeStatus?.failed);
   const wakeInFlight = Boolean(wakeStatus?.inFlight);
   const isWakeTimedOut = Boolean(waitingTimedOut && !wakeFailed && !wakeInFlight);
   const stopWaitingSpinner = Boolean(
-    isWaitingForNextRound && !isLockTransition && (wakeFailed || isWakeTimedOut),
+    isWaitingForNextRound && (wakeFailed || isWakeTimedOut),
   );
   const isBusy =
     txFeedback.stage === 'confirm_wallet' || txFeedback.stage === 'pending';
@@ -389,6 +411,7 @@ export function ChartFullscreenModal({
   const effectiveFeeBps = round?.feeBps ?? 300;
   const effectiveUpPool = round?.upPool ?? 0n;
   const effectiveDownPool = round?.downPool ?? 0n;
+  const poolSplit = computePoolSplit(effectiveUpPool, effectiveDownPool);
   const stakeForEstimate = parsedStake && parsedStake > 0n ? parsedStake : 1_000_000n;
   const upPayoutDisplay = estimateSidePayoutUsdc(
     effectiveUpPool,
@@ -452,11 +475,17 @@ export function ChartFullscreenModal({
     ? entryInfo.isWinning || entryInfo.isTied
       ? '#22C55E'
       : '#EF4444'
-    : isDown
-      ? '#EF4444'
-      : isUp && hasPriceMoved
+    : watchInfo
+      ? watchInfo.leadingSide === Side.Up
         ? '#22C55E'
-        : '#64748B';
+        : watchInfo.leadingSide === Side.Down
+          ? '#EF4444'
+          : '#64748B'
+      : isDown
+        ? '#EF4444'
+        : isUp && hasPriceMoved
+          ? '#22C55E'
+          : '#64748B';
   const changeTone = isDown
     ? 'text-red-600 dark:text-red-400 bg-red-500/10'
     : isUp && hasPriceMoved
@@ -467,6 +496,12 @@ export function ChartFullscreenModal({
   const aboveColor = entryIsUpBet ? '#22C55E' : '#EF4444';
   const belowColor = entryIsUpBet ? '#EF4444' : '#22C55E';
   const entryLineColor = entryIsUpBet ? '#22C55E' : '#EF4444';
+  const watchLineColor =
+    watchInfo?.leadingSide === Side.Up
+      ? '#22C55E'
+      : watchInfo?.leadingSide === Side.Down
+        ? '#EF4444'
+        : '#94A3B8';
 
   const displayTicker = assetTicker || 'Market';
   const fullChartUrl = poolAddress
@@ -476,6 +511,9 @@ export function ChartFullscreenModal({
   const liveBadgeTopPct = Math.max(8, Math.min(92, (currentLiveY / FS_VIEW_H) * 100));
   const entryBadgeTopPct = entryInfo
     ? Math.max(8, Math.min(92, (entryInfo.entryY / FS_VIEW_H) * 100))
+    : 50;
+  const watchBadgeTopPct = watchInfo
+    ? Math.max(8, Math.min(92, (watchInfo.lockY / FS_VIEW_H) * 100))
     : 50;
 
   const handlePointerMove = (e: React.PointerEvent<SVGSVGElement>) => {
@@ -493,10 +531,9 @@ export function ChartFullscreenModal({
   };
 
   const isUrgent =
-    Boolean(round) &&
-    (round!.phase === RoundPhase.Betting || round!.phase === RoundPhase.Locked) &&
-    countdown.secondsLeft > 0 &&
-    countdown.secondsLeft <= 10;
+    (isBettingActive || isRunningRound) &&
+    activeSecondsLeft > 0 &&
+    activeSecondsLeft <= 10;
 
   return (
     <div
@@ -504,10 +541,10 @@ export function ChartFullscreenModal({
       aria-modal="true"
       aria-label={`${displayTicker} full screen interactive chart`}
       data-testid="chart-fullscreen-modal"
-      className="fixed inset-0 z-[45] h-[100dvh] w-full bg-[#F4F6F8] dark:bg-[#08090A] text-slate-900 dark:text-slate-100 flex flex-col overflow-hidden"
+      className="fixed inset-0 z-[45] h-[100dvh] w-full bg-[#DCE4EE] dark:bg-[#050608] text-slate-900 dark:text-slate-100 flex flex-col overflow-hidden"
     >
       {/* Top Header: Ticker, Live Price, Change, MCap, DexScreener link, Exit button */}
-      <header className="shrink-0 bg-white dark:bg-[#141517] border-b border-slate-200/80 dark:border-white/[0.06] px-3 sm:px-5 py-2.5 flex items-center justify-between gap-2">
+      <header className="shrink-0 bg-white/95 dark:bg-[#111318] border-b border-slate-300/70 dark:border-white/[0.08] px-3 sm:px-5 py-2.5 flex items-center justify-between gap-2">
         <div className="flex items-center flex-wrap gap-x-2.5 gap-y-1 min-w-0">
           <div className="flex items-baseline gap-2 min-w-0">
             <h2 className="font-display font-black text-base sm:text-lg tracking-tight text-slate-900 dark:text-white whitespace-nowrap">
@@ -532,7 +569,7 @@ export function ChartFullscreenModal({
           )}
 
           {shownMarketCapUsd !== null && (
-            <span className="hidden sm:inline font-mono text-xs text-slate-500 dark:text-slate-400 tabular-nums whitespace-nowrap">
+            <span className="hidden sm:inline font-mono text-xs text-slate-600 dark:text-slate-400 tabular-nums whitespace-nowrap">
               MCap {formatCompactUsd(shownMarketCapUsd)}
             </span>
           )}
@@ -546,7 +583,7 @@ export function ChartFullscreenModal({
               rel="noopener noreferrer"
               data-testid="full-chart-link"
               aria-label={`Open ${displayTicker} on DexScreener`}
-              className="h-9 px-2.5 sm:px-3 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-white/[0.06] dark:hover:bg-white/[0.11] text-xs font-semibold text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
+              className="h-9 px-2.5 sm:px-3 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-white/[0.07] dark:hover:bg-white/[0.12] border border-slate-200/80 dark:border-white/[0.08] text-xs font-semibold text-slate-700 hover:text-slate-950 dark:text-slate-200 dark:hover:text-white inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
             >
               <span className="hidden sm:inline">DexScreener</span>
               <ExternalLink className="w-3.5 h-3.5 shrink-0" />
@@ -577,7 +614,7 @@ export function ChartFullscreenModal({
             <div
               role="group"
               aria-label="Chart timeframe"
-              className="inline-flex items-center rounded-xl bg-white dark:bg-[#141517] border border-slate-200/80 dark:border-white/[0.08] p-0.5"
+              className="inline-flex items-center rounded-xl bg-white/90 dark:bg-[#141517] border border-slate-300/70 dark:border-white/[0.08] p-0.5 shadow-2xs"
             >
               {TIMEFRAME_OPTIONS.map((opt) => {
                 const active = timeframe === opt.id;
@@ -594,8 +631,8 @@ export function ChartFullscreenModal({
                     }}
                     className={`px-3 py-1 rounded-lg font-mono text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
                       active
-                        ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-950'
-                        : 'text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
+                        ? 'bg-slate-900 text-white dark:bg-[#22C55E] dark:text-[#04150B]'
+                        : 'text-slate-600 hover:text-slate-950 dark:text-slate-400 dark:hover:text-white'
                     }`}
                   >
                     {opt.label}
@@ -607,7 +644,7 @@ export function ChartFullscreenModal({
             <div
               role="group"
               aria-label="Chart style"
-              className="inline-flex items-center rounded-xl bg-white dark:bg-[#141517] border border-slate-200/80 dark:border-white/[0.08] p-0.5"
+              className="inline-flex items-center rounded-xl bg-white/90 dark:bg-[#141517] border border-slate-300/70 dark:border-white/[0.08] p-0.5 shadow-2xs"
             >
               <button
                 type="button"
@@ -621,8 +658,8 @@ export function ChartFullscreenModal({
                 }}
                 className={`px-2.5 py-1 rounded-lg inline-flex items-center gap-1 text-xs font-semibold transition-colors cursor-pointer ${
                   visualMode === 'line'
-                    ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-950'
-                    : 'text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
+                    ? 'bg-slate-900 text-white dark:bg-[#22C55E] dark:text-[#04150B]'
+                    : 'text-slate-600 hover:text-slate-950 dark:text-slate-400 dark:hover:text-white'
                 }`}
               >
                 <Activity className="w-3.5 h-3.5" />
@@ -640,8 +677,8 @@ export function ChartFullscreenModal({
                 }}
                 className={`px-2.5 py-1 rounded-lg inline-flex items-center gap-1 text-xs font-semibold transition-colors cursor-pointer ${
                   visualMode === 'candles'
-                    ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-950'
-                    : 'text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
+                    ? 'bg-slate-900 text-white dark:bg-[#22C55E] dark:text-[#04150B]'
+                    : 'text-slate-600 hover:text-slate-950 dark:text-slate-400 dark:hover:text-white'
                 }`}
               >
                 <CandlestickChart className="w-3.5 h-3.5" />
@@ -650,46 +687,70 @@ export function ChartFullscreenModal({
             </div>
           </div>
 
-          {/* Unboxed High / Low / Avg / Signal details */}
+          {/* Unboxed High / Low / Avg / Range Meter */}
           {analysis && !error && (
-            <div className="flex items-center flex-wrap gap-x-2.5 gap-y-1 font-mono text-[11px] sm:text-xs text-slate-600 dark:text-slate-300 tabular-nums">
+            <div className="flex items-center flex-wrap gap-x-2.5 gap-y-1 font-mono text-[11px] sm:text-xs text-slate-700 dark:text-slate-300 tabular-nums">
               <span>H {formatUsdPrice(analysis.high)}</span>
-              <span className="text-slate-300 dark:text-slate-700" aria-hidden="true">
+              <span className="text-slate-400 dark:text-slate-600" aria-hidden="true">
                 ·
               </span>
               <span>L {formatUsdPrice(analysis.low)}</span>
-              <span className="hidden sm:inline text-slate-300 dark:text-slate-700" aria-hidden="true">
+              <span className="hidden sm:inline text-slate-400 dark:text-slate-600" aria-hidden="true">
                 ·
               </span>
               <span className="hidden sm:inline">Avg {formatUsdPrice(analysis.average)}</span>
-              <span className="hidden md:inline text-slate-300 dark:text-slate-700" aria-hidden="true">
-                ·
-              </span>
-              <span
-                className={`hidden md:inline font-semibold ${
-                  analysis.signal === 'Bullish'
-                    ? 'text-green-600 dark:text-green-400'
-                    : analysis.signal === 'Bearish'
-                      ? 'text-red-600 dark:text-red-400'
-                      : 'text-slate-500 dark:text-slate-400'
-                }`}
+              <div
+                className="hidden md:flex items-center gap-1.5 pl-1"
+                title={`Price at ${analysis.rangePositionPct}% of ${timeframeLabel} range`}
               >
-                {analysis.signal}
-              </span>
+                <div className="w-16 h-1.5 rounded-full bg-slate-300/80 dark:bg-white/[0.1] overflow-hidden">
+                  <div
+                    style={{ width: `${Math.max(6, Math.min(100, analysis.rangePositionPct))}%` }}
+                    className={`h-full rounded-full ${
+                      isDown
+                        ? 'bg-[#EF4444]'
+                        : isUp && hasPriceMoved
+                          ? 'bg-[#22C55E]'
+                          : 'bg-slate-500'
+                    }`}
+                  />
+                </div>
+                <span
+                  className={`font-semibold ${
+                    analysis.signal === 'Bullish'
+                      ? 'text-green-700 dark:text-green-400'
+                      : analysis.signal === 'Bearish'
+                        ? 'text-red-600 dark:text-red-400'
+                        : 'text-slate-600 dark:text-slate-400'
+                  }`}
+                >
+                  {analysis.signal}
+                </span>
+              </div>
             </div>
           )}
         </div>
 
-        {/* Interactive Chart Canvas Card */}
-        <div className="relative flex-1 min-h-[190px] w-full rounded-2xl bg-white dark:bg-[#141517] border border-slate-200/80 dark:border-white/[0.06] overflow-hidden flex flex-col">
+        {/* High-Contrast Obsidian Trading Canvas Card */}
+        <div
+          className="relative flex-1 min-h-[200px] w-full rounded-2xl bg-[#0B0F17] text-slate-100 border border-slate-800/90 dark:border-white/[0.08] overflow-hidden flex flex-col shadow-sm"
+          style={{
+            backgroundImage:
+              strokeColor === '#22C55E'
+                ? 'radial-gradient(85% 65% at 75% 20%, rgba(34, 197, 94, 0.14), rgba(11, 15, 23, 0) 70%)'
+                : strokeColor === '#EF4444'
+                  ? 'radial-gradient(85% 65% at 75% 20%, rgba(239, 68, 68, 0.14), rgba(11, 15, 23, 0) 70%)'
+                  : 'radial-gradient(85% 65% at 75% 20%, rgba(100, 116, 139, 0.12), rgba(11, 15, 23, 0) 70%)',
+          }}
+        >
           {loading && activePoints.length === 0 ? (
-            <div className="flex-1 flex items-center justify-center gap-2 text-sm text-slate-500 dark:text-slate-400">
+            <div className="flex-1 flex items-center justify-center gap-2 text-sm text-slate-300">
               <Loader2 className="w-4 h-4 animate-spin text-[#22C55E]" />
               <span>Loading {displayTicker} chart...</span>
             </div>
           ) : error || !activeGeomBounds ? (
             <div className="flex-1 flex items-center justify-center">
-              <p className="text-sm font-medium text-slate-500 dark:text-slate-400 px-4 text-center">
+              <p className="text-sm font-medium text-slate-400 px-4 text-center">
                 Chart unavailable right now
               </p>
             </div>
@@ -710,7 +771,8 @@ export function ChartFullscreenModal({
                   >
                     <defs>
                       <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stopColor={strokeColor} stopOpacity="0.22" />
+                        <stop offset="0%" stopColor={strokeColor} stopOpacity="0.34" />
+                        <stop offset="65%" stopColor={strokeColor} stopOpacity="0.10" />
                         <stop offset="100%" stopColor={strokeColor} stopOpacity="0.01" />
                       </linearGradient>
 
@@ -731,20 +793,37 @@ export function ChartFullscreenModal({
                       )}
                     </defs>
 
-                    {/* 5 horizontal gridlines */}
+                    {/* 5 horizontal coordinate gridlines */}
                     {[0, 0.25, 0.5, 0.75, 1].map((frac) => {
                       const gy = FS_PAD_Y + frac * (FS_VIEW_H - FS_PAD_Y * 2);
                       return (
                         <line
-                          key={frac}
+                          key={`h-${frac}`}
                           x1={FS_PAD_X}
                           y1={gy}
                           x2={FS_VIEW_W - FS_PAD_RIGHT}
                           y2={gy}
-                          stroke="currentColor"
-                          className="text-slate-200/80 dark:text-white/[0.06]"
+                          stroke="rgba(255, 255, 255, 0.065)"
                           strokeWidth="1"
                           strokeDasharray="3 4"
+                          vectorEffect="non-scaling-stroke"
+                        />
+                      );
+                    })}
+
+                    {/* Subtle vertical time gridlines matching bottom timestamps */}
+                    {[0.25, 0.5, 0.75].map((frac) => {
+                      const gx = FS_PAD_X + frac * (FS_VIEW_W - FS_PAD_X - FS_PAD_RIGHT);
+                      return (
+                        <line
+                          key={`v-${frac}`}
+                          x1={gx}
+                          y1={FS_PAD_Y}
+                          x2={gx}
+                          y2={FS_VIEW_H - FS_PAD_Y}
+                          stroke="rgba(255, 255, 255, 0.045)"
+                          strokeWidth="1"
+                          strokeDasharray="3 5"
                           vectorEffect="non-scaling-stroke"
                         />
                       );
@@ -758,7 +837,7 @@ export function ChartFullscreenModal({
                         x2={FS_VIEW_W - FS_PAD_RIGHT}
                         y2={currentLiveY}
                         stroke={strokeColor}
-                        strokeOpacity="0.35"
+                        strokeOpacity="0.45"
                         strokeWidth="1"
                         strokeDasharray="4 4"
                         vectorEffect="non-scaling-stroke"
@@ -858,7 +937,17 @@ export function ChartFullscreenModal({
                             d={lineGeom.linePath}
                             fill="none"
                             stroke={strokeColor}
-                            strokeWidth="2.2"
+                            strokeOpacity="0.22"
+                            strokeWidth="6"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            vectorEffect="non-scaling-stroke"
+                          />
+                          <path
+                            d={lineGeom.linePath}
+                            fill="none"
+                            stroke={strokeColor}
+                            strokeWidth="2.4"
                             strokeLinecap="round"
                             strokeLinejoin="round"
                             vectorEffect="non-scaling-stroke"
@@ -881,6 +970,21 @@ export function ChartFullscreenModal({
                       />
                     )}
 
+                    {/* Spectator lock-price horizontal guide for running round */}
+                    {watchInfo && (
+                      <line
+                        x1={FS_PAD_X}
+                        y1={watchInfo.lockY}
+                        x2={FS_VIEW_W - FS_PAD_RIGHT}
+                        y2={watchInfo.lockY}
+                        stroke={watchLineColor}
+                        strokeOpacity="0.8"
+                        strokeWidth="1.5"
+                        strokeDasharray="6 4"
+                        vectorEffect="non-scaling-stroke"
+                      />
+                    )}
+
                     {/* Crosshair lines */}
                     {hoverPointCoords && (
                       <g>
@@ -889,8 +993,7 @@ export function ChartFullscreenModal({
                           y1={6}
                           x2={hoverPointCoords.x}
                           y2={FS_VIEW_H - 6}
-                          stroke="currentColor"
-                          className="text-slate-400 dark:text-slate-500"
+                          stroke="rgba(226, 232, 240, 0.45)"
                           strokeWidth="1"
                           strokeDasharray="3 3"
                           vectorEffect="non-scaling-stroke"
@@ -900,8 +1003,7 @@ export function ChartFullscreenModal({
                           y1={hoverPointCoords.y}
                           x2={FS_VIEW_W - FS_PAD_RIGHT}
                           y2={hoverPointCoords.y}
-                          stroke="currentColor"
-                          className="text-slate-400/75 dark:text-slate-500/75"
+                          stroke="rgba(226, 232, 240, 0.35)"
                           strokeWidth="1"
                           strokeDasharray="3 3"
                           vectorEffect="non-scaling-stroke"
@@ -920,7 +1022,7 @@ export function ChartFullscreenModal({
                           top: `${(lineGeom.lastY / FS_VIEW_H) * 100}%`,
                           backgroundColor: strokeColor,
                         }}
-                        className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 w-4 h-4 rounded-full opacity-25"
+                        className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 w-5 h-5 rounded-full opacity-30"
                       />
                       <span
                         aria-hidden="true"
@@ -929,7 +1031,7 @@ export function ChartFullscreenModal({
                           top: `${(lineGeom.lastY / FS_VIEW_H) * 100}%`,
                           backgroundColor: strokeColor,
                         }}
-                        className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 w-2.5 h-2.5 rounded-full"
+                        className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 w-2.5 h-2.5 rounded-full ring-2 ring-[#0B0F17]"
                       />
                     </>
                   )}
@@ -942,7 +1044,19 @@ export function ChartFullscreenModal({
                         top: `${(entryInfo.entryY / FS_VIEW_H) * 100}%`,
                         backgroundColor: entryLineColor,
                       }}
-                      className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 w-3 h-3 rounded-full border-2 border-white dark:border-[#141517]"
+                      className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 w-3 h-3 rounded-full border-2 border-[#0B0F17]"
+                    />
+                  )}
+
+                  {watchInfo && watchInfo.lockX !== null && (
+                    <span
+                      aria-hidden="true"
+                      style={{
+                        left: `${(watchInfo.lockX / FS_VIEW_W) * 100}%`,
+                        top: `${(watchInfo.lockY / FS_VIEW_H) * 100}%`,
+                        backgroundColor: watchLineColor,
+                      }}
+                      className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 w-3 h-3 rounded-full border-2 border-[#0B0F17]"
                     />
                   )}
 
@@ -954,7 +1068,7 @@ export function ChartFullscreenModal({
                         top: `${(hoverPointCoords.y / FS_VIEW_H) * 100}%`,
                         backgroundColor: strokeColor,
                       }}
-                      className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 w-3 h-3 rounded-full border-2 border-white dark:border-[#141517]"
+                      className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 w-3 h-3 rounded-full border-2 border-white"
                     />
                   )}
 
@@ -962,9 +1076,9 @@ export function ChartFullscreenModal({
                   {inspectedPoint ? (
                     <div
                       data-testid="fs-chart-inspect-readout"
-                      className="pointer-events-none absolute top-2.5 left-3 px-2.5 py-1 rounded-lg bg-white/95 dark:bg-[#0D0E10]/95 border border-slate-200/80 dark:border-white/[0.1] font-mono text-[11px] sm:text-xs text-slate-700 dark:text-slate-200 tabular-nums flex flex-wrap items-center gap-x-2.5 gap-y-0.5 shadow-xs"
+                      className="pointer-events-none absolute top-2.5 left-3 px-2.5 py-1 rounded-lg bg-[#111827]/95 border border-white/[0.14] font-mono text-[11px] sm:text-xs text-slate-200 tabular-nums flex flex-wrap items-center gap-x-2.5 gap-y-0.5 shadow-sm"
                     >
-                      <span className="font-semibold text-slate-500 dark:text-slate-400">
+                      <span className="font-semibold text-slate-400">
                         {formatCandleTime(inspectedPoint.timestamp, true)}
                       </span>
                       {visualMode === 'candles' ? (
@@ -972,59 +1086,81 @@ export function ChartFullscreenModal({
                           O {formatUsdPrice(inspectedPoint.open ?? inspectedPoint.close)} · H{' '}
                           {formatUsdPrice(inspectedPoint.high ?? inspectedPoint.close)} · L{' '}
                           {formatUsdPrice(inspectedPoint.low ?? inspectedPoint.close)} · C{' '}
-                          <strong className="text-slate-950 dark:text-white">
+                          <strong className="text-white">
                             {formatUsdPrice(inspectedPoint.close)}
                           </strong>
                         </span>
                       ) : (
-                        <span className="font-bold text-slate-950 dark:text-white">
+                        <span className="font-bold text-white">
                           {formatUsdPrice(inspectedPoint.close)}
                         </span>
                       )}
                     </div>
-                  ) : (
-                    entryInfo &&
-                    entryMarker && (
-                      <div className="pointer-events-none absolute top-2.5 left-3 px-2.5 py-1 rounded-lg bg-white/95 dark:bg-[#0D0E10]/95 border border-slate-200/80 dark:border-white/[0.1] font-mono text-[11px] sm:text-xs tabular-nums flex items-center gap-2">
-                        <span
-                          className={`font-bold ${
-                            entryIsUpBet
-                              ? 'text-green-600 dark:text-green-400'
-                              : 'text-red-600 dark:text-red-400'
-                          }`}
-                        >
-                          {entryIsUpBet ? 'UP' : 'DOWN'} @ {formatUsdPrice(entryMarker.entryPrice)}
-                        </span>
-                        <span className="text-slate-400 dark:text-slate-600" aria-hidden="true">
-                          ·
-                        </span>
-                        <span
-                          className={
-                            entryInfo.isWinning
-                              ? 'font-semibold text-green-600 dark:text-green-400'
-                              : entryInfo.isTied
-                                ? 'text-slate-500 dark:text-slate-400'
-                                : 'font-semibold text-red-600 dark:text-red-400'
-                          }
-                        >
-                          {entryInfo.isWinning
-                            ? `Est. +$${entryInfo.projectedNetProfitUsdc.toFixed(2)}`
+                  ) : entryInfo && entryMarker ? (
+                    <div className="pointer-events-none absolute top-2.5 left-3 px-2.5 py-1 rounded-lg bg-[#111827]/95 border border-white/[0.14] font-mono text-[11px] sm:text-xs tabular-nums flex items-center gap-2">
+                      <span
+                        className={`font-bold ${
+                          entryIsUpBet ? 'text-green-400' : 'text-red-400'
+                        }`}
+                      >
+                        {entryIsUpBet ? 'UP' : 'DOWN'} @ {formatUsdPrice(entryMarker.entryPrice)}
+                      </span>
+                      <span className="text-slate-600" aria-hidden="true">
+                        ·
+                      </span>
+                      <span
+                        className={
+                          entryInfo.isWinning
+                            ? 'font-semibold text-green-400'
                             : entryInfo.isTied
-                              ? 'Even'
-                              : `-$${entryMarker.stakeUsdc.toFixed(2)}`}
-                        </span>
-                      </div>
-                    )
-                  )}
+                              ? 'text-slate-300'
+                              : 'font-semibold text-red-400'
+                        }
+                      >
+                        {entryInfo.isWinning
+                          ? `Est. +$${entryInfo.projectedNetProfitUsdc.toFixed(2)}`
+                          : entryInfo.isTied
+                            ? 'Even'
+                            : `-$${entryMarker.stakeUsdc.toFixed(2)}`}
+                      </span>
+                    </div>
+                  ) : watchInfo && roundWatch ? (
+                    <div
+                      data-testid="fs-chart-watch-readout"
+                      className="pointer-events-none absolute top-2.5 left-3 px-2.5 py-1 rounded-lg bg-[#111827]/95 border border-white/[0.14] font-mono text-[11px] sm:text-xs tabular-nums flex items-center gap-2"
+                    >
+                      <span className="font-semibold text-slate-300">
+                        Lock {formatUsdPrice(roundWatch.lockPrice)}
+                      </span>
+                      <span className="text-slate-600" aria-hidden="true">
+                        ·
+                      </span>
+                      <span
+                        className={
+                          watchInfo.leadingSide === Side.Up
+                            ? 'font-semibold text-green-400'
+                            : watchInfo.leadingSide === Side.Down
+                              ? 'font-semibold text-red-400'
+                              : 'text-slate-300'
+                        }
+                      >
+                        {watchInfo.leadingSide === Side.Up
+                          ? `UP leading (${formatShortSignedUsd(watchInfo.priceDiffUsd)})`
+                          : watchInfo.leadingSide === Side.Down
+                            ? `DOWN leading (${formatShortSignedUsd(watchInfo.priceDiffUsd)})`
+                            : 'Even at lock'}
+                      </span>
+                    </div>
+                  ) : null}
                 </div>
 
                 {/* Right Y-Axis Column */}
                 <div
                   aria-hidden="true"
-                  className="relative w-[68px] sm:w-[78px] shrink-0 h-full border-l border-slate-200/60 dark:border-white/[0.06]"
+                  className="relative w-[70px] sm:w-[80px] shrink-0 h-full bg-white/[0.025] border-l border-white/[0.08]"
                 >
                   {minPrice > 0 && maxPrice > 0 && (
-                    <div className="absolute inset-0 flex flex-col justify-between py-3 px-2 text-right font-mono text-[10px] sm:text-[11px] text-slate-400 dark:text-slate-500 tabular-nums">
+                    <div className="absolute inset-0 flex flex-col justify-between py-3 px-2 text-right font-mono text-[10px] sm:text-[11px] text-slate-400 tabular-nums">
                       <span className={liveBadgeTopPct < 14 ? 'opacity-0' : ''}>
                         {formatUsdPrice(maxPrice)}
                       </span>
@@ -1042,16 +1178,22 @@ export function ChartFullscreenModal({
                   {currentSpotPrice > 0 && (
                     <div
                       style={{ top: `${liveBadgeTopPct.toFixed(2)}%` }}
-                      className={`pointer-events-none absolute right-1.5 -translate-y-1/2 px-1.5 py-0.5 rounded font-mono font-bold text-[10px] sm:text-[11px] tabular-nums whitespace-nowrap ${
+                      className={`pointer-events-none absolute right-1.5 -translate-y-1/2 px-1.5 py-0.5 rounded font-mono font-bold text-[10px] sm:text-[11px] tabular-nums whitespace-nowrap shadow-xs ${
                         entryInfo
                           ? entryInfo.isWinning || entryInfo.isTied
                             ? 'bg-[#22C55E] text-[#04150B]'
                             : 'bg-[#EF4444] text-white'
-                          : isDown
-                            ? 'bg-[#EF4444] text-white'
-                            : isUp && hasPriceMoved
+                          : watchInfo
+                            ? watchInfo.leadingSide === Side.Up
                               ? 'bg-[#22C55E] text-[#04150B]'
-                              : 'bg-slate-800 text-white dark:bg-slate-200 dark:text-slate-900'
+                              : watchInfo.leadingSide === Side.Down
+                                ? 'bg-[#EF4444] text-white'
+                                : 'bg-slate-200 text-slate-900'
+                            : isDown
+                              ? 'bg-[#EF4444] text-white'
+                              : isUp && hasPriceMoved
+                                ? 'bg-[#22C55E] text-[#04150B]'
+                                : 'bg-slate-200 text-slate-900'
                       }`}
                     >
                       {formatUsdPrice(currentSpotPrice)}
@@ -1063,13 +1205,24 @@ export function ChartFullscreenModal({
                     Math.abs(liveBadgeTopPct - entryBadgeTopPct) >= 12 && (
                     <div
                       style={{ top: `${entryBadgeTopPct.toFixed(2)}%` }}
-                      className={`pointer-events-none absolute right-1.5 -translate-y-1/2 px-1.5 py-0.5 rounded border font-mono font-semibold text-[10px] tabular-nums whitespace-nowrap bg-white/95 dark:bg-[#141517]/95 ${
+                      className={`pointer-events-none absolute right-1.5 -translate-y-1/2 px-1.5 py-0.5 rounded border font-mono font-semibold text-[10px] tabular-nums whitespace-nowrap bg-[#0B0F17]/95 ${
                         entryIsUpBet
-                          ? 'border-green-500/60 text-green-700 dark:text-green-400'
-                          : 'border-red-500/60 text-red-600 dark:text-red-400'
+                          ? 'border-green-500/70 text-green-400'
+                          : 'border-red-500/70 text-red-400'
                       }`}
                     >
                       In {formatUsdPrice(entryMarker.entryPrice)}
+                    </div>
+                  )}
+
+                  {watchInfo &&
+                    roundWatch &&
+                    Math.abs(liveBadgeTopPct - watchBadgeTopPct) >= 12 && (
+                    <div
+                      style={{ top: `${watchBadgeTopPct.toFixed(2)}%` }}
+                      className="pointer-events-none absolute right-1.5 -translate-y-1/2 px-1.5 py-0.5 rounded border border-white/25 font-mono font-semibold text-[10px] tabular-nums whitespace-nowrap bg-[#0B0F17]/95 text-slate-200"
+                    >
+                      Lock {formatUsdPrice(roundWatch.lockPrice)}
                     </div>
                   )}
                 </div>
@@ -1079,7 +1232,7 @@ export function ChartFullscreenModal({
               {timeTicks && (
                 <div
                   data-testid="fs-chart-time-axis"
-                  className="shrink-0 px-3 pr-[76px] sm:pr-[86px] py-1.5 border-t border-slate-200/60 dark:border-white/[0.06] flex items-center justify-between font-mono text-[10px] sm:text-[11px] text-slate-400 dark:text-slate-500 tabular-nums whitespace-nowrap"
+                  className="shrink-0 px-3 pr-[78px] sm:pr-[88px] py-1.5 bg-white/[0.02] border-t border-white/[0.08] flex items-center justify-between font-mono text-[10px] sm:text-[11px] text-slate-400 tabular-nums whitespace-nowrap"
                 >
                   {timeTicks.map((t, idx) => (
                     <span
@@ -1095,14 +1248,14 @@ export function ChartFullscreenModal({
           )}
         </div>
 
-        {/* Bottom Dock: Round Countdown + Stake + Direct UP & DOWN Action Buttons */}
+        {/* Bottom Dock: Round Countdown + Stake + Pool Sentiment + Direct UP & DOWN Action Buttons */}
         <section
           aria-label="Full screen round controls"
-          className="shrink-0 rounded-2xl bg-white dark:bg-[#141517] border border-slate-200/80 dark:border-white/[0.06] p-3 sm:p-4 flex flex-col gap-2.5"
+          className="shrink-0 rounded-2xl bg-white/95 dark:bg-[#111318] border border-slate-300/70 dark:border-white/[0.08] p-3 sm:p-4 flex flex-col gap-2.5 shadow-2xs"
         >
           {/* Round Countdown & Stake Selector Row */}
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-            <div className="flex items-center justify-between sm:justify-start gap-2.5 min-w-0">
+            <div className="flex items-center justify-between sm:justify-start flex-wrap gap-x-2.5 gap-y-1 min-w-0">
               <div className="flex items-center gap-1.5 text-xs font-medium whitespace-nowrap">
                 <span className="font-mono text-slate-500 dark:text-slate-400">60s</span>
                 <span className="text-slate-300 dark:text-slate-700" aria-hidden="true">
@@ -1110,13 +1263,13 @@ export function ChartFullscreenModal({
                 </span>
                 <span
                   className={
-                    isBettingActive
+                    isBettingActive || isRunningRound
                       ? 'text-green-600 dark:text-green-400 font-semibold'
                       : stopWaitingSpinner
                         ? wakeFailed
                           ? 'text-red-600 dark:text-red-400 font-medium'
                           : 'text-slate-600 dark:text-slate-300 font-medium'
-                        : isWaitingForNextRound || isLockTransition
+                        : isWaitingForNextRound || isSettlingWithBets
                           ? 'text-green-600 dark:text-green-400 font-medium'
                           : 'text-slate-500 dark:text-slate-400'
                   }
@@ -1127,10 +1280,12 @@ export function ChartFullscreenModal({
                       : 'Market starting'
                     : isBettingActive
                       ? 'Betting open'
-                      : isLockedCounting
-                        ? 'Locked'
-                        : isLockTransition
-                          ? 'Locking round'
+                      : isRunningRound
+                        ? userAlreadySide !== Side.None
+                          ? 'Bet running'
+                          : 'Bet in play'
+                        : isSettlingWithBets
+                          ? 'Settling round'
                           : 'Next round'}
                 </span>
               </div>
@@ -1160,25 +1315,32 @@ export function ChartFullscreenModal({
                     </button>
                   )}
                 </div>
-              ) : isWaitingForNextRound || isLockTransition ? (
+              ) : isWaitingForNextRound || isSettlingWithBets ? (
                 <div className="flex items-center gap-1.5 font-display font-bold text-sm text-slate-700 dark:text-slate-200 tabular-nums whitespace-nowrap">
                   <Loader2 className="w-3.5 h-3.5 animate-spin text-[#22C55E] shrink-0" />
                   <span>
-                    {isLockTransition ? 'Locking round...' : sharedCountdown.label}
+                    {isSettlingWithBets ? `Settling · ${nextRoundLabel}` : nextRoundLabel}
                   </span>
                 </div>
               ) : (
-                <span
-                  className={`font-display font-black text-xl sm:text-2xl leading-none tabular-nums ${
-                    countdown.secondsLeft <= 5
-                      ? 'text-red-500 dark:text-red-400'
-                      : isUrgent
-                        ? 'text-amber-500 dark:text-amber-400'
-                        : 'text-slate-900 dark:text-white'
-                  }`}
-                >
-                  {countdown.formatted}
-                </span>
+                <div className="flex items-center gap-2 whitespace-nowrap">
+                  <span
+                    className={`font-display font-black text-xl sm:text-2xl leading-none tabular-nums ${
+                      activeSecondsLeft <= 5
+                        ? 'text-red-500 dark:text-red-400'
+                        : isUrgent
+                          ? 'text-amber-500 dark:text-amber-400'
+                          : 'text-slate-900 dark:text-white'
+                    }`}
+                  >
+                    {activeFormatted}
+                  </span>
+                  {isRunningRound && (
+                    <span className="font-mono text-xs text-slate-500 dark:text-slate-400 tabular-nums">
+                      · {nextRoundLabel}
+                    </span>
+                  )}
+                </div>
               )}
 
               {round && currentPot > 0n && (
@@ -1267,7 +1429,7 @@ export function ChartFullscreenModal({
             </div>
           </div>
 
-          {!isLockTransition &&
+          {!isSettlingWithBets &&
             !stopWaitingSpinner &&
             isWaitingForNextRound &&
             wakeStatus?.notAwakeYet && (
@@ -1322,6 +1484,50 @@ export function ChartFullscreenModal({
               <span>Claim winnings</span>
             </button>
           ) : null}
+
+          {/* Live UP vs DOWN Pool Sentiment Bar */}
+          {round && poolSplit.hasVolume && (
+            <div className="flex flex-col gap-1">
+              <div className="flex items-center justify-between gap-2 font-mono text-[10px] font-semibold tabular-nums">
+                <span className="text-green-700 dark:text-green-400">
+                  UP {poolSplit.upPct}%
+                </span>
+                {watchInfo && (
+                  <span
+                    className={
+                      watchInfo.leadingSide === Side.Up
+                        ? 'text-green-700 dark:text-green-400'
+                        : watchInfo.leadingSide === Side.Down
+                          ? 'text-red-600 dark:text-red-400'
+                          : 'text-slate-500 dark:text-slate-400'
+                    }
+                  >
+                    {watchInfo.leadingSide === Side.Up
+                      ? `UP leading (${formatShortSignedUsd(watchInfo.priceDiffUsd)})`
+                      : watchInfo.leadingSide === Side.Down
+                        ? `DOWN leading (${formatShortSignedUsd(watchInfo.priceDiffUsd)})`
+                        : 'Even at lock'}
+                  </span>
+                )}
+                <span className="text-red-600 dark:text-red-400">
+                  DOWN {poolSplit.downPct}%
+                </span>
+              </div>
+              <div
+                aria-hidden="true"
+                className="w-full h-1.5 rounded-full bg-slate-200 dark:bg-white/[0.08] overflow-hidden flex"
+              >
+                <div
+                  style={{ width: `${poolSplit.upPct}%` }}
+                  className="h-full bg-[#22C55E] transition-all duration-300"
+                />
+                <div
+                  style={{ width: `${poolSplit.downPct}%` }}
+                  className="h-full bg-[#EF4444] transition-all duration-300"
+                />
+              </div>
+            </div>
+          )}
 
           {/* Side-by-side UP & DOWN Direct Action Buttons */}
           <div className="grid grid-cols-2 gap-2.5">

@@ -17,6 +17,7 @@ import {
   getCountdownInfo,
   getNextSharedStartTimestamp,
   getOverallMarketStatus,
+  getRoundDisplayState,
   getSharedRoundCountdown,
   getTopBarStatus,
   getUserRoundResultLabel,
@@ -597,5 +598,62 @@ test('estimateSideMultiplier, estimateSidePayoutUsdc, and computePoolSplit compu
   assert.equal(split.upPct, 75);
   assert.equal(split.downPct, 25);
   assert.equal(split.hasVolume, true);
+});
+
+test('getRoundDisplayState keeps running rounds visible with Next round countdown even before contract poll updates phase', () => {
+  const mkRound = (
+    phase: number,
+    upPool: bigint,
+    downPool: bigint,
+    lockTime = 180n,
+    endTime = 240n,
+    status = RoundStatus.Open,
+  ) => ({
+    lockTime,
+    endTime,
+    phase,
+    status,
+    upPool,
+    downPool,
+  });
+
+  // During active betting window
+  const betting = getRoundDisplayState(mkRound(RoundPhase.Betting, 1_000_000n, 0n), 150);
+  assert.equal(betting.isBettingActive, true);
+  assert.equal(betting.isRunningRound, false);
+  assert.equal(betting.activeSecondsLeft, 30);
+  assert.equal(betting.activeFormatted, '00:30');
+
+  // Spectator arrives while round is Locked and running with bets
+  const running = getRoundDisplayState(mkRound(RoundPhase.Locked, 2_000_000n, 1_000_000n), 198);
+  assert.equal(running.isRunningRound, true);
+  assert.equal(running.isWaitingForNextRound, false);
+  assert.equal(running.activeSecondsLeft, 42);
+  assert.equal(running.activeFormatted, '00:42');
+  assert.equal(running.nextRoundLabel, 'Next round in 0:42');
+
+  // Even right after lockTime passes while local phase is still Betting (pre-poll), round with bets switches smoothly into running
+  const staleBettingWithBets = getRoundDisplayState(
+    mkRound(RoundPhase.Betting, 1_000_000n, 0n),
+    182,
+  );
+  assert.equal(staleBettingWithBets.isRunningRound, true);
+  assert.equal(staleBettingWithBets.activeSecondsLeft, 58);
+  assert.equal(staleBettingWithBets.nextRoundLabel, 'Next round in 0:58');
+
+  // Empty round past lockTime falls straight back to waiting for next round
+  const emptyPastLock = getRoundDisplayState(mkRound(RoundPhase.Betting, 0n, 0n), 182);
+  assert.equal(emptyPastLock.isRunningRound, false);
+  assert.equal(emptyPastLock.isWaitingForNextRound, true);
+  assert.equal(emptyPastLock.nextRoundLabel, 'Next round in 0:58');
+
+  // Settling round with bets stays visible until settled / next round opens
+  const settling = getRoundDisplayState(
+    mkRound(RoundPhase.AwaitingSettlement, 2_000_000n, 1_000_000n),
+    243,
+  );
+  assert.equal(settling.isSettlingWithBets, true);
+  assert.equal(settling.isWaitingForNextRound, false);
+  assert.equal(settling.nextRoundLabel, 'Next round in 1:57');
 });
 

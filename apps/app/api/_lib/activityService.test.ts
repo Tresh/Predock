@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { encodeFunctionData, parseUnits } from 'viem';
-import { PREDICTION_MARKET_ABI } from '../../src/lib/abi';
+import { PREDICTION_MARKET_ABI } from '../../src/lib/abi.js';
 import {
   BASE_CHAIN_ID,
   PREDICTION_MARKET_ADDRESS,
@@ -15,7 +15,7 @@ import {
   type ActivityDbRow,
   type ChainBetVerifier,
   type OnChainBetInfo,
-} from './activityService';
+} from './activityService.js';
 
 const WALLET_A = '0x50c400000000000000000000000000000000bf06';
 const WALLET_B = '0x9999000000000000000000000000000000001234';

@@ -23,18 +23,23 @@ import {
   type RoundData,
 } from '../lib/constants';
 import {
+  computePoolSplit,
   describeOutcome,
   estimateSidePayoutUsdc,
   formatContractPrice,
   formatDollarNumber,
   formatDollarUsdc,
   formatFeePercent,
-  getCountdownInfo,
-  getSharedRoundCountdown,
+  getRoundDisplayState,
   isPositionClaimable,
   parseUsdcInput,
   validateStake,
 } from '../lib/predictionMath';
+import {
+  formatShortSignedUsd,
+  formatUsdPrice,
+  type RoundLockReference,
+} from '../lib/poolChart';
 import {
   playCountdownTickSound,
   playPhaseTransitionSound,
@@ -54,6 +59,8 @@ interface RoundPanelProps {
   position: PositionData | undefined;
   roundCap: bigint | null;
   assetConfig?: AssetConfig;
+  roundWatch?: RoundLockReference | null;
+  livePrice?: number | null;
   wakeStatus?: WakeAssetStatus | null;
   waitingTimedOut?: boolean;
   loading: boolean;
@@ -79,6 +86,8 @@ export function RoundPanel({
   position,
   roundCap,
   assetConfig,
+  roundWatch = null,
+  livePrice = null,
   wakeStatus = null,
   waitingTimedOut = false,
   loading,
@@ -162,13 +171,22 @@ export function RoundPanel({
     [parsedStake, existingAmount, effectiveMinStake, effectiveMaxStake, roundCap, currentPot],
   );
 
-  const isBettingOpen = Boolean(round && round.phase === RoundPhase.Betting);
+  const displayState = getRoundDisplayState(round, nowSeconds);
+  const {
+    hasBets,
+    isBettingActive,
+    isRunningRound,
+    isSettlingWithBets,
+    isWaitingForNextRound,
+    activeSecondsLeft,
+    activeFormatted,
+    nextRoundFormatted,
+    nextRoundLabel,
+  } = displayState;
+  const isBettingOpen = Boolean(round && round.phase === RoundPhase.Betting && isBettingActive);
   const currentRoundClaimable = Boolean(
     round && isPositionClaimable(round.status, round.outcome, position),
   );
-
-  const countdown = getCountdownInfo(round, nowSeconds);
-  const sharedCountdown = getSharedRoundCountdown(nowSeconds);
   const userHasBet = Boolean(position && position.amount > 0n);
 
   useEffect(() => {
@@ -176,16 +194,15 @@ export function RoundPanel({
       lastTickKeyRef.current = null;
       return;
     }
-    const isCountingPhase =
-      round.phase === RoundPhase.Betting || round.phase === RoundPhase.Locked;
-    if (!isCountingPhase || countdown.secondsLeft < 1) return;
+    const isCountingPhase = isBettingActive || isRunningRound;
+    if (!isCountingPhase || activeSecondsLeft < 1) return;
 
-    const tickKey = `${round.id.toString()}-${round.phase}-${countdown.secondsLeft}`;
+    const tickKey = `${round.id.toString()}-${isRunningRound ? 'run' : 'bet'}-${activeSecondsLeft}`;
     if (lastTickKeyRef.current !== tickKey) {
       lastTickKeyRef.current = tickKey;
-      playCountdownTickSound(countdown.secondsLeft);
+      playCountdownTickSound(activeSecondsLeft);
     }
-  }, [round?.id, round?.phase, countdown.secondsLeft]);
+  }, [round?.id, isBettingActive, isRunningRound, activeSecondsLeft]);
 
   useEffect(() => {
     if (!round) {
@@ -270,24 +287,31 @@ export function RoundPanel({
   const downPayoutDisplay =
     selectedSide === Side.Down && quotedPayout !== null ? quotedPayout : computedDownPayout;
 
-  const isBettingActive = Boolean(isBettingOpen && countdown.secondsLeft > 0);
-  const isLockedCounting = Boolean(
-    round && round.phase === RoundPhase.Locked && countdown.secondsLeft > 0,
-  );
-  const isLockTransition = Boolean(
-    round &&
-      round.phase === RoundPhase.Betting &&
-      countdown.secondsLeft <= 0 &&
-      nowSeconds < Number(round.endTime),
-  );
-  const isWaitingForNextRound =
-    !isBettingActive && !isLockedCounting && !isLockTransition;
+  const poolSplit = computePoolSplit(effectiveUpPool, effectiveDownPool);
+  const effectiveLivePrice =
+    livePrice && livePrice > 0
+      ? livePrice
+      : roundWatch?.lockPrice
+        ? roundWatch.lockPrice + roundWatch.priceDiffUsd
+        : null;
+  const watchDiffUsd =
+    roundWatch && effectiveLivePrice && effectiveLivePrice > 0
+      ? effectiveLivePrice - roundWatch.lockPrice
+      : roundWatch?.priceDiffUsd ?? 0;
+  const watchLeadingSide =
+    roundWatch === null
+      ? Side.None
+      : watchDiffUsd > 1e-6
+        ? Side.Up
+        : watchDiffUsd < -1e-6
+          ? Side.Down
+          : Side.None;
 
   const wakeFailed = Boolean(wakeStatus?.failed);
   const wakeInFlight = Boolean(wakeStatus?.inFlight);
   const isWakeTimedOut = Boolean(waitingTimedOut && !wakeFailed && !wakeInFlight);
   const stopWaitingSpinner = Boolean(
-    isWaitingForNextRound && !isLockTransition && (wakeFailed || isWakeTimedOut),
+    isWaitingForNextRound && (wakeFailed || isWakeTimedOut),
   );
 
   let actionLabel = 'Sign in to play';
@@ -324,11 +348,18 @@ export function RoundPanel({
       actionTone = 'neutral';
       actionLoading = true;
     }
-  } else if (!round || !isBettingOpen || isLockTransition) {
-    actionLabel = isLockTransition ? 'Locking round...' : 'Round locked';
+  } else if (isSettlingWithBets) {
+    actionLabel = `Settling · ${nextRoundLabel}`;
     actionDisabled = true;
     actionTone = 'neutral';
-    actionLoading = isLockTransition;
+    actionLoading = true;
+  } else if (isRunningRound || !round || !isBettingOpen) {
+    actionLabel = userHasBet
+      ? `In play (${userAlreadySide === Side.Up ? 'UP' : 'DOWN'}) · ${nextRoundLabel}`
+      : nextRoundLabel;
+    actionDisabled = true;
+    actionTone = 'neutral';
+    actionLoading = false;
   } else {
     actionLabel = selectedSide === Side.Up ? 'Pick UP' : 'Pick DOWN';
     actionDisabled = isBusy || !stakeValidation.valid;
@@ -358,20 +389,18 @@ export function RoundPanel({
 
   const totalRoundSpan = round ? Math.max(15, round.duration) : 60;
   const timerProgressPct = round
-    ? Math.max(0, Math.min(100, (countdown.secondsLeft / totalRoundSpan) * 100))
+    ? Math.max(0, Math.min(100, (activeSecondsLeft / totalRoundSpan) * 100))
     : 0;
   const isUrgent =
-    Boolean(round) &&
-    (round!.phase === RoundPhase.Betting || round!.phase === RoundPhase.Locked) &&
-    countdown.secondsLeft > 0 &&
-    countdown.secondsLeft <= 10;
+    (isBettingActive || isRunningRound) &&
+    activeSecondsLeft > 0 &&
+    activeSecondsLeft <= 10;
   const isFinalFive =
-    Boolean(round) &&
-    (round!.phase === RoundPhase.Betting || round!.phase === RoundPhase.Locked) &&
-    countdown.secondsLeft > 0 &&
-    countdown.secondsLeft <= 5;
+    (isBettingActive || isRunningRound) &&
+    activeSecondsLeft > 0 &&
+    activeSecondsLeft <= 5;
 
-  const isMovingState = (isWaitingForNextRound && !stopWaitingSpinner) || isLockTransition;
+  const isMovingState = (isWaitingForNextRound && !stopWaitingSpinner) || isSettlingWithBets;
 
   const statusText = stopWaitingSpinner
     ? wakeFailed
@@ -381,10 +410,12 @@ export function RoundPanel({
       ? 'Loading...'
       : isBettingActive
         ? 'Betting open'
-        : isLockedCounting
-          ? 'Locked'
-          : isLockTransition
-            ? 'Locking round'
+        : isRunningRound
+          ? userHasBet
+            ? 'Bet running'
+            : 'Bet in play'
+          : isSettlingWithBets
+            ? 'Settling round'
             : 'Next round';
 
   return (
@@ -396,8 +427,8 @@ export function RoundPanel({
         key={`60-${round?.id?.toString() ?? 'empty'}`}
         className="w-full flex flex-col gap-2.5 sm:gap-3 animate-round-swap"
       >
-        {/* 1. One line: round length and Betting open / Locked / Next round. Nothing else. */}
-        <div className="flex items-center justify-center gap-2 text-xs font-medium">
+        {/* 1. One line: round length and Betting open / Bet in play / Next round. */}
+        <div className="flex items-center justify-center flex-wrap gap-x-2 gap-y-0.5 text-xs font-medium">
           <span className="font-mono text-slate-500 dark:text-slate-400">60s</span>
           <span aria-hidden="true" className="text-slate-400 dark:text-slate-600">
             ·
@@ -405,7 +436,7 @@ export function RoundPanel({
           <span
             data-testid="round-status-pill"
             className={
-              isBettingActive
+              isBettingActive || isRunningRound
                 ? 'text-green-600 dark:text-green-400 font-semibold'
                 : isMovingState
                   ? 'text-green-600 dark:text-green-400 font-medium'
@@ -414,6 +445,19 @@ export function RoundPanel({
           >
             {statusText}
           </span>
+          {(isRunningRound || isSettlingWithBets) && (
+            <>
+              <span aria-hidden="true" className="text-slate-400 dark:text-slate-600">
+                ·
+              </span>
+              <span
+                data-testid="round-next-countdown-note"
+                className="font-mono text-slate-600 dark:text-slate-300 tabular-nums"
+              >
+                {nextRoundLabel}
+              </span>
+            </>
+          )}
         </div>
 
         {/* 2. Large centered countdown (focal point) + 3. Thin progress bar */}
@@ -458,10 +502,15 @@ export function RoundPanel({
               <div className="flex items-center justify-center gap-2">
                 <Loader2 className="w-5 h-5 sm:w-6 sm:h-6 animate-spin text-[#22C55E] shrink-0" />
                 <span className="font-display font-bold text-lg sm:text-xl tracking-tight tabular-nums">
-                  {isLockTransition ? 'Locking round...' : sharedCountdown.label}
+                  {isSettlingWithBets ? 'Settling round...' : nextRoundLabel}
                 </span>
               </div>
-              {!isLockTransition && wakeStatus?.notAwakeYet && (
+              {isSettlingWithBets && (
+                <p className="text-[11px] sm:text-xs font-mono font-medium text-slate-500 dark:text-slate-400 tabular-nums">
+                  {nextRoundLabel}
+                </p>
+              )}
+              {!isSettlingWithBets && wakeStatus?.notAwakeYet && (
                 <p
                   data-testid="round-not-awake-message"
                   className="text-[11px] sm:text-xs font-medium text-slate-500 dark:text-slate-400 leading-tight"
@@ -481,7 +530,7 @@ export function RoundPanel({
                     : 'text-slate-900 dark:text-white'
               }`}
             >
-              {countdown.formatted}
+              {activeFormatted}
             </span>
           )}
 
@@ -507,6 +556,62 @@ export function RoundPanel({
               />
             )}
           </div>
+
+          {/* Live running round readout so spectators and players can watch how the bet is going */}
+          {(isRunningRound || isSettlingWithBets) && (hasBets || roundWatch) && (
+            <div
+              data-testid="round-live-progress"
+              className="w-full pt-1 flex flex-col gap-1"
+            >
+              <div className="flex items-center justify-between gap-2 font-mono text-[11px] tabular-nums">
+                <span className="font-semibold text-green-700 dark:text-green-400 whitespace-nowrap">
+                  UP {poolSplit.upPct}%
+                </span>
+                <span
+                  className={`font-semibold truncate text-center ${
+                    watchLeadingSide === Side.Up
+                      ? 'text-green-700 dark:text-green-400'
+                      : watchLeadingSide === Side.Down
+                        ? 'text-red-600 dark:text-red-400'
+                        : 'text-slate-600 dark:text-slate-300'
+                  }`}
+                >
+                  {roundWatch
+                    ? watchLeadingSide === Side.Up
+                      ? `UP leading (${formatShortSignedUsd(watchDiffUsd)})`
+                      : watchLeadingSide === Side.Down
+                        ? `DOWN leading (${formatShortSignedUsd(watchDiffUsd)})`
+                        : 'Even at lock'
+                    : `Pot ${formatDollarUsdc(currentPot)}`}
+                </span>
+                <span className="font-semibold text-red-600 dark:text-red-400 whitespace-nowrap">
+                  DOWN {poolSplit.downPct}%
+                </span>
+              </div>
+
+              {poolSplit.hasVolume && (
+                <div
+                  aria-hidden="true"
+                  className="w-full h-1.5 rounded-full bg-slate-200 dark:bg-white/[0.08] overflow-hidden flex"
+                >
+                  <div
+                    style={{ width: `${poolSplit.upPct}%` }}
+                    className="h-full bg-[#22C55E] transition-all duration-300"
+                  />
+                  <div
+                    style={{ width: `${poolSplit.downPct}%` }}
+                    className="h-full bg-[#EF4444] transition-all duration-300"
+                  />
+                </div>
+              )}
+
+              {roundWatch && effectiveLivePrice && !userHasBet && (
+                <p className="text-center font-mono text-[10px] text-slate-500 dark:text-slate-400 tabular-nums">
+                  Lock {formatUsdPrice(roundWatch.lockPrice)} → Now {formatUsdPrice(effectiveLivePrice)} · {nextRoundFormatted} to next turn
+                </p>
+              )}
+            </div>
+          )}
         </div>
 
         {/* 4. Side-by-side UP & DOWN buttons (tints + thin outlines only, no solid fills) */}

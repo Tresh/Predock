@@ -2,7 +2,7 @@ import { neon } from '@neondatabase/serverless';
 import { createPublicClient, decodeFunctionData, http, parseUnits } from 'viem';
 import { base } from 'viem/chains';
 import { z } from 'zod';
-import { PREDICTION_MARKET_ABI } from '../../src/lib/abi';
+import { PREDICTION_MARKET_ABI } from '../../src/lib/abi.js';
 
 export const BASE_CHAIN_ID = 8453 as const;
 export const PREDICTION_MARKET_ADDRESS =

@@ -1,5 +1,9 @@
 import { RoundPhase, RoundStatus, Side, type PositionData, type RoundData } from './constants';
-import type { ChartEntryMarker } from './poolChart';
+import type {
+  ChartEntryMarker,
+  PoolPricePoint,
+  RoundLockReference,
+} from './poolChart';
 import { formatUsdc } from './predictionMath';
 
 const ENTRY_STORAGE_PREFIX = 'predock_entry_v1_';
@@ -156,4 +160,113 @@ export function resolveActiveEntryMarker(params: {
   }
 
   return null;
+}
+
+function findPriceNearTimestamp(
+  targetSec: number,
+  secondTicks: ReadonlyArray<PoolPricePoint>,
+  candles: ReadonlyArray<PoolPricePoint>,
+): number | null {
+  if (targetSec <= 0) return null;
+
+  let bestTick: PoolPricePoint | null = null;
+  let bestTickDist = Infinity;
+  for (const pt of secondTicks) {
+    if (!Number.isFinite(pt.close) || pt.close <= 0) continue;
+    const dist = Math.abs(pt.timestamp - targetSec);
+    if (dist <= 20) {
+      const preferEarlier =
+        dist === bestTickDist &&
+        pt.timestamp <= targetSec &&
+        bestTick !== null &&
+        bestTick.timestamp > targetSec;
+      if (dist < bestTickDist || preferEarlier) {
+        bestTickDist = dist;
+        bestTick = pt;
+      }
+    }
+  }
+  if (bestTick) return bestTick.close;
+
+  let bestCandle: PoolPricePoint | null = null;
+  let bestCandleDist = Infinity;
+  for (const c of candles) {
+    if (!Number.isFinite(c.close) || c.close <= 0) continue;
+    if (targetSec >= c.timestamp && targetSec < c.timestamp + 60) {
+      if (targetSec - c.timestamp <= 15 && c.open && c.open > 0) {
+        return c.open;
+      }
+      return c.close;
+    }
+    const dist = Math.abs(c.timestamp - targetSec);
+    if (dist <= 120 && dist < bestCandleDist) {
+      bestCandleDist = dist;
+      bestCandle = c;
+    }
+  }
+  if (bestCandle) {
+    return bestCandle.open && bestCandle.open > 0 && targetSec <= bestCandle.timestamp
+      ? bestCandle.open
+      : bestCandle.close;
+  }
+
+  return null;
+}
+
+export function resolveRoundLockReference(params: {
+  round: RoundData | null;
+  livePrice: number | null;
+  points: ReadonlyArray<PoolPricePoint>;
+  secondTicks: ReadonlyArray<PoolPricePoint>;
+  nowSec?: number;
+}): RoundLockReference | null {
+  const {
+    round,
+    livePrice,
+    points,
+    secondTicks,
+    nowSec = Math.floor(Date.now() / 1000),
+  } = params;
+
+  if (!round || round.status !== RoundStatus.Open) return null;
+  const hasBets = round.upPool > 0n || round.downPool > 0n;
+  if (!hasBets) return null;
+
+  const lockTimeSec = Number(round.lockTime);
+  const endTimeSec = Number(round.endTime);
+  const isRunningOrSettling =
+    round.phase === RoundPhase.Locked ||
+    round.phase === RoundPhase.AwaitingSettlement ||
+    (round.phase === RoundPhase.Betting && nowSec >= lockTimeSec);
+
+  if (!isRunningOrSettling) return null;
+
+  const contractOpenPrice = parseContractPriceNumber(round.openPrice);
+  const poolLockPrice =
+    contractOpenPrice ?? findPriceNearTimestamp(lockTimeSec, secondTicks, points);
+
+  if (!poolLockPrice || !Number.isFinite(poolLockPrice) || poolLockPrice <= 0) {
+    return null;
+  }
+
+  const spot = livePrice && Number.isFinite(livePrice) && livePrice > 0 ? livePrice : poolLockPrice;
+  const priceDiffUsd = spot - poolLockPrice;
+  const priceDiffPct = (priceDiffUsd / poolLockPrice) * 100;
+  const leadingSide =
+    priceDiffUsd > 1e-6
+      ? Side.Up
+      : priceDiffUsd < -1e-6
+        ? Side.Down
+        : Side.None;
+
+  return {
+    roundId: round.id.toString(),
+    lockTimeSec,
+    endTimeSec,
+    lockPrice: poolLockPrice,
+    priceDiffUsd,
+    priceDiffPct,
+    leadingSide,
+    isEstimatedFromPool: contractOpenPrice === null,
+  };
 }

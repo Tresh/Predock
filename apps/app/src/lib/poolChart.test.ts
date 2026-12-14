@@ -420,4 +420,74 @@ test('micro-jitter price noise does not spike to top edge and downtrend history 
   assert.equal(tf15m.series.length, 2);
 });
 
+test('resolveRoundLockReference and computeRoundWatchRenderInfo track running round direction for non-betting viewers', async () => {
+  const { computeRoundWatchRenderInfo } = await import('./poolChart');
+  const { resolveRoundLockReference } = await import('./entryMarker');
+  const { RoundOutcome, RoundPhase, RoundStatus } = await import('./constants');
+
+  const round = {
+    id: 55n,
+    assetId: 1,
+    duration: 60,
+    lockTime: 1020n,
+    endTime: 1080n,
+    feeBps: 300,
+    status: RoundStatus.Open,
+    outcome: RoundOutcome.None,
+    upPool: 2_000_000n,
+    downPool: 1_000_000n,
+    distributable: 0n,
+    unpaid: 0n,
+    claimedStake: 0n,
+    openPrice: 0n,
+    closePrice: 0n,
+    phase: RoundPhase.Locked,
+  };
+
+  const ticks = [
+    { timestamp: 1000, close: 200.0 },
+    { timestamp: 1019, close: 201.0 },
+    { timestamp: 1025, close: 202.5 },
+  ];
+
+  const watch = resolveRoundLockReference({
+    round,
+    livePrice: 203.0,
+    points: [],
+    secondTicks: ticks,
+    nowSec: 1030,
+  });
+  assert.ok(watch);
+  assert.equal(watch.lockPrice, 201.0);
+  assert.equal(watch.leadingSide, Side.Up);
+  assert.equal(watch.priceDiffUsd, 2.0);
+  assert.equal(watch.isEstimatedFromPool, true);
+
+  const renderInfo = computeRoundWatchRenderInfo(
+    watch,
+    203.0,
+    ticks,
+    360,
+    120,
+    200,
+    204,
+    6,
+    16,
+  );
+  assert.ok(renderInfo);
+  assert.equal(renderInfo.leadingSide, Side.Up);
+  assert.ok(renderInfo.lockX !== null && renderInfo.lockX > 6);
+  assert.ok(renderInfo.lockY > 16 && renderInfo.lockY < 104);
+
+  // Empty locked round should return null for spectator lock watch
+  const emptyWatch = resolveRoundLockReference({
+    round: { ...round, upPool: 0n, downPool: 0n },
+    livePrice: 203.0,
+    points: [],
+    secondTicks: ticks,
+    nowSec: 1030,
+  });
+  assert.equal(emptyWatch, null);
+});
+
 

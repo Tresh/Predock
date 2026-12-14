@@ -202,6 +202,30 @@ export function ChatFeed({
       });
     }
 
+    if (activeRound && totalPot > 0n) {
+      return (
+        <div
+          data-testid="live-bets-pool-summary"
+          className="py-4 px-3 flex flex-col items-center gap-1 text-center"
+        >
+          <p className="font-mono font-semibold text-xs text-slate-800 dark:text-slate-200 tabular-nums">
+            <span className="text-green-600 dark:text-green-400">
+              UP {formatDollarUsdc(activeRound.upPool)}
+            </span>
+            <span className="text-slate-400 dark:text-slate-600 mx-1.5" aria-hidden="true">
+              ·
+            </span>
+            <span className="text-red-600 dark:text-red-400">
+              DOWN {formatDollarUsdc(activeRound.downPool)}
+            </span>
+          </p>
+          <p className="text-[11px] text-slate-500 dark:text-slate-400">
+            Total pot {formatDollarUsdc(totalPot)} in this round
+          </p>
+        </div>
+      );
+    }
+
     return (
       <p
         data-testid="live-bets-empty"

@@ -81,6 +81,7 @@ import { baseMainnetClient } from './lib/wagmiConfig';
 import {
   computeLivePositionPayoutUsdc,
   resolveActiveEntryMarker,
+  resolveRoundLockReference,
   saveRoundEntryMarker,
 } from './lib/entryMarker';
 import {
@@ -479,7 +480,19 @@ function PredockGame({
 
   useEffect(() => {
     if (!playWakeEnabled || !IS_MARKET_CONFIGURED) return;
-    if (activeRound && (activeRound.phase === 0 || activeRound.phase === 1)) return;
+    if (activeRound && (activeRound.phase === 0 || activeRound.phase === 1)) {
+      const nowSec = Math.floor(Date.now() / 1000);
+      const targetSec =
+        activeRound.phase === 0
+          ? Number(activeRound.lockTime)
+          : Number(activeRound.endTime);
+      const msUntilTransition = (targetSec - nowSec) * 1000 + 1500;
+      if (msUntilTransition <= 0 || msUntilTransition > 130_000) return;
+      const timer = window.setTimeout(() => {
+        void refresh();
+      }, msUntilTransition);
+      return () => window.clearTimeout(timer);
+    }
 
     const nowSec = Math.floor(Date.now() / 1000);
     const nextStartSec = getNextSharedStartTimestamp(nowSec);
@@ -488,7 +501,7 @@ function PredockGame({
       void refresh();
     }, delayMs);
     return () => window.clearTimeout(timer);
-  }, [playWakeEnabled, activeRound?.id, activeRound?.phase, refresh]);
+  }, [playWakeEnabled, activeRound?.id, activeRound?.phase, activeRound?.lockTime, activeRound?.endTime, refresh]);
 
   const activeEntryMarker = useMemo(
     () => {
@@ -509,6 +522,25 @@ function PredockGame({
       activePosition,
       poolChart.livePrice,
       initialFlags.demoBet,
+    ],
+  );
+
+  const activeRoundWatch = useMemo(
+    () =>
+      activeEntryMarker
+        ? null
+        : resolveRoundLockReference({
+            round: activeRound,
+            livePrice: poolChart.livePrice,
+            points: poolChart.points,
+            secondTicks: poolChart.secondTicks,
+          }),
+    [
+      activeEntryMarker,
+      activeRound,
+      poolChart.livePrice,
+      poolChart.points,
+      poolChart.secondTicks,
     ],
   );
 
@@ -908,6 +940,7 @@ function PredockGame({
                         loading={poolChart.loading}
                         error={poolChart.error}
                         entryMarker={activeEntryMarker}
+                        roundWatch={activeRoundWatch}
                         soundEnabled={soundOn}
                         onOpenFullscreen={() => setChartFullscreenOpen(true)}
                       />
@@ -924,6 +957,8 @@ function PredockGame({
                               ? assetConfigs[activeRound.assetId]
                               : undefined
                         }
+                        roundWatch={activeRoundWatch}
+                        livePrice={poolChart.livePrice}
                         loading={roundsLoading}
                         wakeStatus={wakeStatus}
                         waitingTimedOut={waitingTimedOut}
@@ -1098,6 +1133,7 @@ function PredockGame({
             loading={poolChart.loading}
             error={poolChart.error}
             entryMarker={activeEntryMarker}
+            roundWatch={activeRoundWatch}
             round={activeRound}
             position={activePosition}
             roundCap={roundCap}

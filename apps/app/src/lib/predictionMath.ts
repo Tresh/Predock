@@ -340,6 +340,85 @@ export function getCountdownInfo(
   };
 }
 
+export interface RoundDisplayState {
+  hasBets: boolean;
+  isBettingActive: boolean;
+  isRunningRound: boolean;
+  isSettlingWithBets: boolean;
+  isWaitingForNextRound: boolean;
+  activeSecondsLeft: number;
+  activeFormatted: string;
+  nextRoundSecondsLeft: number;
+  nextRoundFormatted: string;
+  nextRoundLabel: string;
+}
+
+export function getRoundDisplayState(
+  round: Pick<RoundData, 'lockTime' | 'endTime' | 'phase' | 'status' | 'upPool' | 'downPool'> | null,
+  nowSeconds: number,
+): RoundDisplayState {
+  const safeNow = Number.isFinite(nowSeconds) ? Math.floor(nowSeconds) : 0;
+  const shared = getSharedRoundCountdown(safeNow);
+  const hasBets = Boolean(round && (round.upPool > 0n || round.downPool > 0n));
+
+  if (!round || round.status !== RoundStatus.Open) {
+    return {
+      hasBets,
+      isBettingActive: false,
+      isRunningRound: false,
+      isSettlingWithBets: false,
+      isWaitingForNextRound: true,
+      activeSecondsLeft: 0,
+      activeFormatted: '00:00',
+      nextRoundSecondsLeft: shared.secondsLeft,
+      nextRoundFormatted: shared.formatted,
+      nextRoundLabel: shared.label,
+    };
+  }
+
+  const lock = Number(round.lockTime);
+  const end = Number(round.endTime);
+
+  const isBettingActive =
+    round.phase === RoundPhase.Betting && safeNow < lock;
+  const isRunningRound =
+    (round.phase === RoundPhase.Locked && safeNow < end) ||
+    (round.phase === RoundPhase.Betting && safeNow >= lock && safeNow < end && hasBets);
+  const isSettlingWithBets =
+    hasBets &&
+    (round.phase === RoundPhase.AwaitingSettlement ||
+      (round.phase === RoundPhase.Locked && safeNow >= end) ||
+      (round.phase === RoundPhase.Betting && safeNow >= end));
+
+  const isWaitingForNextRound =
+    !isBettingActive && !isRunningRound && !isSettlingWithBets;
+
+  const activeSecondsLeft = isBettingActive
+    ? Math.max(0, lock - safeNow)
+    : isRunningRound
+      ? Math.max(0, end - safeNow)
+      : 0;
+
+  const nextRoundSecondsLeft =
+    isRunningRound && end > safeNow
+      ? end - safeNow
+      : shared.secondsLeft;
+  const nextRoundFormatted = formatNextRoundCountdown(nextRoundSecondsLeft);
+
+  return {
+    hasBets,
+    isBettingActive,
+    isRunningRound,
+    isSettlingWithBets,
+    isWaitingForNextRound,
+    activeSecondsLeft,
+    activeFormatted: formatCountdown(activeSecondsLeft),
+    nextRoundSecondsLeft,
+    nextRoundFormatted,
+    nextRoundLabel: `Next round in ${nextRoundFormatted}`,
+  };
+}
+
 export function shortenAddress(address: string): string {
   if (typeof address !== 'string') return '';
   if (!address || address.length < 10) return address;

@@ -11,7 +11,12 @@
     "jsx": "react-jsx",
     "strict": true,
     "allowImportingTsExtensions": true,
-    "noEmit": true
+    "noEmit": true,
+    "paths": {
+      "@/*": ["./src/*"],
+      "@predock/brand": ["../../packages/brand/src/index.ts"],
+      "@predock/brand/*": ["../../packages/brand/src/*"]
+    }
   },
   "include": ["src", "server.ts", "tests", "vite.config.ts"],
   "exclude": ["dist"]

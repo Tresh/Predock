@@ -1,6 +1,6 @@
 import { createPublicClient, encodeFunctionData, formatEther, formatUnits, http, parseUnits } from 'viem';
 import { base } from 'viem/chains';
-import type { SafeCallPayload } from './types';
+import type { SafeCallPayload, UserClaimsSummary } from './types';
 
 export const DEFAULT_MARKET_ADDRESS =
   '0x1a7b020d888184Cc46Ae8897084867fF144AEc0A' as const;
@@ -93,6 +93,20 @@ export const ADMIN_MARKET_ABI = [
     stateMutability: 'view',
     inputs: [{ name: 'id', type: 'uint256' }],
     outputs: [{ name: '', type: 'uint8' }],
+  },
+  {
+    type: 'function',
+    name: 'getPosition',
+    stateMutability: 'view',
+    inputs: [
+      { name: 'roundId', type: 'uint256' },
+      { name: 'user', type: 'address' },
+    ],
+    outputs: [
+      { name: 'amount', type: 'uint128' },
+      { name: 'side', type: 'uint8' },
+      { name: 'claimed', type: 'bool' },
+    ],
   },
   {
     type: 'function',
@@ -353,6 +367,7 @@ export interface MarketChainSnapshot {
 
 export interface ChainReader {
   getSnapshot: (maxRounds?: number) => Promise<MarketChainSnapshot>;
+  getUserClaimsSummary?: (wallet: string, maxRounds?: number) => Promise<UserClaimsSummary>;
 }
 
 export function createBaseChainReader(): ChainReader {
@@ -599,6 +614,81 @@ export function createBaseChainReader(): ChainReader {
         safe: safeInfo,
         readError,
       };
+    },
+
+    async getUserClaimsSummary(wallet: string, maxRounds = 80): Promise<UserClaimsSummary> {
+      const rpcUrl = (
+        process.env.BASE_MAINNET_RPC_URL ??
+        process.env.VITE_BASE_MAINNET_RPC_URL ??
+        ''
+      ).trim();
+      const marketAddress = (
+        process.env.MARKET_ADDRESS ??
+        process.env.VITE_MARKET_ADDRESS ??
+        DEFAULT_MARKET_ADDRESS
+      ).trim() as `0x${string}`;
+
+      if (!rpcUrl || !/^0x[a-fA-F0-9]{40}$/.test(wallet)) {
+        return { rpcConfigured: false, scannedRounds: 0, claimedCount: 0, claimableCount: 0 };
+      }
+
+      const client = createPublicClient({ chain: base, transport: http(rpcUrl) });
+      try {
+        const nextIdRes = await client.readContract({
+          address: marketAddress,
+          abi: ADMIN_MARKET_ABI,
+          functionName: 'nextRoundId',
+        });
+        const nextRoundId = Number(nextIdRes);
+        if (nextRoundId <= 1) {
+          return { rpcConfigured: true, scannedRounds: 0, claimedCount: 0, claimableCount: 0 };
+        }
+        const latest = nextRoundId - 1;
+        const startId = Math.max(1, latest - maxRounds + 1);
+        const ids: number[] = [];
+        for (let id = latest; id >= startId; id -= 1) {
+          ids.push(id);
+        }
+
+        const results = await Promise.all(
+          ids.map(async (id) => {
+            try {
+              const [pos, round] = await Promise.all([
+                client.readContract({
+                  address: marketAddress,
+                  abi: ADMIN_MARKET_ABI,
+                  functionName: 'getPosition',
+                  args: [BigInt(id), wallet as `0x${string}`],
+                }),
+                client.readContract({
+                  address: marketAddress,
+                  abi: ADMIN_MARKET_ABI,
+                  functionName: 'getRound',
+                  args: [BigInt(id)],
+                }),
+              ]);
+              const [amount, side, claimed] = pos;
+              if (amount <= 0n) return { claimed: false, claimable: false };
+              if (claimed) return { claimed: true, claimable: false };
+              const settled = Number(round.status) === 2;
+              const outcome = Number(round.outcome);
+              const isWinnerOrRefund = settled && (outcome === 3 || outcome === Number(side));
+              return { claimed: false, claimable: isWinnerOrRefund };
+            } catch {
+              return { claimed: false, claimable: false };
+            }
+          }),
+        );
+
+        return {
+          rpcConfigured: true,
+          scannedRounds: ids.length,
+          claimedCount: results.filter((r) => r.claimed).length,
+          claimableCount: results.filter((r) => r.claimable).length,
+        };
+      } catch {
+        return { rpcConfigured: true, scannedRounds: 0, claimedCount: 0, claimableCount: 0 };
+      }
     },
   };
 }

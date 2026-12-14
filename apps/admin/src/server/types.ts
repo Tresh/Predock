@@ -166,3 +166,10 @@ export interface ActivitySummaryRow {
   totalStakedUsdc: string;
   lastBetAt: string | null;
 }
+
+export interface UserClaimsSummary {
+  rpcConfigured: boolean;
+  scannedRounds: number;
+  claimedCount: number;
+  claimableCount: number;
+}

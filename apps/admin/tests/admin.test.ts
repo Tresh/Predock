@@ -227,6 +227,14 @@ function createMockChainReader(nowSecFn: () => number): ChainReader {
         readError: null,
       };
     },
+    async getUserClaimsSummary() {
+      return {
+        rpcConfigured: true,
+        scannedRounds: 80,
+        claimedCount: 3,
+        claimableCount: 1,
+      };
+    },
   };
 }
 
@@ -696,6 +704,25 @@ test('Two-admin account management, idempotency replay, analytics privacy, and a
     const directCheck = verifyAuditChain(fx.store.auditEntries);
     assert.equal(directCheck.intact, false);
     assert.equal(directCheck.mismatchId, targetRow.id);
+
+    // User ops detail includes on-chain claims summary
+    const userDetail = await apiReq<{
+      wallet: string;
+      claims: { rpcConfigured: boolean; scannedRounds: number; claimedCount: number; claimableCount: number } | null;
+    }>(srv.baseUrl, `/api/users/${fx.userWallet.address}`, { token: admin1Token });
+    assert.equal(userDetail.status, 200);
+    assert.equal(userDetail.data.claims?.rpcConfigured, true);
+    assert.equal(userDetail.data.claims?.scannedRounds, 80);
+    assert.equal(userDetail.data.claims?.claimedCount, 3);
+    assert.equal(userDetail.data.claims?.claimableCount, 1);
+
+    // Overview flags stale worker heartbeat (> 5 minutes old)
+    fx.store.workerStatus.lastTickAt = new Date(fx.getNow() - 8 * 60_000).toISOString();
+    const overviewRes = await apiReq<{ problems: string[] }>(srv.baseUrl, '/api/overview', {
+      token: admin1Token,
+    });
+    assert.equal(overviewRes.status, 200);
+    assert.ok(overviewRes.data.problems.some((p) => p.includes('Worker heartbeat stale')));
   } finally {
     await srv.close();
   }

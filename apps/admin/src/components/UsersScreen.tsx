@@ -1,7 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import { AdminApiError, apiRequest } from '../lib/api';
-import type { ActivitySummaryRow, UserBlock, UserFlag, UserNote } from '../server/types';
+import type {
+  ActivitySummaryRow,
+  UserBlock,
+  UserClaimsSummary,
+  UserFlag,
+  UserNote,
+} from '../server/types';
 
 interface UsersListResponse {
   rows: ActivitySummaryRow[];
@@ -13,6 +19,7 @@ interface UsersListResponse {
 interface UserDetailResponse {
   wallet: string;
   summary: ActivitySummaryRow | null;
+  claims: UserClaimsSummary | null;
   notes: UserNote[];
   flags: UserFlag[];
   block: UserBlock | null;
@@ -116,12 +123,16 @@ export function UsersScreen({ canWrite }: { canWrite: boolean }) {
     }
   };
 
+  const totalPages = listData ? Math.max(1, Math.ceil(listData.total / (listData.pageSize || 20))) : 1;
+
   return (
     <div className="space-y-5">
       <div>
-        <h1 className="text-lg font-semibold text-slate-900">Users</h1>
-        <p className="text-xs text-slate-600">
-          Search by wallet address. Flags and blocks are database-only operations and never touch user funds.
+        <h1 className="font-display text-xl font-bold tracking-tight text-slate-900 dark:text-white">
+          Users
+        </h1>
+        <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
+          Search by wallet address to inspect bets, claims, flags, and notes. Blocking is a database flag and never touches funds.
         </p>
       </div>
 
@@ -131,85 +142,127 @@ export function UsersScreen({ canWrite }: { canWrite: boolean }) {
           placeholder="Search wallet address (0x...)"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          className="flex-1 max-w-md border border-slate-300 rounded px-2.5 py-1.5 bg-white font-mono"
+          className="flex-1 max-w-md min-h-[36px] border border-slate-200/80 dark:border-white/[0.1] rounded-xl px-3 py-1.5 bg-white dark:bg-[#141517] text-slate-900 dark:text-slate-100 font-mono"
         />
         <button
           type="submit"
-          className="px-3 py-1.5 bg-slate-900 text-white rounded font-medium hover:bg-slate-800 cursor-pointer"
+          className="min-h-[36px] px-4 py-1.5 bg-slate-900 dark:bg-white text-white dark:text-slate-950 rounded-xl font-medium hover:bg-slate-800 dark:hover:bg-slate-100 whitespace-nowrap transition-colors cursor-pointer"
         >
           Search
         </button>
       </form>
 
       {error && (
-        <div className="border border-rose-300 bg-rose-50 text-rose-900 rounded p-3 text-xs">
+        <div className="border border-red-300 dark:border-red-500/30 bg-red-50 dark:bg-red-500/10 text-red-900 dark:text-red-200 rounded-xl p-3 text-xs">
           {error.message} (Request ID: <span className="font-mono">{error.requestId}</span>)
         </div>
       )}
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <div className="border border-slate-200 bg-white rounded overflow-x-auto">
-          <table className="w-full text-left text-xs border-collapse">
-            <thead className="bg-slate-50 border-b border-slate-200 text-slate-600">
-              <tr>
-                <th className="px-3 py-2 font-semibold">Wallet</th>
-                <th className="px-3 py-2 font-semibold">Bets</th>
-                <th className="px-3 py-2 font-semibold">Total Staked</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-200">
-              {loading && !listData ? (
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
+        <div className="space-y-3">
+          <div className="border border-slate-200/80 dark:border-white/[0.08] bg-white dark:bg-[#141517] rounded-xl overflow-x-auto">
+            <table className="w-full text-left text-xs border-collapse">
+              <thead className="border-b border-slate-200/80 dark:border-white/[0.08] text-slate-500 dark:text-slate-400">
                 <tr>
-                  <td colSpan={3} className="px-3 py-6 text-center text-slate-500">
-                    <Loader2 className="w-4 h-4 animate-spin inline mr-2" />
-                    Loading wallets...
-                  </td>
+                  <th className="px-3.5 py-2.5 font-semibold">Wallet</th>
+                  <th className="px-3.5 py-2.5 font-semibold text-right">Bets</th>
+                  <th className="px-3.5 py-2.5 font-semibold text-right">Total Staked</th>
                 </tr>
-              ) : !listData || listData.rows.length === 0 ? (
-                <tr>
-                  <td colSpan={3} className="px-3 py-6 text-center text-slate-500">
-                    No matching wallet activity found. Enter full 0x address to inspect notes/flags.
-                  </td>
-                </tr>
-              ) : (
-                listData.rows.map((r) => (
-                  <tr
-                    key={r.wallet}
-                    onClick={() => setSelectedWallet(r.wallet)}
-                    className={`cursor-pointer hover:bg-slate-50 ${
-                      selectedWallet === r.wallet ? 'bg-slate-100' : ''
-                    }`}
-                  >
-                    <td className="px-3 py-2 font-mono text-[11px]">{r.wallet}</td>
-                    <td className="px-3 py-2 tabular-nums">{r.betCount}</td>
-                    <td className="px-3 py-2 font-mono tabular-nums">${Number(r.totalStakedUsdc).toFixed(2)}</td>
+              </thead>
+              <tbody className="divide-y divide-slate-200/70 dark:divide-white/[0.06]">
+                {loading && !listData ? (
+                  <tr>
+                    <td colSpan={3} className="px-3.5 py-6 text-center text-slate-500 dark:text-slate-400">
+                      <Loader2 className="w-4 h-4 animate-spin inline mr-2" />
+                      Loading wallets...
+                    </td>
                   </tr>
-                ))
-              )}
-            </tbody>
-          </table>
+                ) : !listData || listData.rows.length === 0 ? (
+                  <tr>
+                    <td colSpan={3} className="px-3.5 py-6 text-center text-slate-500 dark:text-slate-400">
+                      No matching wallet activity found. Enter full 0x address to inspect notes, flags, and claims.
+                    </td>
+                  </tr>
+                ) : (
+                  listData.rows.map((r) => (
+                    <tr
+                      key={r.wallet}
+                      onClick={() => setSelectedWallet(r.wallet)}
+                      className={`cursor-pointer transition-colors ${
+                        selectedWallet === r.wallet
+                          ? 'bg-slate-100 dark:bg-white/[0.08]'
+                          : 'hover:bg-slate-50/70 dark:hover:bg-white/[0.03]'
+                      }`}
+                    >
+                      <td className="px-3.5 py-2.5 font-mono text-[11px]">{r.wallet}</td>
+                      <td className="px-3.5 py-2.5 font-mono tabular-nums text-right">{r.betCount}</td>
+                      <td className="px-3.5 py-2.5 font-mono tabular-nums text-right">
+                        ${Number(r.totalStakedUsdc).toFixed(2)}
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+
+          {listData && listData.total > 0 && (
+            <div className="flex items-center justify-between text-xs text-slate-600 dark:text-slate-400">
+              <span className="tabular-nums">
+                Page {listData.page} of {totalPages} ({listData.total} wallets)
+              </span>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  disabled={page <= 1}
+                  onClick={() => setPage((p) => Math.max(1, p - 1))}
+                  className="min-h-[32px] px-3 py-1 border border-slate-200/80 dark:border-white/[0.08] bg-white dark:bg-[#141517] rounded-lg disabled:opacity-40 cursor-pointer"
+                >
+                  Previous
+                </button>
+                <button
+                  type="button"
+                  disabled={page >= totalPages}
+                  onClick={() => setPage((p) => p + 1)}
+                  className="min-h-[32px] px-3 py-1 border border-slate-200/80 dark:border-white/[0.08] bg-white dark:bg-[#141517] rounded-lg disabled:opacity-40 cursor-pointer"
+                >
+                  Next
+                </button>
+              </div>
+            </div>
+          )}
         </div>
 
-        <div className="border border-slate-200 bg-white rounded p-4 text-xs space-y-4">
+        <div className="border border-slate-200/80 dark:border-white/[0.08] bg-white dark:bg-[#141517] rounded-xl p-4 text-xs space-y-4">
           {!detail ? (
-            <div className="text-slate-500 py-8 text-center">
-              Select a wallet row or paste a full 0x wallet address to inspect notes, flags, and block status.
+            <div className="text-slate-500 dark:text-slate-400 py-8 text-center">
+              Select a wallet row or paste a full 0x wallet address to inspect bets, claims, notes, flags, and block status.
             </div>
           ) : (
             <>
-              <div className="flex items-center justify-between gap-2 flex-wrap border-b border-slate-200 pb-2">
-                <div>
-                  <div className="font-mono font-semibold text-slate-900 break-all">{detail.wallet}</div>
-                  <div className="text-slate-600 mt-0.5">
-                    Bets: {detail.summary?.betCount ?? 0} | Total staked: $
-                    {Number(detail.summary?.totalStakedUsdc ?? 0).toFixed(2)}
+              <div className="flex items-start justify-between gap-2 flex-wrap border-b border-slate-200/70 dark:border-white/[0.06] pb-3">
+                <div className="min-w-0">
+                  <div className="font-mono font-semibold text-slate-900 dark:text-white break-all">
+                    {detail.wallet}
+                  </div>
+                  <div className="text-slate-600 dark:text-slate-400 mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 tabular-nums">
+                    <span>Bets: {detail.summary?.betCount ?? 0}</span>
+                    <span aria-hidden="true">·</span>
+                    <span>Total staked: ${Number(detail.summary?.totalStakedUsdc ?? 0).toFixed(2)}</span>
+                    <span aria-hidden="true">·</span>
+                    <span>
+                      Claims:{' '}
+                      {detail.claims?.rpcConfigured
+                        ? `${detail.claims.claimedCount} claimed / ${detail.claims.claimableCount} claimable (last ${detail.claims.scannedRounds} rounds)`
+                        : '--'}
+                    </span>
                   </div>
                 </div>
                 <span
-                  className={`px-2 py-0.5 rounded border font-medium uppercase ${
+                  className={`font-semibold whitespace-nowrap ${
                     detail.block?.blocked
-                      ? 'border-rose-300 bg-rose-50 text-rose-800'
-                      : 'border-emerald-300 bg-emerald-50 text-emerald-800'
+                      ? 'text-[#DC2626] dark:text-[#EF4444]'
+                      : 'text-[#16A34A] dark:text-[#22C55E]'
                   }`}
                 >
                   {detail.block?.blocked ? 'Blocked (DB)' : 'Active'}
@@ -217,19 +270,19 @@ export function UsersScreen({ canWrite }: { canWrite: boolean }) {
               </div>
 
               {canWrite && (
-                <div className="space-y-3 border-b border-slate-200 pb-3">
+                <div className="space-y-2.5 border-b border-slate-200/70 dark:border-white/[0.06] pb-3.5">
                   <div className="flex gap-2">
                     <input
                       type="text"
                       placeholder="Add internal note..."
                       value={noteInput}
                       onChange={(e) => setNoteInput(e.target.value)}
-                      className="flex-1 border border-slate-300 rounded px-2 py-1"
+                      className="flex-1 min-h-[34px] border border-slate-200/80 dark:border-white/[0.1] bg-[#F4F6F8] dark:bg-[#08090A] text-slate-900 dark:text-slate-100 rounded-lg px-2.5 py-1"
                     />
                     <button
                       type="button"
                       onClick={() => void handleAddNote()}
-                      className="px-2.5 py-1 border border-slate-300 bg-slate-50 hover:bg-slate-100 rounded cursor-pointer"
+                      className="min-h-[34px] px-3 py-1 border border-slate-200/80 dark:border-white/[0.08] bg-[#F4F6F8] dark:bg-[#08090A] hover:bg-slate-200/60 dark:hover:bg-white/[0.06] rounded-lg font-medium whitespace-nowrap cursor-pointer"
                     >
                       Add note
                     </button>
@@ -241,12 +294,12 @@ export function UsersScreen({ canWrite }: { canWrite: boolean }) {
                       placeholder="Flag label (e.g. review, multi-acct)"
                       value={flagInput}
                       onChange={(e) => setFlagInput(e.target.value)}
-                      className="flex-1 border border-slate-300 rounded px-2 py-1"
+                      className="flex-1 min-h-[34px] border border-slate-200/80 dark:border-white/[0.1] bg-[#F4F6F8] dark:bg-[#08090A] text-slate-900 dark:text-slate-100 rounded-lg px-2.5 py-1"
                     />
                     <button
                       type="button"
                       onClick={() => void handleAddFlag()}
-                      className="px-2.5 py-1 border border-slate-300 bg-slate-50 hover:bg-slate-100 rounded cursor-pointer"
+                      className="min-h-[34px] px-3 py-1 border border-slate-200/80 dark:border-white/[0.08] bg-[#F4F6F8] dark:bg-[#08090A] hover:bg-slate-200/60 dark:hover:bg-white/[0.06] rounded-lg font-medium whitespace-nowrap cursor-pointer"
                     >
                       Add flag
                     </button>
@@ -258,12 +311,12 @@ export function UsersScreen({ canWrite }: { canWrite: boolean }) {
                       placeholder="Reason to block/unblock..."
                       value={blockReason}
                       onChange={(e) => setBlockReason(e.target.value)}
-                      className="flex-1 border border-slate-300 rounded px-2 py-1"
+                      className="flex-1 min-h-[34px] border border-slate-200/80 dark:border-white/[0.1] bg-[#F4F6F8] dark:bg-[#08090A] text-slate-900 dark:text-slate-100 rounded-lg px-2.5 py-1"
                     />
                     <button
                       type="button"
                       onClick={() => void handleToggleBlock(!(detail.block?.blocked ?? false))}
-                      className="px-2.5 py-1 bg-slate-900 text-white rounded cursor-pointer"
+                      className="min-h-[34px] px-3 py-1 bg-slate-900 dark:bg-white text-white dark:text-slate-950 rounded-lg font-medium whitespace-nowrap cursor-pointer"
                     >
                       {detail.block?.blocked ? 'Unblock wallet' : 'Block wallet'}
                     </button>
@@ -271,34 +324,40 @@ export function UsersScreen({ canWrite }: { canWrite: boolean }) {
                 </div>
               )}
 
-              <div className="space-y-2">
-                <div className="font-semibold text-slate-800">Flags ({detail.flags.length})</div>
+              <div className="space-y-1.5">
+                <div className="font-semibold text-slate-800 dark:text-slate-200">
+                  Flags ({detail.flags.length})
+                </div>
                 {detail.flags.length === 0 ? (
-                  <div className="text-slate-500">No flags.</div>
+                  <div className="text-slate-500 dark:text-slate-400">No flags.</div>
                 ) : (
-                  <div className="flex flex-wrap gap-1.5">
+                  <div className="space-y-1">
                     {detail.flags.map((f) => (
-                      <span key={f.id} className="px-2 py-0.5 border border-amber-300 bg-amber-50 text-amber-900 rounded">
-                        {f.flag} ({f.author.slice(0, 6)})
-                      </span>
+                      <div key={f.id} className="text-amber-700 dark:text-amber-300 font-mono text-[11px]">
+                        {f.flag} · {f.author.slice(0, 8)} · {new Date(f.createdAt).toLocaleDateString()}
+                      </div>
                     ))}
                   </div>
                 )}
               </div>
 
-              <div className="space-y-1">
-                <div className="font-semibold text-slate-800">Notes ({detail.notes.length})</div>
+              <div className="space-y-2">
+                <div className="font-semibold text-slate-800 dark:text-slate-200">
+                  Notes ({detail.notes.length})
+                </div>
                 {detail.notes.length === 0 ? (
-                  <div className="text-slate-500">No notes.</div>
+                  <div className="text-slate-500 dark:text-slate-400">No notes.</div>
                 ) : (
-                  detail.notes.map((n) => (
-                    <div key={n.id} className="border border-slate-100 bg-slate-50 rounded p-2">
-                      <div>{n.note}</div>
-                      <div className="font-mono text-[10px] text-slate-500 mt-0.5">
-                        {n.author} | {new Date(n.createdAt).toLocaleString()}
+                  <div className="divide-y divide-slate-200/70 dark:divide-white/[0.06]">
+                    {detail.notes.map((n) => (
+                      <div key={n.id} className="py-2 first:pt-0 last:pb-0">
+                        <div className="text-slate-800 dark:text-slate-200">{n.note}</div>
+                        <div className="font-mono text-[10px] text-slate-500 dark:text-slate-400 mt-0.5 tabular-nums">
+                          {n.author} · {new Date(n.createdAt).toLocaleString()}
+                        </div>
                       </div>
-                    </div>
-                  ))
+                    ))}
+                  </div>
                 )}
               </div>
             </>

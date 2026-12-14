@@ -93,20 +93,24 @@ export function RoundsScreen() {
   return (
     <div className="space-y-4">
       <div>
-        <h1 className="text-lg font-semibold text-slate-900">Rounds</h1>
-        <p className="text-xs text-slate-600">Paginated contract round history with open/close prices, outcomes, and fees.</p>
+        <h1 className="font-display text-xl font-bold tracking-tight text-slate-900 dark:text-white">
+          Rounds
+        </h1>
+        <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
+          Paginated contract round history with open/close prices, outcomes, and protocol fees.
+        </p>
       </div>
 
-      <div className="border border-slate-200 bg-white rounded p-3 flex flex-wrap gap-3 items-end text-xs">
+      <div className="border border-slate-200/80 dark:border-white/[0.08] bg-white dark:bg-[#141517] rounded-xl p-3.5 flex flex-wrap gap-3 items-end text-xs">
         <label className="flex flex-col gap-1">
-          <span className="text-slate-600 font-medium">Asset</span>
+          <span className="text-slate-600 dark:text-slate-400 font-medium">Asset</span>
           <select
             value={assetId}
             onChange={(e) => {
               setAssetId(e.target.value);
               setPage(1);
             }}
-            className="border border-slate-300 rounded px-2 py-1.5 bg-white"
+            className="min-h-[34px] border border-slate-200/80 dark:border-white/[0.1] rounded-lg px-2.5 py-1 bg-[#F4F6F8] dark:bg-[#08090A] text-slate-900 dark:text-slate-100"
           >
             <option value="">All assets</option>
             {(data?.assets ?? []).map((a) => (
@@ -118,14 +122,14 @@ export function RoundsScreen() {
         </label>
 
         <label className="flex flex-col gap-1">
-          <span className="text-slate-600 font-medium">Duration</span>
+          <span className="text-slate-600 dark:text-slate-400 font-medium">Duration</span>
           <select
             value={duration}
             onChange={(e) => {
               setDuration(e.target.value);
               setPage(1);
             }}
-            className="border border-slate-300 rounded px-2 py-1.5 bg-white"
+            className="min-h-[34px] border border-slate-200/80 dark:border-white/[0.1] rounded-lg px-2.5 py-1 bg-[#F4F6F8] dark:bg-[#08090A] text-slate-900 dark:text-slate-100"
           >
             <option value="">All</option>
             <option value="60">60s</option>
@@ -134,14 +138,14 @@ export function RoundsScreen() {
         </label>
 
         <label className="flex flex-col gap-1">
-          <span className="text-slate-600 font-medium">Status</span>
+          <span className="text-slate-600 dark:text-slate-400 font-medium">Status</span>
           <select
             value={status}
             onChange={(e) => {
               setStatus(e.target.value);
               setPage(1);
             }}
-            className="border border-slate-300 rounded px-2 py-1.5 bg-white"
+            className="min-h-[34px] border border-slate-200/80 dark:border-white/[0.1] rounded-lg px-2.5 py-1 bg-[#F4F6F8] dark:bg-[#08090A] text-slate-900 dark:text-slate-100"
           >
             <option value="">All</option>
             <option value="open">Open</option>
@@ -152,7 +156,7 @@ export function RoundsScreen() {
         </label>
 
         <label className="flex flex-col gap-1">
-          <span className="text-slate-600 font-medium">Date (UTC)</span>
+          <span className="text-slate-600 dark:text-slate-400 font-medium">Date (UTC)</span>
           <input
             type="date"
             value={date}
@@ -160,71 +164,91 @@ export function RoundsScreen() {
               setDate(e.target.value);
               setPage(1);
             }}
-            className="border border-slate-300 rounded px-2 py-1 bg-white"
+            className="min-h-[34px] border border-slate-200/80 dark:border-white/[0.1] rounded-lg px-2.5 py-1 bg-[#F4F6F8] dark:bg-[#08090A] text-slate-900 dark:text-slate-100"
           />
         </label>
       </div>
 
       {error && (
-        <div className="border border-rose-300 bg-rose-50 text-rose-900 rounded p-3 text-xs">
+        <div className="border border-red-300 dark:border-red-500/30 bg-red-50 dark:bg-red-500/10 text-red-900 dark:text-red-200 rounded-xl p-3 text-xs">
           {error.message} (Request ID: <span className="font-mono">{error.requestId}</span>)
         </div>
       )}
 
       {data?.readError && (
-        <div className="border border-amber-300 bg-amber-50 text-amber-900 rounded p-3 text-xs">
+        <div className="border border-amber-300 dark:border-amber-500/30 bg-amber-50 dark:bg-amber-500/10 text-amber-950 dark:text-amber-200 rounded-xl p-3 text-xs">
           {data.readError}
         </div>
       )}
 
-      <div className="border border-slate-200 bg-white rounded overflow-x-auto">
+      <div className="border border-slate-200/80 dark:border-white/[0.08] bg-white dark:bg-[#141517] rounded-xl overflow-x-auto">
         <table className="w-full text-left text-xs border-collapse">
-          <thead className="bg-slate-50 border-b border-slate-200 text-slate-600">
+          <thead className="border-b border-slate-200/80 dark:border-white/[0.08] text-slate-500 dark:text-slate-400">
             <tr>
-              <th className="px-3 py-2 font-semibold">Round</th>
-              <th className="px-3 py-2 font-semibold">Asset</th>
-              <th className="px-3 py-2 font-semibold">Length</th>
-              <th className="px-3 py-2 font-semibold">Status</th>
-              <th className="px-3 py-2 font-semibold">Open Price</th>
-              <th className="px-3 py-2 font-semibold">Close Price</th>
-              <th className="px-3 py-2 font-semibold">Outcome</th>
-              <th className="px-3 py-2 font-semibold">Pool Total</th>
-              <th className="px-3 py-2 font-semibold">Fee</th>
-              <th className="px-3 py-2 font-semibold">Contract</th>
+              <th className="px-3.5 py-2.5 font-semibold">Round</th>
+              <th className="px-3.5 py-2.5 font-semibold">Asset</th>
+              <th className="px-3.5 py-2.5 font-semibold">Length</th>
+              <th className="px-3.5 py-2.5 font-semibold">Status</th>
+              <th className="px-3.5 py-2.5 font-semibold text-right">Open Price</th>
+              <th className="px-3.5 py-2.5 font-semibold text-right">Close Price</th>
+              <th className="px-3.5 py-2.5 font-semibold">Outcome</th>
+              <th className="px-3.5 py-2.5 font-semibold text-right">Pool Total</th>
+              <th className="px-3.5 py-2.5 font-semibold text-right">Fee</th>
+              <th className="px-3.5 py-2.5 font-semibold">Contract</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-200">
+          <tbody className="divide-y divide-slate-200/70 dark:divide-white/[0.06]">
             {loading && !data ? (
               <tr>
-                <td colSpan={10} className="px-3 py-6 text-center text-slate-500">
+                <td colSpan={10} className="px-4 py-6 text-center text-slate-500 dark:text-slate-400">
                   <Loader2 className="w-4 h-4 animate-spin inline mr-2" />
                   Loading rounds...
                 </td>
               </tr>
             ) : !data || data.rows.length === 0 ? (
               <tr>
-                <td colSpan={10} className="px-3 py-6 text-center text-slate-500">
+                <td colSpan={10} className="px-4 py-6 text-center text-slate-500 dark:text-slate-400">
                   No rounds match these filters.
                 </td>
               </tr>
             ) : (
               data.rows.map((r) => (
-                <tr key={r.id}>
-                  <td className="px-3 py-2 font-mono font-semibold">#{r.id}</td>
-                  <td className="px-3 py-2">{tickerFor(r.assetId)}</td>
-                  <td className="px-3 py-2 font-mono">{r.duration}s</td>
-                  <td className="px-3 py-2">{statusText(r.status, r.phase)}</td>
-                  <td className="px-3 py-2 font-mono tabular-nums">${r.openPrice}</td>
-                  <td className="px-3 py-2 font-mono tabular-nums">${r.closePrice}</td>
-                  <td className="px-3 py-2">{outcomeLabel(r.status, r.outcome)}</td>
-                  <td className="px-3 py-2 font-mono tabular-nums">${r.totalPoolUsdc}</td>
-                  <td className="px-3 py-2 font-mono tabular-nums">${r.feeUsdc}</td>
-                  <td className="px-3 py-2">
+                <tr key={r.id} className="hover:bg-slate-50/70 dark:hover:bg-white/[0.02]">
+                  <td className="px-3.5 py-2.5 font-mono font-semibold tabular-nums">#{r.id}</td>
+                  <td className="px-3.5 py-2.5 font-medium">{tickerFor(r.assetId)}</td>
+                  <td className="px-3.5 py-2.5 font-mono tabular-nums">{r.duration}s</td>
+                  <td className="px-3.5 py-2.5">{statusText(r.status, r.phase)}</td>
+                  <td className="px-3.5 py-2.5 font-mono tabular-nums text-right">
+                    {r.openPrice === '--' ? '--' : `$${r.openPrice}`}
+                  </td>
+                  <td className="px-3.5 py-2.5 font-mono tabular-nums text-right">
+                    {r.closePrice === '--' ? '--' : `$${r.closePrice}`}
+                  </td>
+                  <td className="px-3.5 py-2.5">
+                    <span
+                      className={
+                        r.outcome === 1
+                          ? 'text-[#16A34A] dark:text-[#22C55E] font-medium'
+                          : r.outcome === 2
+                            ? 'text-[#DC2626] dark:text-[#EF4444] font-medium'
+                            : 'text-slate-600 dark:text-slate-400'
+                      }
+                    >
+                      {outcomeLabel(r.status, r.outcome)}
+                    </span>
+                  </td>
+                  <td className="px-3.5 py-2.5 font-mono tabular-nums text-right">
+                    ${r.totalPoolUsdc}
+                  </td>
+                  <td className="px-3.5 py-2.5 font-mono tabular-nums text-right">
+                    ${r.feeUsdc}
+                  </td>
+                  <td className="px-3.5 py-2.5">
                     <a
                       href={r.basescanMarketUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="text-slate-700 hover:text-slate-900 inline-flex items-center gap-1 underline"
+                      className="text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white inline-flex items-center gap-1 underline"
                     >
                       <span>Basescan</span>
                       <ExternalLink className="w-3 h-3" />
@@ -238,8 +262,8 @@ export function RoundsScreen() {
       </div>
 
       {data && (
-        <div className="flex items-center justify-between text-xs text-slate-600">
-          <span>
+        <div className="flex items-center justify-between text-xs text-slate-600 dark:text-slate-400">
+          <span className="tabular-nums">
             Showing page {data.page} of {totalPages} ({data.total} total)
           </span>
           <div className="flex gap-2">
@@ -247,7 +271,7 @@ export function RoundsScreen() {
               type="button"
               disabled={page <= 1}
               onClick={() => setPage((p) => Math.max(1, p - 1))}
-              className="px-3 py-1 border border-slate-300 bg-white rounded disabled:opacity-50 cursor-pointer"
+              className="min-h-[34px] px-3 py-1 border border-slate-200/80 dark:border-white/[0.08] bg-white dark:bg-[#141517] rounded-lg disabled:opacity-40 cursor-pointer"
             >
               Previous
             </button>
@@ -255,7 +279,7 @@ export function RoundsScreen() {
               type="button"
               disabled={page >= totalPages}
               onClick={() => setPage((p) => p + 1)}
-              className="px-3 py-1 border border-slate-300 bg-white rounded disabled:opacity-50 cursor-pointer"
+              className="min-h-[34px] px-3 py-1 border border-slate-200/80 dark:border-white/[0.08] bg-white dark:bg-[#141517] rounded-lg disabled:opacity-40 cursor-pointer"
             >
               Next
             </button>

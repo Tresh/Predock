@@ -30,6 +30,7 @@ export function IncidentsScreen({
   canWrite: boolean;
 }) {
   const [data, setData] = useState<IncidentsResponse | null>(null);
+  const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<{ message: string; requestId: string } | null>(null);
 
@@ -45,7 +46,8 @@ export function IncidentsScreen({
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await apiRequest<IncidentsResponse>('/api/incidents');
+      const qs = new URLSearchParams({ page: String(page), pageSize: '15' });
+      const res = await apiRequest<IncidentsResponse>(`/api/incidents?${qs.toString()}`);
       setData(res);
       setError(null);
     } catch (err) {
@@ -57,7 +59,7 @@ export function IncidentsScreen({
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [page]);
 
   useEffect(() => {
     void load();
@@ -79,6 +81,7 @@ export function IncidentsScreen({
       });
       setTitle('');
       setInitialStep('');
+      setPage(1);
       await load();
     } catch (err) {
       if (err instanceof AdminApiError) {
@@ -109,24 +112,28 @@ export function IncidentsScreen({
 
   if (loading && !data) {
     return (
-      <div className="flex items-center gap-2 text-xs text-slate-600 py-8">
+      <div className="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-400 py-8">
         <Loader2 className="w-4 h-4 animate-spin" />
         <span>Loading incidents...</span>
       </div>
     );
   }
 
+  const totalPages = data ? Math.max(1, Math.ceil(data.total / (data.pageSize || 15))) : 1;
+
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-lg font-semibold text-slate-900">Incidents</h1>
-        <p className="text-xs text-slate-600">
+        <h1 className="font-display text-xl font-bold tracking-tight text-slate-900 dark:text-white">
+          Incidents
+        </h1>
+        <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
           Emergency pause runbook, Safe pause/unpause calldata, incident log, and refund check.
         </p>
       </div>
 
       {error && (
-        <div className="border border-rose-300 bg-rose-50 text-rose-900 rounded p-3 text-xs">
+        <div className="border border-red-300 dark:border-red-500/30 bg-red-50 dark:bg-red-500/10 text-red-900 dark:text-red-200 rounded-xl p-3 text-xs">
           {error.message} (Request ID: <span className="font-mono">{error.requestId}</span>)
         </div>
       )}
@@ -134,21 +141,29 @@ export function IncidentsScreen({
       {data && (
         <>
           <section className="space-y-3">
-            <h2 className="text-xs font-semibold uppercase tracking-wide text-slate-600">
-              Emergency Pause Steps (Executed via Safe 2 of 3)
+            <h2 className="text-xs font-semibold text-slate-600 dark:text-slate-400">
+              Emergency Pause Steps (Execute via Safe 2 of 3)
             </h2>
-            <div className="border border-slate-200 bg-white rounded p-3 text-xs space-y-2">
-              <div>
-                Contract state:{' '}
-                <strong className="text-slate-900">
-                  {data.paused === null ? 'Unknown (check RPC)' : data.paused ? 'PAUSED' : 'ACTIVE'}
+            <div className="border border-slate-200/80 dark:border-white/[0.08] bg-white dark:bg-[#141517] rounded-xl p-4 text-xs space-y-2.5">
+              <div className="flex items-center gap-2">
+                <span className="text-slate-500 dark:text-slate-400">Contract state:</span>
+                <strong
+                  className={
+                    data.paused === null
+                      ? 'text-slate-900 dark:text-white'
+                      : data.paused
+                        ? 'text-[#DC2626] dark:text-[#EF4444]'
+                        : 'text-[#16A34A] dark:text-[#22C55E]'
+                  }
+                >
+                  {data.paused === null ? 'Unknown (check RPC)' : data.paused ? 'Paused' : 'Active'}
                 </strong>
               </div>
-              <ol className="list-decimal pl-5 space-y-1 text-slate-700">
+              <ol className="list-decimal pl-5 space-y-1 text-slate-700 dark:text-slate-300">
                 <li>Copy the Safe pause or unpause calldata below.</li>
                 <li>Open Safe (2 of 3 multisig) and propose the transaction to PredictionMarket.</li>
                 <li>Notify a second Safe signer to confirm and execute on Base mainnet.</li>
-                <li>Record the action and round IDs in the incident log below.</li>
+                <li>Record the action and affected round IDs in the incident log below.</li>
               </ol>
             </div>
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
@@ -158,18 +173,19 @@ export function IncidentsScreen({
           </section>
 
           <section className="space-y-2">
-            <h2 className="text-xs font-semibold uppercase tracking-wide text-slate-600">
+            <h2 className="text-xs font-semibold text-slate-600 dark:text-slate-400">
               Refund Check (Rounds past {data.refundCheck.gracePeriodSec}s grace window, unsettled)
             </h2>
             {data.refundCheck.unrefundedRounds.length === 0 ? (
-              <div className="border border-slate-200 bg-white rounded p-3 text-xs text-slate-600">
+              <div className="border border-slate-200/80 dark:border-white/[0.08] bg-white dark:bg-[#141517] rounded-xl p-4 text-xs text-slate-600 dark:text-slate-400">
                 No rounds past refund window waiting for settlement or refund.
               </div>
             ) : (
-              <div className="border border-amber-300 bg-amber-50 rounded p-3 text-xs space-y-1">
+              <div className="border border-amber-300 dark:border-amber-500/30 bg-amber-50 dark:bg-amber-500/10 rounded-xl p-4 text-xs space-y-1.5">
                 {data.refundCheck.unrefundedRounds.map((r) => (
-                  <div key={r.id} className="font-mono text-amber-900">
-                    Round #{r.id} (asset #{r.assetId}) | Pool: ${r.totalPoolUsdc} | End: {new Date(r.endTime * 1000).toISOString()}
+                  <div key={r.id} className="font-mono text-amber-950 dark:text-amber-200 tabular-nums">
+                    Round #{r.id} (asset #{r.assetId}) · Pool ${r.totalPoolUsdc} · End{' '}
+                    {new Date(r.endTime * 1000).toISOString()}
                   </div>
                 ))}
               </div>
@@ -177,21 +193,24 @@ export function IncidentsScreen({
           </section>
 
           {canWrite && (
-            <form onSubmit={(e) => void handleCreate(e)} className="border border-slate-200 bg-white rounded p-4 space-y-3 text-xs">
-              <div className="font-semibold text-slate-900">Open Incident Entry</div>
+            <form
+              onSubmit={(e) => void handleCreate(e)}
+              className="border border-slate-200/80 dark:border-white/[0.08] bg-white dark:bg-[#141517] rounded-xl p-4 space-y-3 text-xs"
+            >
+              <div className="font-semibold text-slate-900 dark:text-white">Open Incident Entry</div>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <input
                   type="text"
                   placeholder="Incident title"
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
-                  className="border border-slate-300 rounded px-2.5 py-1.5 sm:col-span-1"
+                  className="min-h-[36px] border border-slate-200/80 dark:border-white/[0.1] bg-[#F4F6F8] dark:bg-[#08090A] text-slate-900 dark:text-slate-100 rounded-lg px-3 py-1.5 sm:col-span-1"
                   required
                 />
                 <select
                   value={state}
                   onChange={(e) => setState(e.target.value as IncidentState)}
-                  className="border border-slate-300 rounded px-2.5 py-1.5 bg-white"
+                  className="min-h-[36px] border border-slate-200/80 dark:border-white/[0.1] bg-[#F4F6F8] dark:bg-[#08090A] text-slate-900 dark:text-slate-100 rounded-lg px-3 py-1.5"
                 >
                   <option value="investigating">Investigating</option>
                   <option value="paused">Paused</option>
@@ -201,7 +220,7 @@ export function IncidentsScreen({
                 <select
                   value={severity}
                   onChange={(e) => setSeverity(e.target.value as 'low' | 'medium' | 'high' | 'critical')}
-                  className="border border-slate-300 rounded px-2.5 py-1.5 bg-white"
+                  className="min-h-[36px] border border-slate-200/80 dark:border-white/[0.1] bg-[#F4F6F8] dark:bg-[#08090A] text-slate-900 dark:text-slate-100 rounded-lg px-3 py-1.5"
                 >
                   <option value="low">Severity: Low</option>
                   <option value="medium">Severity: Medium</option>
@@ -214,12 +233,12 @@ export function IncidentsScreen({
                 placeholder="Initial step note (optional)"
                 value={initialStep}
                 onChange={(e) => setInitialStep(e.target.value)}
-                className="w-full border border-slate-300 rounded px-2.5 py-1.5"
+                className="w-full min-h-[36px] border border-slate-200/80 dark:border-white/[0.1] bg-[#F4F6F8] dark:bg-[#08090A] text-slate-900 dark:text-slate-100 rounded-lg px-3 py-1.5"
               />
               <button
                 type="submit"
                 disabled={submitting}
-                className="px-3 py-1.5 bg-slate-900 text-white rounded font-medium hover:bg-slate-800 disabled:opacity-50 cursor-pointer"
+                className="min-h-[36px] px-4 py-1.5 bg-slate-900 dark:bg-white text-white dark:text-slate-950 rounded-xl font-medium hover:bg-slate-800 dark:hover:bg-slate-100 disabled:opacity-50 whitespace-nowrap transition-colors cursor-pointer"
               >
                 {submitting ? 'Saving...' : 'Open incident'}
               </button>
@@ -227,32 +246,38 @@ export function IncidentsScreen({
           )}
 
           <section className="space-y-3">
-            <h2 className="text-xs font-semibold uppercase tracking-wide text-slate-600">Incident Log</h2>
+            <h2 className="text-xs font-semibold text-slate-600 dark:text-slate-400">
+              Incident Log ({data.total})
+            </h2>
             {data.rows.length === 0 ? (
-              <div className="border border-slate-200 bg-white rounded p-4 text-xs text-slate-500">
+              <div className="border border-slate-200/80 dark:border-white/[0.08] bg-white dark:bg-[#141517] rounded-xl p-4 text-xs text-slate-500 dark:text-slate-400">
                 No incidents logged.
               </div>
             ) : (
               data.rows.map((inc) => (
-                <div key={inc.id} className="border border-slate-200 bg-white rounded p-3 space-y-2 text-xs">
+                <div
+                  key={inc.id}
+                  className="border border-slate-200/80 dark:border-white/[0.08] bg-white dark:bg-[#141517] rounded-xl p-4 space-y-2.5 text-xs"
+                >
                   <div className="flex items-center justify-between gap-2 flex-wrap">
-                    <div className="font-semibold text-slate-900">
-                      #{inc.id}: {inc.title}
+                    <div className="font-semibold text-slate-900 dark:text-white">
+                      #{inc.id} · {inc.title}
                     </div>
-                    <div className="flex items-center gap-2 font-mono text-[11px]">
-                      <span className="px-2 py-0.5 border border-slate-300 rounded uppercase">{inc.state}</span>
-                      <span className="px-2 py-0.5 border border-slate-300 rounded uppercase">{inc.severity}</span>
+                    <div className="flex items-center gap-2 font-mono text-[11px] text-slate-600 dark:text-slate-400">
+                      <span className="capitalize">{inc.state}</span>
+                      <span aria-hidden="true">·</span>
+                      <span className="capitalize">{inc.severity} severity</span>
                     </div>
                   </div>
-                  <div className="text-[11px] text-slate-500 font-mono">
-                    Opened by {inc.openedBy} at {new Date(inc.openedAt).toLocaleString()}
+                  <div className="text-[11px] text-slate-500 dark:text-slate-400 font-mono tabular-nums">
+                    Opened by {inc.openedBy} · {new Date(inc.openedAt).toLocaleString()}
                   </div>
 
                   {(inc.steps ?? []).length > 0 && (
-                    <div className="border-t border-slate-100 pt-2 space-y-1">
+                    <div className="border-t border-slate-200/70 dark:border-white/[0.06] pt-2.5 space-y-1.5">
                       {(inc.steps ?? []).map((st) => (
-                        <div key={st.id} className="text-slate-700">
-                          <span className="font-mono text-[11px] text-slate-500">
+                        <div key={st.id} className="text-slate-700 dark:text-slate-300">
+                          <span className="font-mono text-[11px] text-slate-500 dark:text-slate-400">
                             [{new Date(st.createdAt).toLocaleTimeString()}] {st.author.slice(0, 8)}:
                           </span>{' '}
                           {st.stepNote}
@@ -270,14 +295,14 @@ export function IncidentsScreen({
                         onChange={(e) =>
                           setStepNoteByIncident((prev) => ({ ...prev, [inc.id]: e.target.value }))
                         }
-                        className="flex-1 min-w-[200px] border border-slate-300 rounded px-2.5 py-1"
+                        className="flex-1 min-w-[200px] min-h-[34px] border border-slate-200/80 dark:border-white/[0.1] bg-[#F4F6F8] dark:bg-[#08090A] text-slate-900 dark:text-slate-100 rounded-lg px-2.5 py-1"
                       />
                       <select
                         value={stepStateByIncident[inc.id] ?? ''}
                         onChange={(e) =>
                           setStepStateByIncident((prev) => ({ ...prev, [inc.id]: e.target.value }))
                         }
-                        className="border border-slate-300 rounded px-2 py-1 bg-white"
+                        className="min-h-[34px] border border-slate-200/80 dark:border-white/[0.1] rounded-lg px-2.5 py-1 bg-[#F4F6F8] dark:bg-[#08090A] text-slate-900 dark:text-slate-100"
                       >
                         <option value="">Keep state</option>
                         <option value="investigating">Investigating</option>
@@ -288,7 +313,7 @@ export function IncidentsScreen({
                       <button
                         type="button"
                         onClick={() => void handleAddStep(inc.id)}
-                        className="px-3 py-1 border border-slate-300 bg-slate-50 hover:bg-slate-100 rounded font-medium cursor-pointer"
+                        className="min-h-[34px] px-3 py-1 border border-slate-200/80 dark:border-white/[0.08] bg-[#F4F6F8] dark:bg-[#08090A] hover:bg-slate-200/60 dark:hover:bg-white/[0.06] rounded-lg font-medium whitespace-nowrap transition-colors cursor-pointer"
                       >
                         Add step
                       </button>
@@ -296,6 +321,32 @@ export function IncidentsScreen({
                   )}
                 </div>
               ))
+            )}
+
+            {data.total > (data.pageSize || 15) && (
+              <div className="flex items-center justify-between text-xs text-slate-600 dark:text-slate-400">
+                <span className="tabular-nums">
+                  Page {data.page} of {totalPages}
+                </span>
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    disabled={page <= 1}
+                    onClick={() => setPage((p) => Math.max(1, p - 1))}
+                    className="min-h-[34px] px-3 py-1 border border-slate-200/80 dark:border-white/[0.08] bg-white dark:bg-[#141517] rounded-lg disabled:opacity-40 cursor-pointer"
+                  >
+                    Previous
+                  </button>
+                  <button
+                    type="button"
+                    disabled={page >= totalPages}
+                    onClick={() => setPage((p) => p + 1)}
+                    className="min-h-[34px] px-3 py-1 border border-slate-200/80 dark:border-white/[0.08] bg-white dark:bg-[#141517] rounded-lg disabled:opacity-40 cursor-pointer"
+                  >
+                    Next
+                  </button>
+                </div>
+              </div>
             )}
           </section>
         </>

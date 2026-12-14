@@ -20,6 +20,8 @@ interface RiskSettingsResponse {
 interface PolicyResponse {
   rows: RiskPolicyVersion[];
   total: number;
+  page: number;
+  pageSize: number;
   diff: {
     fromVersion: number;
     toVersion: number;
@@ -46,6 +48,7 @@ export function RiskScreen({
   const [tab, setTab] = useState<'settings' | 'policy'>('settings');
   const [settingsData, setSettingsData] = useState<RiskSettingsResponse | null>(null);
   const [policyData, setPolicyData] = useState<PolicyResponse | null>(null);
+  const [policyPage, setPolicyPage] = useState(1);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<{ message: string; requestId: string } | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -61,7 +64,10 @@ export function RiskScreen({
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const qs = new URLSearchParams();
+      const qs = new URLSearchParams({
+        page: String(policyPage),
+        pageSize: '15',
+      });
       if (diffA && diffB) {
         qs.set('diffA', diffA);
         qs.set('diffB', diffB);
@@ -92,7 +98,7 @@ export function RiskScreen({
     } finally {
       setLoading(false);
     }
-  }, [diffA, diffB]);
+  }, [diffA, diffB, policyPage]);
 
   useEffect(() => {
     void load();
@@ -176,22 +182,30 @@ export function RiskScreen({
     }
   };
 
+  const policyTotalPages = policyData
+    ? Math.max(1, Math.ceil(policyData.total / (policyData.pageSize || 15)))
+    : 1;
+
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       <div className="flex items-center justify-between gap-3 flex-wrap">
         <div>
-          <h1 className="text-lg font-semibold text-slate-900">Risk</h1>
-          <p className="text-xs text-slate-600">
-            Off-chain worker settings and versioned risk policy. Proposals require a second admin to confirm.
+          <h1 className="font-display text-xl font-bold tracking-tight text-slate-900 dark:text-white">
+            Risk
+          </h1>
+          <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
+            Off-chain worker thresholds and versioned risk policy. Proposals require a second admin to confirm.
           </p>
         </div>
 
-        <div className="inline-flex border border-slate-300 bg-white rounded overflow-hidden text-xs">
+        <div className="inline-flex p-1 border border-slate-200/80 dark:border-white/[0.08] bg-white dark:bg-[#141517] rounded-xl text-xs gap-1">
           <button
             type="button"
             onClick={() => setTab('settings')}
-            className={`px-3 py-1.5 font-medium cursor-pointer ${
-              tab === 'settings' ? 'bg-slate-900 text-white' : 'text-slate-700 hover:bg-slate-50'
+            className={`min-h-[32px] px-3 py-1 rounded-lg font-medium whitespace-nowrap transition-colors cursor-pointer ${
+              tab === 'settings'
+                ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-950'
+                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
             }`}
           >
             Risk Settings
@@ -199,8 +213,10 @@ export function RiskScreen({
           <button
             type="button"
             onClick={() => setTab('policy')}
-            className={`px-3 py-1.5 font-medium cursor-pointer border-l border-slate-300 ${
-              tab === 'policy' ? 'bg-slate-900 text-white' : 'text-slate-700 hover:bg-slate-50'
+            className={`min-h-[32px] px-3 py-1 rounded-lg font-medium whitespace-nowrap transition-colors cursor-pointer ${
+              tab === 'policy'
+                ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-950'
+                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
             }`}
           >
             Risk Policy (Markdown)
@@ -209,47 +225,50 @@ export function RiskScreen({
       </div>
 
       {notice && (
-        <div className="border border-emerald-300 bg-emerald-50 text-emerald-900 rounded p-3 text-xs">
+        <div className="border border-emerald-300 dark:border-emerald-500/30 bg-emerald-50 dark:bg-emerald-500/10 text-emerald-950 dark:text-emerald-200 rounded-xl p-3 text-xs">
           {notice}
         </div>
       )}
 
       {error && (
-        <div className="border border-rose-300 bg-rose-50 text-rose-900 rounded p-3 text-xs">
+        <div className="border border-red-300 dark:border-red-500/30 bg-red-50 dark:bg-red-500/10 text-red-900 dark:text-red-200 rounded-xl p-3 text-xs">
           {error.message} (Request ID: <span className="font-mono">{error.requestId}</span>)
         </div>
       )}
 
       {loading && !settingsData ? (
-        <div className="flex items-center gap-2 text-xs text-slate-600 py-8">
+        <div className="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-400 py-8">
           <Loader2 className="w-4 h-4 animate-spin" />
           <span>Loading risk configuration...</span>
         </div>
       ) : tab === 'settings' && settingsData ? (
         <div className="space-y-6">
           <section className="space-y-2">
-            <h2 className="text-xs font-semibold uppercase tracking-wide text-slate-600">
+            <h2 className="text-xs font-semibold text-slate-600 dark:text-slate-400">
               Off-Chain Worker Risk Thresholds (Two-Admin Approval)
             </h2>
-            <div className="border border-slate-200 bg-white rounded divide-y divide-slate-200 text-xs">
+            <div className="border border-slate-200/80 dark:border-white/[0.08] bg-white dark:bg-[#141517] rounded-xl divide-y divide-slate-200/70 dark:divide-white/[0.06] text-xs">
               {settingsData.settings.map((item) => {
                 const hasProposal = item.proposedValue !== null && item.proposedBy !== null;
                 const sameAuthor =
                   item.proposedBy?.toLowerCase() === currentAddress.toLowerCase();
 
                 return (
-                  <div key={item.key} className="p-3 space-y-2">
+                  <div key={item.key} className="p-4 space-y-2">
                     <div className="flex items-start justify-between gap-3 flex-wrap">
-                      <div>
-                        <div className="font-semibold text-slate-900">
-                          {item.label} <span className="font-mono text-slate-500">({item.unit})</span>
+                      <div className="min-w-0">
+                        <div className="font-semibold text-slate-900 dark:text-white">
+                          {item.label}{' '}
+                          <span className="font-mono font-normal text-slate-500 dark:text-slate-400">
+                            ({item.unit})
+                          </span>
                         </div>
-                        <div className="font-mono text-slate-700 mt-0.5">
+                        <div className="font-mono text-slate-700 dark:text-slate-300 mt-1 tabular-nums">
                           Current: {JSON.stringify(item.currentValue)}
                         </div>
                         {hasProposal && (
-                          <div className="font-mono text-amber-800 bg-amber-50 border border-amber-200 rounded px-2 py-1 mt-1">
-                            Proposed: {JSON.stringify(item.proposedValue)} by {item.proposedBy}
+                          <div className="font-mono text-amber-800 dark:text-amber-300 mt-1 text-[11px]">
+                            Proposed: {JSON.stringify(item.proposedValue)} · by {item.proposedBy}
                           </div>
                         )}
                       </div>
@@ -263,12 +282,12 @@ export function RiskScreen({
                               onChange={(e) =>
                                 setDraftInputs((prev) => ({ ...prev, [item.key]: e.target.value }))
                               }
-                              className="border border-slate-300 rounded px-2 py-1 font-mono text-xs w-48"
+                              className="min-h-[34px] border border-slate-200/80 dark:border-white/[0.1] bg-[#F4F6F8] dark:bg-[#08090A] text-slate-900 dark:text-slate-100 rounded-lg px-2.5 py-1 font-mono text-xs w-52"
                             />
                             <button
                               type="button"
                               onClick={() => void handleProposeSetting(item.key)}
-                              className="px-2.5 py-1 border border-slate-300 bg-slate-50 hover:bg-slate-100 rounded font-medium cursor-pointer"
+                              className="min-h-[34px] px-3 py-1 border border-slate-200/80 dark:border-white/[0.08] bg-[#F4F6F8] dark:bg-[#08090A] hover:bg-slate-200/60 dark:hover:bg-white/[0.06] rounded-lg font-medium whitespace-nowrap transition-colors cursor-pointer"
                             >
                               Propose
                             </button>
@@ -285,7 +304,7 @@ export function RiskScreen({
                                 : 'Re-sign and confirm'
                             }
                             onClick={() => void handleConfirmSetting(item.key)}
-                            className="px-2.5 py-1 bg-slate-900 text-white rounded font-medium hover:bg-slate-800 disabled:opacity-40 cursor-pointer"
+                            className="min-h-[34px] px-3 py-1 bg-slate-900 dark:bg-white text-white dark:text-slate-950 rounded-lg font-medium hover:bg-slate-800 dark:hover:bg-slate-100 disabled:opacity-40 whitespace-nowrap transition-colors cursor-pointer"
                           >
                             {sameAuthor ? 'Needs 2nd admin' : 'Re-sign & Confirm'}
                           </button>
@@ -298,21 +317,24 @@ export function RiskScreen({
             </div>
           </section>
 
-          <section className="space-y-2">
-            <h2 className="text-xs font-semibold uppercase tracking-wide text-slate-600">
+          <section className="space-y-3">
+            <h2 className="text-xs font-semibold text-slate-600 dark:text-slate-400">
               Contract-Owned Settings (Change on the Safe)
             </h2>
             <div className="space-y-3">
               {settingsData.contractOwnedSettings.map((c) => (
-                <div key={c.key} className="border border-slate-200 bg-white rounded p-3 text-xs space-y-2">
-                  <div className="flex items-center justify-between gap-2">
+                <div
+                  key={c.key}
+                  className="border border-slate-200/80 dark:border-white/[0.08] bg-white dark:bg-[#141517] rounded-xl p-4 text-xs space-y-3"
+                >
+                  <div className="flex items-center justify-between gap-3 flex-wrap">
                     <div>
-                      <span className="font-semibold text-slate-900">{c.label}</span>
-                      <span className="ml-2 font-mono text-slate-700">{c.value}</span>
+                      <span className="font-semibold text-slate-900 dark:text-white">{c.label}</span>
+                      <span className="ml-2 font-mono text-slate-600 dark:text-slate-300 tabular-nums">
+                        {c.value}
+                      </span>
                     </div>
-                    <span className="px-2 py-0.5 border border-slate-300 rounded bg-slate-50 text-slate-700 font-medium">
-                      {c.note}
-                    </span>
+                    <span className="text-slate-500 dark:text-slate-400 font-medium">{c.note}</span>
                   </div>
                   {c.safeCall && <SafeCallBox call={c.safeCall} />}
                 </div>
@@ -323,21 +345,24 @@ export function RiskScreen({
       ) : policyData ? (
         <div className="space-y-6">
           {canEdit && (
-            <form onSubmit={(e) => void handleSavePolicyDraft(e)} className="border border-slate-200 bg-white rounded p-4 space-y-3 text-xs">
-              <div className="font-semibold text-slate-900">New Policy Version</div>
+            <form
+              onSubmit={(e) => void handleSavePolicyDraft(e)}
+              className="border border-slate-200/80 dark:border-white/[0.08] bg-white dark:bg-[#141517] rounded-xl p-4 space-y-3 text-xs"
+            >
+              <div className="font-semibold text-slate-900 dark:text-white">New Policy Version</div>
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                 <div className="space-y-2">
-                  <div className="text-slate-600 font-medium">Markdown editor</div>
+                  <div className="text-slate-600 dark:text-slate-400 font-medium">Markdown editor</div>
                   <textarea
                     rows={12}
                     value={markdown}
                     onChange={(e) => setMarkdown(e.target.value)}
-                    className="w-full border border-slate-300 rounded p-2.5 font-mono text-xs"
+                    className="w-full border border-slate-200/80 dark:border-white/[0.1] bg-[#F4F6F8] dark:bg-[#08090A] text-slate-900 dark:text-slate-100 rounded-xl p-3 font-mono text-xs"
                   />
                 </div>
                 <div className="space-y-2">
-                  <div className="text-slate-600 font-medium">Preview</div>
-                  <div className="border border-slate-200 bg-slate-50 rounded p-3 h-[252px] overflow-y-auto">
+                  <div className="text-slate-600 dark:text-slate-400 font-medium">Preview</div>
+                  <div className="border border-slate-200/80 dark:border-white/[0.08] bg-[#F4F6F8] dark:bg-[#08090A] rounded-xl p-3.5 h-[260px] overflow-y-auto">
                     <MarkdownPreview markdown={markdown} />
                   </div>
                 </div>
@@ -348,11 +373,11 @@ export function RiskScreen({
                   placeholder="Summary of changes"
                   value={policySummary}
                   onChange={(e) => setPolicySummary(e.target.value)}
-                  className="flex-1 min-w-[220px] border border-slate-300 rounded px-2.5 py-1.5"
+                  className="flex-1 min-w-[220px] min-h-[36px] border border-slate-200/80 dark:border-white/[0.1] bg-[#F4F6F8] dark:bg-[#08090A] text-slate-900 dark:text-slate-100 rounded-xl px-3 py-1.5"
                 />
                 <button
                   type="submit"
-                  className="px-3 py-1.5 bg-slate-900 text-white rounded font-medium hover:bg-slate-800 cursor-pointer"
+                  className="min-h-[36px] px-4 py-1.5 bg-slate-900 dark:bg-white text-white dark:text-slate-950 rounded-xl font-medium hover:bg-slate-800 dark:hover:bg-slate-100 whitespace-nowrap transition-colors cursor-pointer"
                 >
                   Save version
                 </button>
@@ -361,36 +386,38 @@ export function RiskScreen({
           )}
 
           <section className="space-y-2">
-            <h2 className="text-xs font-semibold uppercase tracking-wide text-slate-600">
+            <h2 className="text-xs font-semibold text-slate-600 dark:text-slate-400">
               Version History ({policyData.total})
             </h2>
-            <div className="border border-slate-200 bg-white rounded divide-y divide-slate-200 text-xs">
+            <div className="border border-slate-200/80 dark:border-white/[0.08] bg-white dark:bg-[#141517] rounded-xl divide-y divide-slate-200/70 dark:divide-white/[0.06] text-xs">
               {policyData.rows.length === 0 ? (
-                <div className="p-4 text-slate-500">No policy versions saved yet.</div>
+                <div className="p-4 text-slate-500 dark:text-slate-400">No policy versions saved yet.</div>
               ) : (
                 policyData.rows.map((v) => {
                   const sameAuthor = v.createdBy.toLowerCase() === currentAddress.toLowerCase();
                   return (
-                    <div key={v.id} className="p-3 flex items-center justify-between gap-3 flex-wrap">
+                    <div key={v.id} className="p-3.5 flex items-center justify-between gap-3 flex-wrap">
                       <div>
-                        <div className="font-semibold text-slate-900">
-                          Version v{v.versionNum}{' '}
+                        <div className="font-semibold text-slate-900 dark:text-white flex items-center gap-2">
+                          <span>Version v{v.versionNum}</span>
                           {v.isPublished && (
-                            <span className="ml-2 px-2 py-0.5 rounded border border-emerald-300 bg-emerald-50 text-emerald-800 text-[11px]">
-                              Published
+                            <span className="text-[#16A34A] dark:text-[#22C55E] font-medium">
+                              · Published
                             </span>
                           )}
                         </div>
-                        <div className="text-slate-600 mt-0.5">{v.summary || 'No summary'}</div>
-                        <div className="font-mono text-[11px] text-slate-500 mt-0.5">
-                          Author: {v.createdBy} | {new Date(v.createdAt).toLocaleString()}
+                        <div className="text-slate-600 dark:text-slate-300 mt-0.5">
+                          {v.summary || 'No summary'}
+                        </div>
+                        <div className="font-mono text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 tabular-nums">
+                          Author: {v.createdBy} · {new Date(v.createdAt).toLocaleString()}
                         </div>
                       </div>
                       <div className="flex items-center gap-2">
                         <button
                           type="button"
                           onClick={() => setMarkdown(v.markdown)}
-                          className="px-2.5 py-1 border border-slate-300 bg-white hover:bg-slate-50 rounded cursor-pointer"
+                          className="min-h-[34px] px-3 py-1 border border-slate-200/80 dark:border-white/[0.08] bg-white dark:bg-[#141517] hover:bg-slate-50 dark:hover:bg-white/[0.05] rounded-lg whitespace-nowrap cursor-pointer"
                         >
                           Load into editor
                         </button>
@@ -399,7 +426,7 @@ export function RiskScreen({
                             type="button"
                             disabled={sameAuthor}
                             onClick={() => void handlePublishPolicy(v.id)}
-                            className="px-2.5 py-1 bg-slate-900 text-white rounded disabled:opacity-40 cursor-pointer"
+                            className="min-h-[34px] px-3 py-1 bg-slate-900 dark:bg-white text-white dark:text-slate-950 rounded-lg font-medium disabled:opacity-40 whitespace-nowrap cursor-pointer"
                           >
                             {sameAuthor ? 'Needs 2nd admin' : 'Publish'}
                           </button>
@@ -410,15 +437,41 @@ export function RiskScreen({
                 })
               )}
             </div>
+
+            {policyData.total > (policyData.pageSize || 15) && (
+              <div className="flex items-center justify-between text-xs text-slate-600 dark:text-slate-400 pt-1">
+                <span className="tabular-nums">
+                  Page {policyPage} of {policyTotalPages}
+                </span>
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    disabled={policyPage <= 1}
+                    onClick={() => setPolicyPage((p) => Math.max(1, p - 1))}
+                    className="min-h-[32px] px-3 py-1 border border-slate-200/80 dark:border-white/[0.08] bg-white dark:bg-[#141517] rounded-lg disabled:opacity-40 cursor-pointer"
+                  >
+                    Previous
+                  </button>
+                  <button
+                    type="button"
+                    disabled={policyPage >= policyTotalPages}
+                    onClick={() => setPolicyPage((p) => p + 1)}
+                    className="min-h-[32px] px-3 py-1 border border-slate-200/80 dark:border-white/[0.08] bg-white dark:bg-[#141517] rounded-lg disabled:opacity-40 cursor-pointer"
+                  >
+                    Next
+                  </button>
+                </div>
+              </div>
+            )}
           </section>
 
-          <section className="space-y-2 border border-slate-200 bg-white rounded p-3 text-xs">
-            <div className="font-semibold text-slate-900">Compare Versions</div>
+          <section className="space-y-3 border border-slate-200/80 dark:border-white/[0.08] bg-white dark:bg-[#141517] rounded-xl p-4 text-xs">
+            <div className="font-semibold text-slate-900 dark:text-white">Compare Versions</div>
             <div className="flex flex-wrap gap-2 items-center">
               <select
                 value={diffA}
                 onChange={(e) => setDiffA(e.target.value)}
-                className="border border-slate-300 rounded px-2 py-1 bg-white"
+                className="min-h-[34px] border border-slate-200/80 dark:border-white/[0.1] rounded-lg px-2.5 py-1 bg-[#F4F6F8] dark:bg-[#08090A] text-slate-900 dark:text-slate-100"
               >
                 <option value="">Select older version</option>
                 {policyData.rows.map((v) => (
@@ -427,11 +480,11 @@ export function RiskScreen({
                   </option>
                 ))}
               </select>
-              <span>vs</span>
+              <span className="text-slate-500 dark:text-slate-400">vs</span>
               <select
                 value={diffB}
                 onChange={(e) => setDiffB(e.target.value)}
-                className="border border-slate-300 rounded px-2 py-1 bg-white"
+                className="min-h-[34px] border border-slate-200/80 dark:border-white/[0.1] rounded-lg px-2.5 py-1 bg-[#F4F6F8] dark:bg-[#08090A] text-slate-900 dark:text-slate-100"
               >
                 <option value="">Select newer version</option>
                 {policyData.rows.map((v) => (
@@ -442,16 +495,16 @@ export function RiskScreen({
               </select>
             </div>
             {policyData.diff && (
-              <div className="border border-slate-200 rounded bg-slate-50 p-2 font-mono text-[11px] overflow-x-auto space-y-0.5">
+              <div className="border border-slate-200/80 dark:border-white/[0.08] rounded-xl bg-[#F4F6F8] dark:bg-[#08090A] p-2.5 font-mono text-[11px] overflow-x-auto space-y-0.5">
                 {policyData.diff.lines.map((line, i) => (
                   <div
                     key={i}
                     className={
                       line.type === 'added'
-                        ? 'bg-emerald-50 text-emerald-900 px-1'
+                        ? 'bg-emerald-500/15 text-emerald-900 dark:text-emerald-200 px-1.5 py-0.5 rounded'
                         : line.type === 'removed'
-                          ? 'bg-rose-50 text-rose-900 px-1'
-                          : 'text-slate-700 px-1'
+                          ? 'bg-red-500/15 text-red-900 dark:text-red-200 px-1.5 py-0.5 rounded'
+                          : 'text-slate-700 dark:text-slate-400 px-1.5 py-0.5'
                     }
                   >
                     {line.type === 'added' ? '+ ' : line.type === 'removed' ? '- ' : '  '}

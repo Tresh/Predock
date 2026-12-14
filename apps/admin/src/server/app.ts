@@ -536,6 +536,13 @@ export function createAdminApp(deps: AdminAppDeps) {
           if (problems.length >= 8) break;
         }
       }
+      if (workerStatus.lastTickAt) {
+        const tickAgeMs = nowFn() - Date.parse(workerStatus.lastTickAt);
+        if (Number.isFinite(tickAgeMs) && tickAgeMs > 5 * 60_000) {
+          const mins = Math.round(tickAgeMs / 60_000);
+          problems.push(`Worker heartbeat stale (last tick ${mins}m ago)`);
+        }
+      }
       if (snapshot.readError) {
         problems.push(`Chain read notice: ${snapshot.readError}`);
       }
@@ -981,8 +988,13 @@ export function createAdminApp(deps: AdminAppDeps) {
       return;
     }
     try {
-      const detail = await store.getUserOpsDetail(check.data);
-      res.json(detail);
+      const [detail, claims] = await Promise.all([
+        store.getUserOpsDetail(check.data),
+        chainReader.getUserClaimsSummary
+          ? chainReader.getUserClaimsSummary(check.data)
+          : Promise.resolve(null),
+      ]);
+      res.json({ ...detail, claims });
     } catch (err) {
       const mapped = mapStoreError(err);
       sendError(res, req, mapped.status, mapped.message);

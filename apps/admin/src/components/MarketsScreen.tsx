@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Loader2, RefreshCw } from 'lucide-react';
-import { AdminApiError, apiRequest } from '../lib/api';
+import { apiRequest, formatUiError, type UiError } from '../lib/api';
 import type { SafeCallPayload } from '../server/types';
+import { ErrorNotice } from './ErrorNotice';
 import { SafeCallBox } from './SafeCallBox';
 
 interface MarketsResponse {
@@ -38,7 +39,7 @@ interface MarketsResponse {
 export function MarketsScreen() {
   const [data, setData] = useState<MarketsResponse | null>(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<{ message: string; requestId: string } | null>(null);
+  const [error, setError] = useState<UiError | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -47,11 +48,7 @@ export function MarketsScreen() {
       setData(res);
       setError(null);
     } catch (err) {
-      if (err instanceof AdminApiError) {
-        setError({ message: err.message, requestId: err.requestId });
-      } else {
-        setError({ message: 'Unable to load markets', requestId: 'unknown' });
-      }
+      setError(formatUiError(err, 'Unable to load markets'));
     } finally {
       setLoading(false);
     }
@@ -91,11 +88,7 @@ export function MarketsScreen() {
         </button>
       </div>
 
-      {error && (
-        <div className="border border-red-300 dark:border-red-500/30 bg-red-50 dark:bg-red-500/10 text-red-900 dark:text-red-200 rounded-xl p-3 text-xs">
-          {error.message} (Request ID: <span className="font-mono">{error.requestId}</span>)
-        </div>
-      )}
+      <ErrorNotice error={error} />
 
       {data && (
         <>

@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ExternalLink, Loader2 } from 'lucide-react';
-import { AdminApiError, apiRequest } from '../lib/api';
+import { apiRequest, formatUiError, type UiError } from '../lib/api';
 import type { AdminAccount, AdminProposal, AdminRole } from '../server/types';
+import { ErrorNotice } from './ErrorNotice';
 
 interface AdminsResponse {
   accounts: AdminAccount[];
@@ -30,7 +31,7 @@ export function AdminsScreen({
   const canManage = isAdmin && !readOnlyPhone;
   const [data, setData] = useState<AdminsResponse | null>(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<{ message: string; requestId: string } | null>(null);
+  const [error, setError] = useState<UiError | null>(null);
 
   const [action, setAction] = useState<'add' | 'remove' | 'role'>('add');
   const [targetAddress, setTargetAddress] = useState('');
@@ -44,7 +45,7 @@ export function AdminsScreen({
       setData(res);
       setError(null);
     } catch (err) {
-      if (err instanceof AdminApiError) setError({ message: err.message, requestId: err.requestId });
+      setError(formatUiError(err, 'Unable to load admins'));
     } finally {
       setLoading(false);
     }
@@ -71,7 +72,7 @@ export function AdminsScreen({
       setTargetLabel('');
       await load();
     } catch (err) {
-      if (err instanceof AdminApiError) setError({ message: err.message, requestId: err.requestId });
+      setError(formatUiError(err, 'Unable to propose admin change'));
     }
   };
 
@@ -81,7 +82,7 @@ export function AdminsScreen({
       await apiRequest(`/api/admins/proposals/${id}/confirm`, { method: 'POST', body: {} });
       await load();
     } catch (err) {
-      if (err instanceof AdminApiError) setError({ message: err.message, requestId: err.requestId });
+      setError(formatUiError(err, 'Unable to confirm admin proposal'));
     }
   };
 
@@ -105,11 +106,7 @@ export function AdminsScreen({
         </p>
       </div>
 
-      {error && (
-        <div className="border border-red-300 dark:border-red-500/30 bg-red-50 dark:bg-red-500/10 text-red-900 dark:text-red-200 rounded-xl p-3 text-xs">
-          {error.message} (Request ID: <span className="font-mono">{error.requestId}</span>)
-        </div>
-      )}
+      <ErrorNotice error={error} />
 
       {data && (
         <>

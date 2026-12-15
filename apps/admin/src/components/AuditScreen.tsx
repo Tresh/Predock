@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Download, Loader2 } from 'lucide-react';
-import { AdminApiError, apiRequest, getAuthToken } from '../lib/api';
+import { apiRequest, formatUiError, getAuthToken, type UiError } from '../lib/api';
 import type { AuditEntry } from '../server/types';
+import { ErrorNotice } from './ErrorNotice';
 
 interface AuditListResponse {
   rows: AuditEntry[];
@@ -11,6 +12,7 @@ interface AuditListResponse {
 }
 
 interface AuditVerifyResponse {
+  status?: 'intact' | number;
   intact: boolean;
   checkedCount: number;
   mismatchId: number | null;
@@ -21,7 +23,7 @@ export function AuditScreen() {
   const [data, setData] = useState<AuditListResponse | null>(null);
   const [chain, setChain] = useState<AuditVerifyResponse | null>(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<{ message: string; requestId: string } | null>(null);
+  const [error, setError] = useState<UiError | null>(null);
 
   const [who, setWho] = useState('');
   const [action, setAction] = useState('');
@@ -46,7 +48,7 @@ export function AuditScreen() {
       setChain(verifyRes);
       setError(null);
     } catch (err) {
-      if (err instanceof AdminApiError) setError({ message: err.message, requestId: err.requestId });
+      setError(formatUiError(err, 'Unable to load audit log'));
     } finally {
       setLoading(false);
     }
@@ -57,23 +59,34 @@ export function AuditScreen() {
   }, [load]);
 
   const handleExportCsv = async () => {
-    const qs = new URLSearchParams();
-    if (who.trim()) qs.set('who', who.trim());
-    if (action.trim()) qs.set('action', action.trim());
-    if (fromDate) qs.set('fromDate', `${fromDate}T00:00:00.000Z`);
-    if (toDate) qs.set('toDate', `${toDate}T23:59:59.999Z`);
-    const token = getAuthToken();
-    const res = await fetch(`/api/audit/export.csv?${qs.toString()}`, {
-      headers: token ? { Authorization: `Bearer ${token}` } : {},
-    });
-    if (!res.ok) return;
-    const blob = await res.blob();
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'predock-audit-log.csv';
-    a.click();
-    URL.revokeObjectURL(url);
+    try {
+      const qs = new URLSearchParams();
+      if (who.trim()) qs.set('who', who.trim());
+      if (action.trim()) qs.set('action', action.trim());
+      if (fromDate) qs.set('fromDate', `${fromDate}T00:00:00.000Z`);
+      if (toDate) qs.set('toDate', `${toDate}T23:59:59.999Z`);
+      const token = getAuthToken();
+      const res = await fetch(`/api/audit/export.csv?${qs.toString()}`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
+      if (!res.ok) {
+        const reqId = res.headers.get('X-Request-Id')?.trim();
+        setError({
+          message: `CSV export failed (${res.status}).`,
+          requestId: reqId && reqId.toLowerCase() !== 'unknown' ? reqId : undefined,
+        });
+        return;
+      }
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'predock-audit-log.csv';
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      setError(formatUiError(err, 'Unable to export audit CSV'));
+    }
   };
 
   const totalPages = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1;
@@ -166,11 +179,7 @@ export function AuditScreen() {
         </label>
       </div>
 
-      {error && (
-        <div className="border border-red-300 dark:border-red-500/30 bg-red-50 dark:bg-red-500/10 text-red-900 dark:text-red-200 rounded-xl p-3 text-xs">
-          {error.message} (Request ID: <span className="font-mono">{error.requestId}</span>)
-        </div>
-      )}
+      <ErrorNotice error={error} />
 
       <div className="border border-slate-200/80 dark:border-white/[0.08] bg-white dark:bg-[#141517] rounded-xl overflow-x-auto">
         <table className="w-full text-left text-xs border-collapse">

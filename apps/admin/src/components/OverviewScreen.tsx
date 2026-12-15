@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Loader2, RefreshCw } from 'lucide-react';
-import { AdminApiError, apiRequest } from '../lib/api';
+import { apiRequest, formatUiError, type UiError } from '../lib/api';
+import { ErrorNotice } from './ErrorNotice';
 
 interface OverviewResponse {
   assetStatuses: Array<{
@@ -55,7 +56,7 @@ const STATUS_META: Record<
 export function OverviewScreen() {
   const [data, setData] = useState<OverviewResponse | null>(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<{ message: string; requestId: string } | null>(null);
+  const [error, setError] = useState<UiError | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -64,11 +65,7 @@ export function OverviewScreen() {
       setData(res);
       setError(null);
     } catch (err) {
-      if (err instanceof AdminApiError) {
-        setError({ message: err.message, requestId: err.requestId });
-      } else {
-        setError({ message: 'Unable to load overview', requestId: 'unknown' });
-      }
+      setError(formatUiError(err, 'Unable to load overview'));
     } finally {
       setLoading(false);
     }
@@ -108,11 +105,7 @@ export function OverviewScreen() {
         </button>
       </div>
 
-      {error && (
-        <div className="border border-red-300 dark:border-red-500/30 bg-red-50 dark:bg-red-500/10 text-red-900 dark:text-red-200 rounded-xl p-3 text-xs">
-          {error.message} (Request ID: <span className="font-mono">{error.requestId}</span>)
-        </div>
-      )}
+      <ErrorNotice error={error} />
 
       {data && (
         <>

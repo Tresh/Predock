@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Loader2 } from 'lucide-react';
-import { AdminApiError, apiRequest } from '../lib/api';
+import { apiRequest, formatUiError, type UiError } from '../lib/api';
 import type {
   ActivitySummaryRow,
   UserBlock,
@@ -8,6 +8,7 @@ import type {
   UserFlag,
   UserNote,
 } from '../server/types';
+import { ErrorNotice } from './ErrorNotice';
 
 interface UsersListResponse {
   rows: ActivitySummaryRow[];
@@ -32,7 +33,7 @@ export function UsersScreen({ canWrite }: { canWrite: boolean }) {
   const [selectedWallet, setSelectedWallet] = useState('');
   const [detail, setDetail] = useState<UserDetailResponse | null>(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<{ message: string; requestId: string } | null>(null);
+  const [error, setError] = useState<UiError | null>(null);
 
   const [noteInput, setNoteInput] = useState('');
   const [flagInput, setFlagInput] = useState('');
@@ -46,7 +47,7 @@ export function UsersScreen({ canWrite }: { canWrite: boolean }) {
       setListData(res);
       setError(null);
     } catch (err) {
-      if (err instanceof AdminApiError) setError({ message: err.message, requestId: err.requestId });
+      setError(formatUiError(err, 'Unable to load users'));
     } finally {
       setLoading(false);
     }
@@ -59,7 +60,7 @@ export function UsersScreen({ canWrite }: { canWrite: boolean }) {
       setDetail(res);
       setError(null);
     } catch (err) {
-      if (err instanceof AdminApiError) setError({ message: err.message, requestId: err.requestId });
+      setError(formatUiError(err, 'Unable to load wallet details'));
     }
   }, []);
 
@@ -90,7 +91,7 @@ export function UsersScreen({ canWrite }: { canWrite: boolean }) {
       setNoteInput('');
       await loadDetail(detail.wallet);
     } catch (err) {
-      if (err instanceof AdminApiError) setError({ message: err.message, requestId: err.requestId });
+      setError(formatUiError(err, 'Unable to add note'));
     }
   };
 
@@ -104,7 +105,7 @@ export function UsersScreen({ canWrite }: { canWrite: boolean }) {
       setFlagInput('');
       await loadDetail(detail.wallet);
     } catch (err) {
-      if (err instanceof AdminApiError) setError({ message: err.message, requestId: err.requestId });
+      setError(formatUiError(err, 'Unable to add flag'));
     }
   };
 
@@ -119,7 +120,7 @@ export function UsersScreen({ canWrite }: { canWrite: boolean }) {
       setBlockReason('');
       await loadDetail(detail.wallet);
     } catch (err) {
-      if (err instanceof AdminApiError) setError({ message: err.message, requestId: err.requestId });
+      setError(formatUiError(err, 'Unable to update wallet block'));
     }
   };
 
@@ -152,11 +153,7 @@ export function UsersScreen({ canWrite }: { canWrite: boolean }) {
         </button>
       </form>
 
-      {error && (
-        <div className="border border-red-300 dark:border-red-500/30 bg-red-50 dark:bg-red-500/10 text-red-900 dark:text-red-200 rounded-xl p-3 text-xs">
-          {error.message} (Request ID: <span className="font-mono">{error.requestId}</span>)
-        </div>
-      )}
+      <ErrorNotice error={error} />
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
         <div className="space-y-3">

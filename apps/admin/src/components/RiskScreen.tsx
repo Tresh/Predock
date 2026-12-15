@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Loader2 } from 'lucide-react';
-import { AdminApiError, apiRequest } from '../lib/api';
+import { apiRequest, formatUiError, type UiError } from '../lib/api';
 import type { RiskPolicyVersion, RiskSettingRow, SafeCallPayload } from '../server/types';
+import { ErrorNotice } from './ErrorNotice';
 import { MarkdownPreview } from './MarkdownPreview';
 import { SafeCallBox } from './SafeCallBox';
 
@@ -50,7 +51,7 @@ export function RiskScreen({
   const [policyData, setPolicyData] = useState<PolicyResponse | null>(null);
   const [policyPage, setPolicyPage] = useState(1);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<{ message: string; requestId: string } | null>(null);
+  const [error, setError] = useState<UiError | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
   const [draftInputs, setDraftInputs] = useState<Record<string, string>>({});
@@ -92,9 +93,7 @@ export function RiskScreen({
       });
       setError(null);
     } catch (err) {
-      if (err instanceof AdminApiError) {
-        setError({ message: err.message, requestId: err.requestId });
-      }
+      setError(formatUiError(err, 'Unable to load risk settings'));
     } finally {
       setLoading(false);
     }
@@ -113,7 +112,7 @@ export function RiskScreen({
       try {
         parsedValue = JSON.parse(raw);
       } catch {
-        setError({ message: 'Invalid JSON syntax', requestId: 'local' });
+        setError({ message: 'Invalid JSON syntax' });
         return;
       }
     }
@@ -125,9 +124,7 @@ export function RiskScreen({
       setNotice(`Proposed update for ${key}. Awaiting second admin confirmation.`);
       await load();
     } catch (err) {
-      if (err instanceof AdminApiError) {
-        setError({ message: err.message, requestId: err.requestId });
-      }
+      setError(formatUiError(err, 'Unable to propose setting'));
     }
   };
 
@@ -144,9 +141,7 @@ export function RiskScreen({
       setNotice(`Confirmed risk setting ${key}.`);
       await load();
     } catch (err) {
-      if (err instanceof AdminApiError) {
-        setError({ message: err.message, requestId: err.requestId });
-      }
+      setError(formatUiError(err, 'Unable to confirm setting'));
     }
   };
 
@@ -161,9 +156,7 @@ export function RiskScreen({
       setNotice('Saved new risk policy version.');
       await load();
     } catch (err) {
-      if (err instanceof AdminApiError) {
-        setError({ message: err.message, requestId: err.requestId });
-      }
+      setError(formatUiError(err, 'Unable to save policy draft'));
     }
   };
 
@@ -176,9 +169,7 @@ export function RiskScreen({
       setNotice('Published risk policy version.');
       await load();
     } catch (err) {
-      if (err instanceof AdminApiError) {
-        setError({ message: err.message, requestId: err.requestId });
-      }
+      setError(formatUiError(err, 'Unable to publish policy version'));
     }
   };
 
@@ -230,11 +221,7 @@ export function RiskScreen({
         </div>
       )}
 
-      {error && (
-        <div className="border border-red-300 dark:border-red-500/30 bg-red-50 dark:bg-red-500/10 text-red-900 dark:text-red-200 rounded-xl p-3 text-xs">
-          {error.message} (Request ID: <span className="font-mono">{error.requestId}</span>)
-        </div>
-      )}
+      <ErrorNotice error={error} />
 
       {loading && !settingsData ? (
         <div className="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-400 py-8">

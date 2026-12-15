@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Loader2 } from 'lucide-react';
-import { AdminApiError, apiRequest } from '../lib/api';
+import { apiRequest, formatUiError, type UiError } from '../lib/api';
 import type { IncidentRecord, IncidentState, SafeCallPayload } from '../server/types';
+import { ErrorNotice } from './ErrorNotice';
 import { SafeCallBox } from './SafeCallBox';
 
 interface IncidentsResponse {
@@ -32,7 +33,7 @@ export function IncidentsScreen({
   const [data, setData] = useState<IncidentsResponse | null>(null);
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<{ message: string; requestId: string } | null>(null);
+  const [error, setError] = useState<UiError | null>(null);
 
   const [title, setTitle] = useState('');
   const [state, setState] = useState<IncidentState>('investigating');
@@ -51,11 +52,7 @@ export function IncidentsScreen({
       setData(res);
       setError(null);
     } catch (err) {
-      if (err instanceof AdminApiError) {
-        setError({ message: err.message, requestId: err.requestId });
-      } else {
-        setError({ message: 'Unable to load incidents', requestId: 'unknown' });
-      }
+      setError(formatUiError(err, 'Unable to load incidents'));
     } finally {
       setLoading(false);
     }
@@ -84,9 +81,7 @@ export function IncidentsScreen({
       setPage(1);
       await load();
     } catch (err) {
-      if (err instanceof AdminApiError) {
-        setError({ message: err.message, requestId: err.requestId });
-      }
+      setError(formatUiError(err, 'Unable to open incident'));
     } finally {
       setSubmitting(false);
     }
@@ -104,9 +99,7 @@ export function IncidentsScreen({
       setStepNoteByIncident((prev) => ({ ...prev, [incidentId]: '' }));
       await load();
     } catch (err) {
-      if (err instanceof AdminApiError) {
-        setError({ message: err.message, requestId: err.requestId });
-      }
+      setError(formatUiError(err, 'Unable to add incident step'));
     }
   };
 
@@ -132,11 +125,7 @@ export function IncidentsScreen({
         </p>
       </div>
 
-      {error && (
-        <div className="border border-red-300 dark:border-red-500/30 bg-red-50 dark:bg-red-500/10 text-red-900 dark:text-red-200 rounded-xl p-3 text-xs">
-          {error.message} (Request ID: <span className="font-mono">{error.requestId}</span>)
-        </div>
-      )}
+      <ErrorNotice error={error} />
 
       {data && (
         <>

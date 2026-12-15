@@ -2,11 +2,14 @@ import { useCallback, useEffect, useState } from 'react';
 import { PredockLogo } from '@predock/brand';
 import { Moon, Sun } from 'lucide-react';
 import {
-  AdminApiError,
   apiRequest,
   connectInjectedWallet,
+  formatSignInError,
+  formatUiError,
   setAuthToken,
   signMessageWithWallet,
+  type SignInError,
+  type UiError,
 } from './lib/api';
 import {
   applyTheme,
@@ -18,6 +21,7 @@ import {
 import { AdminsScreen } from './components/AdminsScreen';
 import { AnalyticsScreen } from './components/AnalyticsScreen';
 import { AuditScreen } from './components/AuditScreen';
+import { ErrorNotice } from './components/ErrorNotice';
 import { IncidentsScreen } from './components/IncidentsScreen';
 import { MarketsScreen } from './components/MarketsScreen';
 import { OverviewScreen } from './components/OverviewScreen';
@@ -71,7 +75,8 @@ export default function App() {
   const [screen, setScreen] = useState<AdminScreenKey>('overview');
   const [session, setSession] = useState<SessionState | null>(null);
   const [signingIn, setSigningIn] = useState(false);
-  const [authError, setAuthError] = useState<{ message: string; requestId?: string } | null>(null);
+  const [authError, setAuthError] = useState<SignInError | null>(null);
+  const [workspaceError, setWorkspaceError] = useState<UiError | null>(null);
   const [isPhoneViewport, setIsPhoneViewport] = useState<boolean>(() =>
     typeof window !== 'undefined' ? window.innerWidth < 768 : false,
   );
@@ -149,6 +154,7 @@ export default function App() {
       });
 
       setAuthToken(verifyRes.token);
+      setWorkspaceError(null);
       setSession({
         account: verifyRes.account,
         expiresAt: verifyRes.session.expiresAt,
@@ -156,13 +162,7 @@ export default function App() {
         resignFresh: true,
       });
     } catch (err) {
-      if (err instanceof AdminApiError) {
-        setAuthError({ message: err.message, requestId: err.requestId });
-      } else {
-        setAuthError({
-          message: err instanceof Error ? err.message : 'Unable to sign in',
-        });
-      }
+      setAuthError(formatSignInError(err));
     } finally {
       setSigningIn(false);
     }
@@ -170,6 +170,7 @@ export default function App() {
 
   const handleResign = async (): Promise<boolean> => {
     if (!session) return false;
+    setWorkspaceError(null);
     try {
       const nonceRes = await apiRequest<{
         nonce: string;
@@ -197,9 +198,7 @@ export default function App() {
       );
       return true;
     } catch (err) {
-      if (err instanceof AdminApiError) {
-        setAuthError({ message: err.message, requestId: err.requestId });
-      }
+      setWorkspaceError(formatUiError(err, 'Wallet re-sign failed. Try again.'));
       return false;
     }
   };
@@ -211,6 +210,7 @@ export default function App() {
       // Ignore logout failure
     } finally {
       setAuthToken(null);
+      setWorkspaceError(null);
       setSession(null);
     }
   };
@@ -219,54 +219,58 @@ export default function App() {
     return (
       <div className="min-h-screen bg-[#F4F6F8] dark:bg-[#08090A] text-slate-900 dark:text-slate-100 flex flex-col">
         <header className="px-6 py-4 flex items-center justify-between gap-4 max-w-[1440px] w-full mx-auto">
-          <PredockLogo size={26} showBeta={false} />
+          <PredockLogo size={24} showBeta={false} />
           <button
             type="button"
             onClick={toggleTheme}
             aria-label={resolvedTheme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
-            className="min-h-[36px] min-w-[36px] px-2.5 rounded-xl bg-white dark:bg-[#141517] border border-slate-200/80 dark:border-white/[0.08] text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#1B1D20] inline-flex items-center justify-center transition-colors cursor-pointer"
+            className="p-1.5 rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors cursor-pointer"
           >
             {resolvedTheme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
           </button>
         </header>
 
-        <div className="flex-1 flex items-center justify-center p-4">
-          <div className="w-full max-w-md border border-slate-200/80 dark:border-white/[0.08] bg-white dark:bg-[#141517] rounded-2xl p-6 space-y-5">
+        <main className="flex-1 flex items-center justify-center px-6 pb-12">
+          <div className="w-full max-w-sm space-y-4">
             <div className="space-y-1.5">
-              <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
-                Operations Console · Base Chain 8453
-              </div>
-              <h1 className="font-display text-xl font-bold tracking-tight text-slate-900 dark:text-white">
-                Team Sign In
+              <h1 className="font-display text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
+                Admin sign in
               </h1>
-              <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
-                Sign a one-time verification message with an authorized team wallet to open the operations dashboard.
+              <p className="text-xs text-slate-600 dark:text-slate-400">
+                Sign a message with an authorized team wallet.
               </p>
             </div>
 
-            {authError && (
-              <div className="border border-red-300 dark:border-red-500/30 bg-red-50 dark:bg-red-500/10 text-red-900 dark:text-red-200 rounded-xl p-3 text-xs space-y-1">
-                <div>{authError.message}</div>
-                {authError.requestId && (
-                  <div className="font-mono text-[11px] opacity-80">Request ID: {authError.requestId}</div>
-                )}
-              </div>
-            )}
+            <div className="space-y-2">
+              <button
+                type="button"
+                disabled={signingIn}
+                onClick={() => void handleSignIn()}
+                className="w-full min-h-[42px] px-4 py-2 bg-slate-900 dark:bg-white text-white dark:text-slate-950 rounded-xl text-xs font-semibold hover:bg-slate-800 dark:hover:bg-slate-100 disabled:opacity-50 transition-colors cursor-pointer"
+              >
+                {signingIn ? 'Signing in...' : 'Sign in with wallet'}
+              </button>
 
-            <button
-              type="button"
-              disabled={signingIn}
-              onClick={() => void handleSignIn()}
-              className="w-full min-h-[40px] px-4 py-2 bg-slate-900 dark:bg-white text-white dark:text-slate-950 rounded-xl text-xs font-semibold hover:bg-slate-800 dark:hover:bg-slate-100 disabled:opacity-50 transition-colors cursor-pointer"
-            >
-              {signingIn ? 'Waiting for wallet signature...' : 'Sign in with Wallet'}
-            </button>
-
-            <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
-              Sessions expire after 30 minutes idle or 8 hours total. Five failed attempts lock sign-in for 15 minutes.
-            </p>
+              {authError && (
+                <div className="space-y-1 pt-0.5">
+                  <p className="text-xs text-[#DC2626] dark:text-[#EF4444]">
+                    {authError.message}
+                  </p>
+                  {authError.requestId && (
+                    <p className="font-mono text-[11px] text-slate-500 dark:text-slate-400">
+                      Request ID: {authError.requestId}
+                    </p>
+                  )}
+                  {authError.isLockout && (
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                      Five failed sign-in attempts lock access for 15 minutes.
+                    </p>
+                  )}
+                </div>
+              )}
+            </div>
           </div>
-        </div>
+        </main>
       </div>
     );
   }
@@ -362,7 +366,8 @@ export default function App() {
           </nav>
         </aside>
 
-        <main className="flex-1 p-4 md:p-6 min-w-0">
+        <main className="flex-1 p-4 md:p-6 min-w-0 space-y-4">
+          <ErrorNotice error={workspaceError} />
           {screen === 'overview' && <OverviewScreen />}
           {screen === 'markets' && <MarketsScreen />}
           {screen === 'rounds' && <RoundsScreen />}

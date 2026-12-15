@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ExternalLink, Loader2 } from 'lucide-react';
-import { AdminApiError, apiRequest } from '../lib/api';
+import { apiRequest, formatUiError, type UiError } from '../lib/api';
+import { ErrorNotice } from './ErrorNotice';
 
 interface RoundRow {
   id: number;
@@ -49,7 +50,7 @@ function statusText(status: number, phase: number): string {
 export function RoundsScreen() {
   const [data, setData] = useState<RoundsResponse | null>(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<{ message: string; requestId: string } | null>(null);
+  const [error, setError] = useState<UiError | null>(null);
 
   const [assetId, setAssetId] = useState('');
   const [duration, setDuration] = useState('');
@@ -71,11 +72,7 @@ export function RoundsScreen() {
       setData(res);
       setError(null);
     } catch (err) {
-      if (err instanceof AdminApiError) {
-        setError({ message: err.message, requestId: err.requestId });
-      } else {
-        setError({ message: 'Unable to load rounds', requestId: 'unknown' });
-      }
+      setError(formatUiError(err, 'Unable to load rounds'));
     } finally {
       setLoading(false);
     }
@@ -169,11 +166,7 @@ export function RoundsScreen() {
         </label>
       </div>
 
-      {error && (
-        <div className="border border-red-300 dark:border-red-500/30 bg-red-50 dark:bg-red-500/10 text-red-900 dark:text-red-200 rounded-xl p-3 text-xs">
-          {error.message} (Request ID: <span className="font-mono">{error.requestId}</span>)
-        </div>
-      )}
+      <ErrorNotice error={error} />
 
       {data?.readError && (
         <div className="border border-amber-300 dark:border-amber-500/30 bg-amber-50 dark:bg-amber-500/10 text-amber-950 dark:text-amber-200 rounded-xl p-3 text-xs">

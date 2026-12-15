@@ -574,12 +574,27 @@ test('shortenAddress, formatCompactWalletLabel, and formatFeePercent format clea
   assert.equal(formatFeePercent(250), '2.5%');
 });
 
-test('estimateSideMultiplier, estimateSidePayoutUsdc, and computePoolSplit compute live pool odds and payouts', async () => {
-  const { estimateSideMultiplier, estimateSidePayoutUsdc, computePoolSplit } = await import('./predictionMath');
+test('estimateSideMultiplier, estimateSidePayoutUsdc, hasOppositePoolMoney, and computePoolSplit compute live pool odds and payouts', async () => {
+  const {
+    estimateSideMultiplier,
+    estimateSidePayoutUsdc,
+    hasOppositePoolMoney,
+    computePoolSplit,
+  } = await import('./predictionMath');
   assert.equal(estimateSideMultiplier(0n, 0n, 300, Side.Up), null);
   assert.equal(estimateSideMultiplier(10_000_000n, 0n, 300, Side.Down), null);
   assert.equal(estimateSideMultiplier(10_000_000n, 10_000_000n, 300, Side.Up), '1.94x');
   assert.equal(estimateSideMultiplier(5_000_000n, 15_000_000n, 300, Side.Up), '3.88x');
+
+  // Opposite pool check for one-sided vs two-sided estimate visibility
+  assert.equal(hasOppositePoolMoney(0n, 0n, Side.Up), false);
+  assert.equal(hasOppositePoolMoney(0n, 0n, Side.Down), false);
+  assert.equal(hasOppositePoolMoney(5_000_000n, 0n, Side.Up), false);
+  assert.equal(hasOppositePoolMoney(5_000_000n, 0n, Side.Down), true);
+  assert.equal(hasOppositePoolMoney(0n, 5_000_000n, Side.Up), true);
+  assert.equal(hasOppositePoolMoney(0n, 5_000_000n, Side.Down), false);
+  assert.equal(hasOppositePoolMoney(5_000_000n, 5_000_000n, Side.Up), true);
+  assert.equal(hasOppositePoolMoney(5_000_000n, 5_000_000n, Side.Down), true);
 
   // 10 UP / 10 DOWN, user stakes 5 on UP: newUp=15, newTotal=25, net=24.25 -> 5*24.25/15 = 8.083333 USDC
   assert.equal(

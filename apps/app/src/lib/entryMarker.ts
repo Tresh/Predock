@@ -78,7 +78,8 @@ export function computeLivePositionPayoutUsdc(
 
   const totalPool = round.upPool + round.downPool;
   const winningPool = side === Side.Up ? round.upPool : round.downPool;
-  if (totalPool <= 0n || winningPool <= 0n) return stakeNum;
+  const losingPool = side === Side.Up ? round.downPool : round.upPool;
+  if (totalPool <= 0n || winningPool <= 0n || losingPool <= 0n) return stakeNum;
 
   const effectiveDistributable =
     round.distributable > 0n

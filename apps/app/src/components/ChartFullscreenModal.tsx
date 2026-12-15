@@ -55,6 +55,7 @@ import {
   formatDollarNumber,
   formatDollarUsdc,
   getRoundDisplayState,
+  hasOppositePoolMoney,
   isPositionClaimable,
   parseUsdcInput,
   validateStake,
@@ -411,22 +412,35 @@ export function ChartFullscreenModal({
   const effectiveFeeBps = round?.feeBps ?? 300;
   const effectiveUpPool = round?.upPool ?? 0n;
   const effectiveDownPool = round?.downPool ?? 0n;
+  const upHasOppositeMoney = round
+    ? hasOppositePoolMoney(round.upPool, round.downPool, Side.Up)
+    : false;
+  const downHasOppositeMoney = round
+    ? hasOppositePoolMoney(round.upPool, round.downPool, Side.Down)
+    : false;
+  const isOneSidedRound = Boolean(
+    round && (round.upPool === 0n || round.downPool === 0n),
+  );
   const poolSplit = computePoolSplit(effectiveUpPool, effectiveDownPool);
   const stakeForEstimate = parsedStake && parsedStake > 0n ? parsedStake : 1_000_000n;
-  const upPayoutDisplay = estimateSidePayoutUsdc(
-    effectiveUpPool,
-    effectiveDownPool,
-    effectiveFeeBps,
-    Side.Up,
-    stakeForEstimate,
-  );
-  const downPayoutDisplay = estimateSidePayoutUsdc(
-    effectiveUpPool,
-    effectiveDownPool,
-    effectiveFeeBps,
-    Side.Down,
-    stakeForEstimate,
-  );
+  const upPayoutDisplay = upHasOppositeMoney
+    ? estimateSidePayoutUsdc(
+        effectiveUpPool,
+        effectiveDownPool,
+        effectiveFeeBps,
+        Side.Up,
+        stakeForEstimate,
+      )
+    : null;
+  const downPayoutDisplay = downHasOppositeMoney
+    ? estimateSidePayoutUsdc(
+        effectiveUpPool,
+        effectiveDownPool,
+        effectiveFeeBps,
+        Side.Down,
+        stakeForEstimate,
+      )
+    : null;
 
   const canBetUp =
     Boolean(round) &&
@@ -1110,18 +1124,24 @@ export function ChartFullscreenModal({
                       </span>
                       <span
                         className={
-                          entryInfo.isWinning
-                            ? 'font-semibold text-green-400'
-                            : entryInfo.isTied
-                              ? 'text-slate-300'
-                              : 'font-semibold text-red-400'
+                          isOneSidedRound
+                            ? 'text-slate-300'
+                            : entryInfo.isWinning
+                              ? 'font-semibold text-green-400'
+                              : entryInfo.isTied
+                                ? 'text-slate-300'
+                                : 'font-semibold text-red-400'
                         }
                       >
-                        {entryInfo.isWinning
-                          ? `Est. +$${entryInfo.projectedNetProfitUsdc.toFixed(2)}`
-                          : entryInfo.isTied
-                            ? 'Even'
-                            : `-$${entryMarker.stakeUsdc.toFixed(2)}`}
+                        {isOneSidedRound
+                          ? isBettingActive
+                            ? 'Refund if no one bets the other side'
+                            : 'Full refund (no fee)'
+                          : entryInfo.isWinning
+                            ? `Est. +$${entryInfo.projectedNetProfitUsdc.toFixed(2)}`
+                            : entryInfo.isTied
+                              ? 'Even'
+                              : `-$${entryMarker.stakeUsdc.toFixed(2)}`}
                       </span>
                     </div>
                   ) : watchInfo && roundWatch ? (
@@ -1554,11 +1574,19 @@ export function ChartFullscreenModal({
               </div>
 
               <div className="flex flex-col items-end font-mono tabular-nums leading-tight">
-                <span className="text-[11px] sm:text-xs font-bold whitespace-nowrap">
-                  {upPayoutDisplay !== null
-                    ? `Win ~${formatDollarUsdc(upPayoutDisplay)}`
-                    : '--'}
-                </span>
+                {!round ? (
+                  <span className="text-[11px] sm:text-xs font-bold whitespace-nowrap">
+                    --
+                  </span>
+                ) : upHasOppositeMoney && upPayoutDisplay !== null ? (
+                  <span className="text-[11px] sm:text-xs font-bold whitespace-nowrap">
+                    {`Win ~${formatDollarUsdc(upPayoutDisplay)}`}
+                  </span>
+                ) : (
+                  <span className="text-[10px] sm:text-[11px] font-sans font-semibold text-right leading-tight max-w-[140px]">
+                    Refund if no one bets the other side
+                  </span>
+                )}
                 {round && round.upPool > 0n && (
                   <span className="text-[10px] opacity-75 whitespace-nowrap">
                     Pool {formatDollarUsdc(round.upPool)}
@@ -1590,11 +1618,19 @@ export function ChartFullscreenModal({
               </div>
 
               <div className="flex flex-col items-end font-mono tabular-nums leading-tight">
-                <span className="text-[11px] sm:text-xs font-bold whitespace-nowrap">
-                  {downPayoutDisplay !== null
-                    ? `Win ~${formatDollarUsdc(downPayoutDisplay)}`
-                    : '--'}
-                </span>
+                {!round ? (
+                  <span className="text-[11px] sm:text-xs font-bold whitespace-nowrap">
+                    --
+                  </span>
+                ) : downHasOppositeMoney && downPayoutDisplay !== null ? (
+                  <span className="text-[11px] sm:text-xs font-bold whitespace-nowrap">
+                    {`Win ~${formatDollarUsdc(downPayoutDisplay)}`}
+                  </span>
+                ) : (
+                  <span className="text-[10px] sm:text-[11px] font-sans font-semibold text-right leading-tight max-w-[140px]">
+                    Refund if no one bets the other side
+                  </span>
+                )}
                 {round && round.downPool > 0n && (
                   <span className="text-[10px] opacity-80 whitespace-nowrap">
                     Pool {formatDollarUsdc(round.downPool)}

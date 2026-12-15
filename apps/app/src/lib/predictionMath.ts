@@ -690,6 +690,16 @@ export function estimateSidePayoutUsdc(
   return (stakeAmount * distributable) / sidePool;
 }
 
+export function hasOppositePoolMoney(
+  upPool: bigint,
+  downPool: bigint,
+  side: number,
+): boolean {
+  if (side === Side.Up) return downPool > 0n;
+  if (side === Side.Down) return upPool > 0n;
+  return false;
+}
+
 export function computePoolSplit(
   upPool: bigint,
   downPool: bigint,

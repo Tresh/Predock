@@ -156,10 +156,10 @@ export function OnboardingScreen({
 
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-semibold text-slate-500 dark:text-slate-400">
-                    Tie or 1 side
+                    One-sided or tie
                   </span>
                   <span className="font-mono font-semibold text-slate-900 dark:text-white text-right">
-                    Full refund
+                    Full refund, no fee
                   </span>
                 </div>
               </div>
@@ -175,7 +175,7 @@ export function OnboardingScreen({
                   Winners share the pot.
                 </h1>
                 <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
-                  Correct calls split the round pot minus a 3% fee after the 60s lock settles. Ties refund 100%.
+                  Correct calls split the round pot minus a 3% fee after the 60s lock settles. One-sided or tied rounds refund in full with no fee.
                 </p>
               </div>
             </>

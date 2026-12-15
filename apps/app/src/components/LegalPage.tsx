@@ -112,7 +112,7 @@ export function LegalPage({ page, onBack, onSwitchPage }: LegalPageProps) {
                   3. Self-Custody &amp; Finality
                 </h2>
                 <p>
-                  You sign transactions directly from your own wallet. Submitted transactions on Base are final and cannot be reversed by PREDOCK. A 3% protocol fee applies to settled two-sided pools; ties and one-sided rounds refund in full.
+                  You sign transactions directly from your own wallet. Submitted transactions on Base are final and cannot be reversed by PREDOCK. A 3% protocol fee applies to settled two-sided pools; one-sided or tied rounds refund in full with no fee.
                 </p>
               </section>
             </div>

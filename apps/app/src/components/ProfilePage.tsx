@@ -393,10 +393,10 @@ export function ProfilePage({
                 , 60s rounds.
               </li>
               <li>
-                Chart vs Settlement: The chart shows pool price for display only; round settlement uses the signed worker TWAP from each market pool on Base.
+                Price: NVDAc pool on Base (Aerodrome), settled by the platform worker.
               </li>
               <li>
-                Stakes &amp; Payouts: Stakes are capped by the contract, one side per round. 3% fee on total pool; ties or one-sided rounds refund in full.
+                Stakes &amp; Payouts: Stakes are capped by the contract, one side per round. 3% fee on total pool; one-sided or tied rounds refund in full with no fee.
               </li>
             </ul>
 

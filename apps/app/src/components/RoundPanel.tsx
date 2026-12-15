@@ -31,6 +31,7 @@ import {
   formatDollarUsdc,
   formatFeePercent,
   getRoundDisplayState,
+  hasOppositePoolMoney,
   isPositionClaimable,
   parseUsdcInput,
   validateStake,
@@ -265,27 +266,43 @@ export function RoundPanel({
   const effectiveFeeBps = round?.feeBps ?? 300;
   const effectiveUpPool = round?.upPool ?? 0n;
   const effectiveDownPool = round?.downPool ?? 0n;
+  const upHasOppositeMoney = round
+    ? hasOppositePoolMoney(round.upPool, round.downPool, Side.Up)
+    : false;
+  const downHasOppositeMoney = round
+    ? hasOppositePoolMoney(round.upPool, round.downPool, Side.Down)
+    : false;
 
   const stakeForEstimate = parsedStake && parsedStake > 0n ? parsedStake : 1_000_000n;
-  const computedUpPayout = estimateSidePayoutUsdc(
-    effectiveUpPool,
-    effectiveDownPool,
-    effectiveFeeBps,
-    Side.Up,
-    stakeForEstimate,
-  );
-  const computedDownPayout = estimateSidePayoutUsdc(
-    effectiveUpPool,
-    effectiveDownPool,
-    effectiveFeeBps,
-    Side.Down,
-    stakeForEstimate,
-  );
+  const computedUpPayout = upHasOppositeMoney
+    ? estimateSidePayoutUsdc(
+        effectiveUpPool,
+        effectiveDownPool,
+        effectiveFeeBps,
+        Side.Up,
+        stakeForEstimate,
+      )
+    : null;
+  const computedDownPayout = downHasOppositeMoney
+    ? estimateSidePayoutUsdc(
+        effectiveUpPool,
+        effectiveDownPool,
+        effectiveFeeBps,
+        Side.Down,
+        stakeForEstimate,
+      )
+    : null;
 
-  const upPayoutDisplay =
-    selectedSide === Side.Up && quotedPayout !== null ? quotedPayout : computedUpPayout;
-  const downPayoutDisplay =
-    selectedSide === Side.Down && quotedPayout !== null ? quotedPayout : computedDownPayout;
+  const upPayoutDisplay = !upHasOppositeMoney
+    ? null
+    : selectedSide === Side.Up && quotedPayout !== null
+      ? quotedPayout
+      : computedUpPayout;
+  const downPayoutDisplay = !downHasOppositeMoney
+    ? null
+    : selectedSide === Side.Down && quotedPayout !== null
+      ? quotedPayout
+      : computedDownPayout;
 
   const poolSplit = computePoolSplit(effectiveUpPool, effectiveDownPool);
   const effectiveLivePrice =
@@ -641,14 +658,28 @@ export function RoundPanel({
               </span>
             </div>
 
-            <span
-              data-testid="up-payout-amount"
-              className="text-[11px] sm:text-xs font-mono font-semibold tabular-nums text-green-700 dark:text-green-300 text-center"
-            >
-              {upPayoutDisplay !== null
-                ? `Win ~${formatDollarUsdc(upPayoutDisplay)} USDC`
-                : '--'}
-            </span>
+            {!round ? (
+              <span
+                data-testid="up-payout-amount"
+                className="text-[11px] sm:text-xs font-mono font-semibold tabular-nums text-green-700 dark:text-green-300 text-center"
+              >
+                --
+              </span>
+            ) : upHasOppositeMoney && upPayoutDisplay !== null ? (
+              <span
+                data-testid="up-payout-amount"
+                className="text-[11px] sm:text-xs font-mono font-semibold tabular-nums text-green-700 dark:text-green-300 text-center"
+              >
+                {`Win ~${formatDollarUsdc(upPayoutDisplay)} USDC`}
+              </span>
+            ) : (
+              <span
+                data-testid="up-refund-notice"
+                className="text-[11px] font-medium leading-tight text-green-700/90 dark:text-green-300/90 text-center"
+              >
+                Refund if no one bets the other side
+              </span>
+            )}
 
             {round && round.upPool > 0n && (
               <span
@@ -685,14 +716,28 @@ export function RoundPanel({
               </span>
             </div>
 
-            <span
-              data-testid="down-payout-amount"
-              className="text-[11px] sm:text-xs font-mono font-semibold tabular-nums text-red-700 dark:text-red-300 text-center"
-            >
-              {downPayoutDisplay !== null
-                ? `Win ~${formatDollarUsdc(downPayoutDisplay)} USDC`
-                : '--'}
-            </span>
+            {!round ? (
+              <span
+                data-testid="down-payout-amount"
+                className="text-[11px] sm:text-xs font-mono font-semibold tabular-nums text-red-700 dark:text-red-300 text-center"
+              >
+                --
+              </span>
+            ) : downHasOppositeMoney && downPayoutDisplay !== null ? (
+              <span
+                data-testid="down-payout-amount"
+                className="text-[11px] sm:text-xs font-mono font-semibold tabular-nums text-red-700 dark:text-red-300 text-center"
+              >
+                {`Win ~${formatDollarUsdc(downPayoutDisplay)} USDC`}
+              </span>
+            ) : (
+              <span
+                data-testid="down-refund-notice"
+                className="text-[11px] font-medium leading-tight text-red-700/90 dark:text-red-300/90 text-center"
+              >
+                Refund if no one bets the other side
+              </span>
+            )}
 
             {round && round.downPool > 0n && (
               <span
@@ -916,10 +961,13 @@ export function RoundPanel({
 
             <div className="text-xs text-slate-600 dark:text-slate-300 space-y-1.5 leading-relaxed">
               <p>
+                Price: NVDAc pool on Base (Aerodrome), settled by the platform worker.
+              </p>
+              <p>
                 Rounds run on a shared 2-minute clock: 60s open to pick UP or DOWN, then 60s locked until settlement.
               </p>
               <p>
-                Winners split the round pot minus the 3% fee. Ties or one-sided rounds refund in full.
+                Winners split the round pot minus the 3% fee. One-sided or tied rounds refund in full with no fee.
               </p>
               <p>
                 Your first bet includes a one-time wallet setup capped at {formatDollarUsdc(APPROVAL_AMOUNT_USDC)} USDC.

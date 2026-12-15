@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import { z } from 'zod';
-import { computeLineDiff, formatAuditCsv, verifyAuditChain } from './audit';
+import { computeLineDiff, formatAuditCsv, verifyAuditChain } from './audit.js';
 import {
   ADMIN_CHAIN_ID,
   NONCE_TTL_MS,
@@ -13,14 +13,14 @@ import {
   isResignFresh,
   isSessionExpired,
   type SignatureVerifier,
-} from './auth';
+} from './auth.js';
 import {
   buildMarketSafeCalls,
   createBaseChainReader,
   type ChainReader,
-} from './chain';
-import type { AdminStore } from './store';
-import type { AdminRole, AdminSession } from './types';
+} from './chain.js';
+import type { AdminStore } from './store.js';
+import type { AdminRole, AdminSession } from './types.js';
 
 declare global {
   namespace Express {

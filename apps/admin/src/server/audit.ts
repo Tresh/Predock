@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import type { AuditEntry } from './types';
+import type { AuditEntry } from './types.js';
 
 function canonicalize(value: unknown): string {
   if (value === null || value === undefined) return 'null';

@@ -2,12 +2,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Pool, type PoolClient } from 'pg';
-import { computeAuditEntryHash } from './audit';
+import { computeAuditEntryHash } from './audit.js';
 import {
   LOCKOUT_MS,
   MAX_FAILED_ATTEMPTS,
   SESSION_MAX_MS,
-} from './auth';
+} from './auth.js';
 import type {
   ActivitySummaryRow,
   AdminAccount,
@@ -26,7 +26,7 @@ import type {
   UserFlag,
   UserNote,
   WorkerStatusRecord,
-} from './types';
+} from './types.js';
 
 export interface AppendAuditInput {
   who: string;

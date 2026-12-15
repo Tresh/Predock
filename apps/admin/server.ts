@@ -2,8 +2,8 @@ import express from 'express';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createAdminApp } from './src/server/app';
-import { PgAdminStore } from './src/server/store';
+import { createAdminApp } from './src/server/app.js';
+import { PgAdminStore } from './src/server/store.js';
 
 async function startServer() {
   const __dirname = path.dirname(fileURLToPath(import.meta.url));

@@ -2,7 +2,6 @@
   "compilerOptions": {
     "target": "ES2022",
     "module": "ESNext",
-    "types": ["node", "vite/client"],
     "lib": ["ES2022", "DOM", "DOM.Iterable"],
     "skipLibCheck": true,
     "moduleResolution": "bundler",
@@ -18,6 +17,6 @@
       "@predock/brand/*": ["../../packages/brand/src/*"]
     }
   },
-  "include": ["src", "server.ts", "tests", "vite.config.ts"],
+  "include": ["src", "api", "server.ts", "tests", "vite.config.ts"],
   "exclude": ["dist"]
 }

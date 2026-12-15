@@ -1,6 +1,6 @@
 import { createPublicClient, encodeFunctionData, formatEther, formatUnits, http, parseUnits } from 'viem';
 import { base } from 'viem/chains';
-import type { SafeCallPayload, UserClaimsSummary } from './types';
+import type { SafeCallPayload, UserClaimsSummary } from './types.js';
 
 export const DEFAULT_MARKET_ADDRESS =
   '0x1a7b020d888184Cc46Ae8897084867fF144AEc0A' as const;

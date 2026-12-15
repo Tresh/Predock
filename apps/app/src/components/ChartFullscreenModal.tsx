@@ -6,10 +6,13 @@ import {
   ArrowUp,
   ArrowUpRight,
   CandlestickChart,
+  Check,
+  ChevronDown,
   ExternalLink,
   Loader2,
   Minimize2,
 } from 'lucide-react';
+import type { MarketAsset } from '../lib/assets';
 import type { TxFeedback } from '../hooks/usePredictionMarket';
 import {
   getInitialChartTimeframe,
@@ -50,6 +53,7 @@ import {
   type RoundLockReference,
 } from '../lib/poolChart';
 import {
+  assetHasOpenRound,
   computePoolSplit,
   estimateSidePayoutUsdc,
   formatDollarNumber,
@@ -74,6 +78,12 @@ interface ChartFullscreenModalProps {
   open: boolean;
   onClose: () => void;
   assetTicker: string;
+  assets?: ReadonlyArray<MarketAsset>;
+  selectedAssetId?: number | null;
+  rounds?: ReadonlyArray<
+    Pick<RoundData, 'assetId' | 'status' | 'phase' | 'upPool' | 'downPool'>
+  >;
+  onSelectAsset?: (assetId: number) => void;
   poolAddress?: string | null;
   points: PoolPricePoint[];
   secondTicks: PoolPricePoint[];
@@ -119,6 +129,10 @@ export function ChartFullscreenModal({
   open,
   onClose,
   assetTicker,
+  assets = [],
+  selectedAssetId = null,
+  rounds = [],
+  onSelectAsset,
   poolAddress = null,
   points,
   secondTicks,
@@ -160,14 +174,19 @@ export function ChartFullscreenModal({
   const [stakeInput, setStakeInput] = useState<string>('1');
   const [customOpen, setCustomOpen] = useState<boolean>(false);
   const [pendingBetSide, setPendingBetSide] = useState<number | null>(null);
+  const [assetMenuOpen, setAssetMenuOpen] = useState<boolean>(false);
   const [nowSeconds, setNowSeconds] = useState<number>(() =>
     Math.floor(Date.now() / 1000),
   );
 
   const customInputRef = useRef<HTMLInputElement | null>(null);
+  const assetMenuRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      setAssetMenuOpen(false);
+      return;
+    }
     const id = window.setInterval(() => {
       setNowSeconds(Math.floor(Date.now() / 1000));
     }, 1000);
@@ -178,12 +197,31 @@ export function ChartFullscreenModal({
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
+        if (assetMenuOpen) {
+          setAssetMenuOpen(false);
+          return;
+        }
         onClose();
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open, onClose]);
+  }, [open, assetMenuOpen, onClose]);
+
+  useEffect(() => {
+    if (!assetMenuOpen) return;
+    const onPointerDown = (e: PointerEvent) => {
+      if (
+        assetMenuRef.current &&
+        e.target instanceof Node &&
+        !assetMenuRef.current.contains(e.target)
+      ) {
+        setAssetMenuOpen(false);
+      }
+    };
+    document.addEventListener('pointerdown', onPointerDown);
+    return () => document.removeEventListener('pointerdown', onPointerDown);
+  }, [assetMenuOpen]);
 
   useEffect(() => {
     setHoverIdx(null);
@@ -200,6 +238,17 @@ export function ChartFullscreenModal({
       setPendingBetSide(null);
     }
   }, [txFeedback.stage]);
+
+  const sortedAssets = useMemo(() => {
+    const liveIds = new Set(
+      assets.filter((asset) => assetHasOpenRound(rounds, asset.id)).map((asset) => asset.id),
+    );
+    return [...assets].sort((a, b) => {
+      const aLive = liveIds.has(a.id) ? 0 : 1;
+      const bLive = liveIds.has(b.id) ? 0 : 1;
+      return aLive - bLive;
+    });
+  }, [assets, rounds]);
 
   const {
     series: activePoints,
@@ -560,10 +609,108 @@ export function ChartFullscreenModal({
       {/* Top Header: Ticker, Live Price, Change, MCap, DexScreener link, Exit button */}
       <header className="shrink-0 bg-white/95 dark:bg-[#111318] border-b border-slate-300/70 dark:border-white/[0.08] px-3 sm:px-5 py-2.5 flex items-center justify-between gap-2">
         <div className="flex items-center flex-wrap gap-x-2.5 gap-y-1 min-w-0">
-          <div className="flex items-baseline gap-2 min-w-0">
-            <h2 className="font-display font-black text-base sm:text-lg tracking-tight text-slate-900 dark:text-white whitespace-nowrap">
-              {displayTicker}
-            </h2>
+          <div className="flex items-center gap-2 min-w-0">
+            {assets.length > 0 && onSelectAsset ? (
+              <div ref={assetMenuRef} className="relative">
+                <button
+                  type="button"
+                  data-testid="fs-asset-dropdown-toggle"
+                  aria-haspopup="listbox"
+                  aria-expanded={assetMenuOpen}
+                  aria-label={`Switch market (${displayTicker})`}
+                  onClick={() => {
+                    playTapSound();
+                    setAssetMenuOpen((prev) => !prev);
+                  }}
+                  className={`inline-flex items-center gap-1 rounded-xl px-2 py-1 -ml-2 border transition-colors cursor-pointer ${
+                    assetMenuOpen
+                      ? 'bg-slate-100 border-slate-300/80 dark:bg-white/[0.08] dark:border-white/[0.12]'
+                      : 'border-transparent hover:bg-slate-100 hover:border-slate-200/80 dark:hover:bg-white/[0.07] dark:hover:border-white/[0.08]'
+                  }`}
+                >
+                  <span className="font-display font-black text-base sm:text-lg tracking-tight text-slate-900 dark:text-white whitespace-nowrap">
+                    {displayTicker}
+                  </span>
+                  <ChevronDown
+                    aria-hidden="true"
+                    className={`w-4 h-4 text-slate-500 dark:text-slate-400 transition-transform duration-150 shrink-0 ${
+                      assetMenuOpen ? 'rotate-180' : ''
+                    }`}
+                  />
+                </button>
+
+                {assetMenuOpen && (
+                  <div
+                    role="listbox"
+                    aria-label="Markets"
+                    data-testid="fs-asset-dropdown-menu"
+                    className="absolute left-0 top-full mt-1.5 z-50 min-w-[210px] sm:min-w-[235px] max-w-[calc(100vw-24px)] max-h-[60dvh] overflow-y-auto overscroll-contain chat-scroll rounded-2xl bg-white dark:bg-[#141517] border border-slate-200 dark:border-white/[0.08] shadow-xl p-1.5 flex flex-col gap-1 animate-chat-in"
+                  >
+                    {sortedAssets.map((asset) => {
+                      const isSelected = asset.id === selectedAssetId;
+                      const isOpen = assetHasOpenRound(rounds, asset.id);
+                      return (
+                        <button
+                          key={asset.id}
+                          type="button"
+                          role="option"
+                          aria-selected={isSelected}
+                          data-testid={`fs-asset-option-${asset.id}`}
+                          onClick={() => {
+                            if (asset.id !== selectedAssetId) {
+                              playTapSound();
+                              onResetTxFeedback();
+                              onSelectAsset(asset.id);
+                            }
+                            setAssetMenuOpen(false);
+                          }}
+                          className={`w-full rounded-xl border px-2.5 py-2 text-left flex items-center justify-between gap-3 transition-colors cursor-pointer ${
+                            isSelected
+                              ? 'bg-green-500/10 border-green-500/50 text-slate-950 dark:text-white'
+                              : 'border-transparent hover:bg-slate-100/80 dark:hover:bg-white/[0.05] text-slate-700 dark:text-slate-200'
+                          }`}
+                        >
+                          <div className="min-w-0 flex items-center gap-2">
+                            <Check
+                              aria-hidden="true"
+                              className={`w-3.5 h-3.5 shrink-0 ${
+                                isSelected
+                                  ? 'text-green-600 dark:text-green-400 opacity-100'
+                                  : 'opacity-0'
+                              }`}
+                            />
+                            <div className="min-w-0">
+                              <div className="font-display font-bold text-xs sm:text-sm tracking-tight truncate">
+                                {asset.ticker}
+                              </div>
+                              {asset.name && asset.name !== asset.ticker && (
+                                <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                                  {asset.name}
+                                </div>
+                              )}
+                            </div>
+                          </div>
+
+                          <span
+                            className={`text-[11px] font-medium whitespace-nowrap shrink-0 ${
+                              isOpen
+                                ? 'text-green-600 dark:text-green-400'
+                                : 'text-slate-500 dark:text-slate-400'
+                            }`}
+                          >
+                            {isOpen ? 'Live' : 'Next round'}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            ) : (
+              <h2 className="font-display font-black text-base sm:text-lg tracking-tight text-slate-900 dark:text-white whitespace-nowrap">
+                {displayTicker}
+              </h2>
+            )}
             <span className="font-mono font-bold text-base sm:text-xl text-slate-900 dark:text-white tabular-nums whitespace-nowrap">
               {summary && !error ? formatUsdPrice(shownPrice) : '--'}
             </span>

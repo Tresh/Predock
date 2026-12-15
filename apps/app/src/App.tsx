@@ -1124,6 +1124,15 @@ function PredockGame({
             open={chartFullscreenOpen && activeTab === 'play' && legalPage === null}
             onClose={() => setChartFullscreenOpen(false)}
             assetTicker={selectedAsset?.ticker ?? ''}
+            assets={configuredAssets}
+            selectedAssetId={selectedAsset?.id ?? null}
+            rounds={rounds}
+            onSelectAsset={(assetId) => {
+              pinnedNonLiveIdRef.current = assetHasOpenRound(rounds, assetId)
+                ? null
+                : assetId;
+              setSelectedAssetId(assetId);
+            }}
             poolAddress={selectedAsset?.pool ?? null}
             points={poolChart.points}
             secondTicks={poolChart.secondTicks}
